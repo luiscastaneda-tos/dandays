@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { CurrentProfile } from '@/lib/api/me'
 import { navigationCopy } from '@/features/navigation/copy'
+import { SIDEBAR_COOKIE_NAME } from '@/features/navigation/sidebar-preference'
 import { ProfileProvider } from '@/providers/ProfileProvider'
 
 const { usePathnameMock } = vi.hoisted(() => ({
@@ -30,12 +31,13 @@ const sampleProfile: CurrentProfile = {
 }
 
 describe('AppNavigationShell', () => {
-  it('highlights the active route and opens the account menu with plan, storage, and sign out', async () => {
+  it('highlights the active route, toggles sidebar with cookie persistence, and opens the account menu', async () => {
     const user = userEvent.setup()
 
     render(
       <ProfileProvider profile={sampleProfile}>
         <AppNavigationShell
+          initialSidebarPref="expanded"
           signOutSlot={<button type="submit">{navigationCopy.accountMenu.signOut}</button>}
           notificationsDesktopSlot={<button type="button">Avisos</button>}
           notificationsMobileSlot={<button type="button">Avisos móvil</button>}
@@ -55,6 +57,7 @@ describe('AppNavigationShell', () => {
       'aria-expanded',
       'false',
     )
+    expect(document.cookie).toContain(`${SIDEBAR_COOKIE_NAME}=collapsed`)
 
     const triggers = screen.getAllByRole('button', {
       name: navigationCopy.accountMenu.triggerLabel,

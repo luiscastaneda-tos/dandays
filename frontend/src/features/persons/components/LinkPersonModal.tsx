@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useReducer } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { CheckIcon } from '@/components/atoms/icons'
 import { Spinner } from '@/components/atoms/Spinner'
@@ -19,7 +20,7 @@ import {
 } from '@/features/persons/hooks/linkPerson.reducer'
 import { sendLinkRequestForPersonAction } from '@/features/persons/link-actions'
 import type { UserSearchHit } from '@/features/persons/types'
-import { useNotifications } from '@/providers/NotificationsProvider'
+import { useLinkRequestModal } from '@/providers/LinkRequestModalProvider'
 import { useToast } from '@/providers/ToastProvider'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -41,7 +42,7 @@ export function LinkPersonModal({
 }: LinkPersonModalProps) {
   const router = useRouter()
   const toast = useToast()
-  const notifications = useNotifications()
+  const linkRequestModal = useLinkRequestModal()
   const { linkModal, userSearch, form, toasts } = personsCopy
   const [state, dispatch] = useReducer(linkPersonReducer, INITIAL_LINK_PERSON_STATE)
 
@@ -104,7 +105,7 @@ export function LinkPersonModal({
   function handleSelectHit(hit: UserSearchHit) {
     if (hit.relationStatus === 'incoming_pending' && hit.linkRequestId !== null) {
       onClose()
-      notifications.openLinkRequest(hit.linkRequestId)
+      linkRequestModal.openLinkRequest(hit.linkRequestId)
       return
     }
     if (hit.relationStatus !== 'none') {

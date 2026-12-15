@@ -2,7 +2,8 @@
 
 import Image from 'next/image'
 import { useEffect, useReducer, type FormEvent } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { SendIcon } from '@/components/atoms/icons'
 import { Textarea } from '@/components/atoms/Textarea'

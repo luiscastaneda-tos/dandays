@@ -15,6 +15,7 @@ import type {
   MemoryDetail,
   MemorySort,
   MemoryYearItem,
+  OnThisDayData,
   SharedByOwnerData,
   SharedGroupsData,
 } from '@/features/memories/types'
@@ -276,6 +277,52 @@ export async function loadMemoryDetailData(memoryId: string): Promise<MemoryDeta
   }
 }
 
+export type MemoryGalleryLoadResult =
+  | { status: 'ok'; memory: MemoryDetail; media: MediaListData }
+  | { status: 'not_found' }
+  | { status: 'error' }
+
+export async function loadMemoryGalleryData(memoryId: string): Promise<MemoryGalleryLoadResult> {
+  if (!isUuid(memoryId)) {
+    return { status: 'not_found' }
+  }
+
+  const client = await createApiClient()
+  if (client.status === 'unauthenticated') {
+    redirect(routes.authSignOut)
+  }
+
+  const loaded = await attempt(() =>
+    Promise.all([
+      client.api.GET('/api/v1/memories/{memoryId}', {
+        params: { path: { memoryId } },
+      }),
+      client.api.GET('/api/v1/memories/{memoryId}/media', {
+        params: { path: { memoryId }, query: { limit: MEMORY_MEDIA_LIMIT } },
+      }),
+    ]),
+  )
+  if (loaded === null) {
+    return { status: 'error' }
+  }
+
+  const [memoryRes, mediaRes] = loaded
+  if (memoryRes.data === undefined) {
+    redirectOnAuthError(memoryRes.response.status, memoryRes.error)
+    const apiError = readApiError(memoryRes.error)
+    if (memoryRes.response.status === 404 || apiError.code === 'NOT_FOUND') {
+      return { status: 'not_found' }
+    }
+    return { status: 'error' }
+  }
+  if (mediaRes.data === undefined) {
+    redirectOnAuthError(mediaRes.response.status, mediaRes.error)
+    return { status: 'error' }
+  }
+
+  return { status: 'ok', memory: memoryRes.data, media: mediaRes.data }
+}
+
 export type MemoriesTimelineLoadResult =
   | {
       status: 'ok'
@@ -388,6 +435,27 @@ export async function loadSharedByOwnerData(ownerUserId: string): Promise<Shared
     const apiError = readApiError(res.error)
     if (res.response.status === 404 || apiError.code === 'NOT_FOUND') {
       return { status: 'not_found' }
+    }
+    return { status: 'error' }
+  }
+  return { status: 'ok', data: res.data }
+}
+
+export type OnThisDayLoadResult = { status: 'ok'; data: OnThisDayData } | { status: 'error' }
+
+export async function loadOnThisDay(date: string): Promise<OnThisDayLoadResult> {
+  const client = await createApiClient()
+  if (client.status === 'unauthenticated') {
+    redirect(routes.authSignOut)
+  }
+  const res = await attempt(() =>
+    client.api.GET('/api/v1/memories/on-this-day', {
+      params: { query: { date } },
+    }),
+  )
+  if (res === null || res.data === undefined) {
+    if (res !== null) {
+      redirectOnAuthError(res.response.status, res.error)
     }
     return { status: 'error' }
   }

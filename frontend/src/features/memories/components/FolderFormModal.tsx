@@ -6,53 +6,13 @@ import { InlineAlert } from '@/components/molecules/InlineAlert'
 import { Modal } from '@/components/molecules/Modal'
 import { SelectField } from '@/components/molecules/SelectField'
 import { TextField } from '@/components/molecules/TextField'
-import type { FieldErrors } from '@/lib/action-result'
 import { createFolderAction, updateFolderAction } from '@/features/memories/actions'
 import { memoriesCopy } from '@/features/memories/copy'
+import { folderFormReducer } from '@/features/memories/hooks/folderForm.reducer'
 import type { FolderOption } from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
 
 type FolderFormMode = 'create' | 'rename' | 'move'
-
-type FolderFormState = {
-  name: string
-  parentId: string
-  submitting: boolean
-  formError: string | null
-  fieldErrors: FieldErrors
-}
-
-type FolderFormAction =
-  | { type: 'set_name'; value: string }
-  | { type: 'set_parent'; value: string }
-  | { type: 'submit_start' }
-  | { type: 'submit_failed'; formError: string | null; fieldErrors?: FieldErrors }
-
-function folderFormReducer(state: FolderFormState, action: FolderFormAction): FolderFormState {
-  switch (action.type) {
-    case 'set_name':
-      return {
-        ...state,
-        name: action.value,
-        fieldErrors: { ...state.fieldErrors, name: undefined },
-      }
-    case 'set_parent':
-      return {
-        ...state,
-        parentId: action.value,
-        fieldErrors: { ...state.fieldErrors, parentId: undefined },
-      }
-    case 'submit_start':
-      return { ...state, submitting: true, formError: null, fieldErrors: {} }
-    case 'submit_failed':
-      return {
-        ...state,
-        submitting: false,
-        formError: action.formError,
-        fieldErrors: action.fieldErrors ?? {},
-      }
-  }
-}
 
 function collectDescendantIds(
   rootId: string,

@@ -2,6 +2,13 @@ export const notificationsCopy = {
   meta: {
     title: 'Avisos',
   },
+  latest: {
+    title: 'Lo nuevo contigo',
+    seeAll: 'Ver todos los avisos',
+    empty: 'Estás al día. Aquí verás solicitudes, cosas que te compartan y comentarios.',
+    loadError: 'No pudimos cargar tus avisos.',
+    retry: 'Reintentar',
+  },
   bell: {
     label: (unreadCount: number) =>
       unreadCount === 0
@@ -37,6 +44,14 @@ export const notificationsCopy = {
     folderSharedWithName: (name: string) => ` te compartió la rama «${name}».`,
     memorySharedWithTitle: (title: string) => ` te compartió el recuerdo «${title}».`,
     memoryCollabWithTitle: (title: string) => ` te invitó a colaborar en «${title}».`,
+    mediaAddedWithTitle: (media: string, title: string) => ` agregó ${media} a «${title}».`,
+    mediaUnits: {
+      photo: ['una foto', 'fotos'],
+      video: ['un video', 'videos'],
+      audio: ['un audio', 'audios'],
+    },
+    mediaJoiner: ' y ',
+    mediaFallback: 'contenido',
     targetUnavailable: ' compartió algo contigo, pero ya no está disponible.',
     accept: 'Aceptar',
     decline: 'Rechazar',

@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useReducer } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { CheckIcon } from '@/components/atoms/icons'
 import { Radio } from '@/components/atoms/Radio'
@@ -38,7 +39,7 @@ type AcceptLinkRequestModalProps = {
 export function AcceptLinkRequestModal({ linkRequestId, onClose }: AcceptLinkRequestModalProps) {
   const router = useRouter()
   const toast = useToast()
-  const notifications = useNotifications()
+  const { notifyChanged } = useNotifications()
   const { acceptModal, form, toasts } = personsCopy
   const [state, dispatch] = useReducer(acceptLinkRequestReducer, INITIAL_ACCEPT_STATE)
 
@@ -56,7 +57,7 @@ export function AcceptLinkRequestModal({ linkRequestId, onClose }: AcceptLinkReq
         }
         if (result.data.status !== 'pending') {
           toast.info(acceptModal.notPendingError)
-          notifications.notifyChanged()
+          notifyChanged()
           onClose()
           return
         }
@@ -74,7 +75,7 @@ export function AcceptLinkRequestModal({ linkRequestId, onClose }: AcceptLinkReq
     linkRequestId,
     acceptModal.loadError,
     acceptModal.notPendingError,
-    notifications,
+    notifyChanged,
     onClose,
     toast,
   ])
@@ -152,13 +153,13 @@ export function AcceptLinkRequestModal({ linkRequestId, onClose }: AcceptLinkReq
       if (!result.ok) {
         toast.error(result.error.message)
         if (result.error.message === personsCopy.linkErrors.notPending) {
-          notifications.notifyChanged()
+          notifyChanged()
           onClose()
         }
         return
       }
       toast.success(toasts.linkAccepted(detail.from.displayName))
-      notifications.notifyChanged()
+      notifyChanged()
       router.refresh()
       onClose()
     } catch {
@@ -177,12 +178,12 @@ export function AcceptLinkRequestModal({ linkRequestId, onClose }: AcceptLinkReq
       const result = await declineLinkRequestAction(linkRequestId)
       if (!result.ok) {
         toast.error(result.error.message)
-        notifications.notifyChanged()
+        notifyChanged()
         onClose()
         return
       }
       toast.success(toasts.linkDeclined)
-      notifications.notifyChanged()
+      notifyChanged()
       router.refresh()
       onClose()
     } catch {

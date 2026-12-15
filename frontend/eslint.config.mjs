@@ -29,7 +29,7 @@ const reactLegacyApiProperties = [
   },
 ]
 
-const barrelSyntax = [
+const restrictedSyntaxRules = [
   {
     selector: 'ExportAllDeclaration',
     message: 'No barrel files: import directly from the file that declares the value.',
@@ -37,6 +37,33 @@ const barrelSyntax = [
   {
     selector: 'ExportNamedDeclaration[source]',
     message: 'No re-exports: import directly from the file that declares the value.',
+  },
+  {
+    selector:
+      'JSXOpeningElement[name.name=/Context$/] JSXAttribute[name.name="value"] > JSXExpressionContainer > ObjectExpression',
+    message:
+      'Memoiza el value del Context con useMemo para evitar re-renders y reinicios de useEffect en consumidores.',
+  },
+  {
+    selector:
+      'JSXOpeningElement[name.property.name="Provider"] JSXAttribute[name.name="value"] > JSXExpressionContainer > ObjectExpression',
+    message:
+      'Memoiza el value del Context con useMemo para evitar re-renders y reinicios de useEffect en consumidores.',
+  },
+  {
+    selector: 'CallExpression[callee.name="useEffect"][arguments.length=1]',
+    message:
+      'useEffect sin arreglo de dependencias corre en cada render. Especifica sus dependencias explícitas.',
+  },
+  {
+    selector: 'JSXElement > JSXExpressionContainer > LogicalExpression[operator="&&"]',
+    message:
+      'Usa ternario explícito (condición ? <Elemento /> : null) en JSX en lugar de && para evitar renderizar 0 o cadenas vacías.',
+  },
+  {
+    selector: 'JSXFragment > JSXExpressionContainer > LogicalExpression[operator="&&"]',
+    message:
+      'Usa ternario explícito (condición ? <Elemento /> : null) en JSX en lugar de && para evitar renderizar 0 o cadenas vacías.',
   },
 ]
 
@@ -70,9 +97,23 @@ export default defineConfig([
       'local/feature-boundaries': 'error',
       'local/max-use-state': ['error', { max: 3 }],
       'local/no-raw-controls': 'error',
+      'local/reducer-in-dedicated-file': 'error',
       'no-restricted-imports': ['error', { paths: reactLegacyApiPaths }],
       'no-restricted-properties': ['error', ...reactLegacyApiProperties],
-      'no-restricted-syntax': ['error', ...barrelSyntax],
+      'no-restricted-syntax': ['error', ...restrictedSyntaxRules],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
     },
   },
   {

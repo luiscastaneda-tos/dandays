@@ -1,10 +1,10 @@
 'use client'
 
 import { AcceptLinkRequestModal } from '@/features/persons/components/AcceptLinkRequestModal'
-import { useNotifications } from '@/providers/NotificationsProvider'
+import { useLinkRequestModal } from '@/providers/LinkRequestModalProvider'
 
 export function GlobalAcceptLinkRequestDialog() {
-  const { activeLinkRequestId, closeLinkRequest } = useNotifications()
+  const { activeLinkRequestId, closeLinkRequest } = useLinkRequestModal()
   if (activeLinkRequestId === null) {
     return null
   }

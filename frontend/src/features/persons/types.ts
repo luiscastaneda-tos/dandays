@@ -38,3 +38,8 @@ export type PersonsFilters = {
   tagId: string
   account: AccountFilter
 }
+
+export type UpcomingBirthdaysData =
+  paths['/api/v1/persons/birthdays']['get']['responses'][200]['content']['application/json']
+
+export type UpcomingBirthdayItem = UpcomingBirthdaysData['items'][number]

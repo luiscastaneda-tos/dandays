@@ -1,7 +1,8 @@
 'use client'
 
 import { useReducer } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { Chip } from '@/components/atoms/Chip'
 import { HeartIcon } from '@/components/atoms/icons'
@@ -9,73 +10,13 @@ import { AvatarStack } from '@/components/molecules/AvatarStack'
 import { Modal } from '@/components/molecules/Modal'
 import { initialsOf } from '@/lib/initials'
 import { memoriesCopy } from '@/features/memories/copy'
+import { memoryLikesReducer } from '@/features/memories/hooks/memoryLikes.reducer'
 import {
   listLikesAction,
   toggleMediaLikeAction,
   toggleMemoryLikeAction,
 } from '@/features/memories/social-actions'
-import type { LikePersonItem } from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
-
-type LikesState = {
-  liked: boolean
-  count: number
-  toggling: boolean
-  modalOpen: boolean
-  loadingList: boolean
-  loadingMore: boolean
-  people: LikePersonItem[]
-  nextCursor: string | null
-}
-
-type LikesAction =
-  | { type: 'optimistic_toggle'; nextLiked: boolean }
-  | { type: 'commit_toggle'; liked: boolean; count: number }
-  | { type: 'revert_toggle'; liked: boolean; count: number }
-  | { type: 'open_modal' }
-  | { type: 'close_modal' }
-  | { type: 'list_success'; items: LikePersonItem[]; nextCursor: string | null }
-  | { type: 'list_more_start' }
-  | { type: 'list_more_success'; items: LikePersonItem[]; nextCursor: string | null }
-  | { type: 'list_error' }
-
-function likesReducer(state: LikesState, action: LikesAction): LikesState {
-  switch (action.type) {
-    case 'optimistic_toggle':
-      return {
-        ...state,
-        liked: action.nextLiked,
-        count: Math.max(0, state.count + (action.nextLiked ? 1 : -1)),
-        toggling: true,
-      }
-    case 'commit_toggle':
-      return { ...state, liked: action.liked, count: action.count, toggling: false }
-    case 'revert_toggle':
-      return { ...state, liked: action.liked, count: action.count, toggling: false }
-    case 'open_modal':
-      return { ...state, modalOpen: true, loadingList: true }
-    case 'close_modal':
-      return { ...state, modalOpen: false }
-    case 'list_success':
-      return {
-        ...state,
-        loadingList: false,
-        people: action.items,
-        nextCursor: action.nextCursor,
-      }
-    case 'list_more_start':
-      return { ...state, loadingMore: true }
-    case 'list_more_success':
-      return {
-        ...state,
-        loadingMore: false,
-        people: [...state.people, ...action.items],
-        nextCursor: action.nextCursor,
-      }
-    case 'list_error':
-      return { ...state, loadingList: false, loadingMore: false }
-  }
-}
 
 type MemoryLikesBarProps = {
   memoryId: string
@@ -96,7 +37,7 @@ export function MemoryLikesBar({
 }: MemoryLikesBarProps) {
   const toast = useToast()
   const { comments, folderDialogs, likes, toasts } = memoriesCopy
-  const [state, dispatch] = useReducer(likesReducer, {
+  const [state, dispatch] = useReducer(memoryLikesReducer, {
     liked: initialLiked,
     count: initialCount,
     toggling: false,

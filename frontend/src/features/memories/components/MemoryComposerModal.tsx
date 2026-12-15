@@ -2,8 +2,9 @@
 
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { useEffect, useReducer, useRef, type FormEvent } from 'react'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { Chip, RemovableChip } from '@/components/atoms/Chip'
 import { IconButton } from '@/components/atoms/IconButton'
@@ -23,7 +24,6 @@ import {
   VideoIcon,
 } from '@/components/atoms/icons'
 import { AvatarStack } from '@/components/molecules/AvatarStack'
-import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { DateField } from '@/components/molecules/DateField'
 import { FieldError } from '@/components/molecules/FieldError'
 import { InlineAlert } from '@/components/molecules/InlineAlert'
@@ -32,7 +32,7 @@ import { formatCalendarDateShort } from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
 import { createMemoryAction, updateMemoryAction } from '@/features/memories/actions'
-import { MediaUploadPanel } from '@/features/memories/components/MediaUploadPanel'
+import { ComposerUploadStage } from '@/features/memories/components/ComposerUploadStage'
 import { MentionPickerPanel } from '@/features/memories/components/MentionPickerPanel'
 import { memoriesCopy } from '@/features/memories/copy'
 import {
@@ -60,78 +60,6 @@ type MemoryComposerModalProps = {
   onSaved: (memory: MemoryDetail) => void
 }
 
-function ComposerUploadStage({
-  memory,
-  files,
-  onClose,
-}: {
-  memory: MemoryDetail
-  files: readonly File[]
-  onClose: () => void
-}) {
-  const router = useRouter()
-  const { upload } = memoriesCopy
-  const startedRef = useRef(false)
-  const [confirmCancel, setConfirmCancel] = useState(false)
-
-  const queue = useMediaUploadQueue({
-    memoryId: memory.id,
-    folderId: memory.folder.id,
-  })
-
-  useEffect(() => {
-    if (startedRef.current) {
-      return
-    }
-    startedRef.current = true
-    void queue.startBatch(files)
-  }, [files, queue])
-
-  function navigateToMemory() {
-    onClose()
-    router.push(routes.memoryDetail(memory.id))
-  }
-
-  function handleContinueLater() {
-    if (queue.hasPending) {
-      setConfirmCancel(true)
-      return
-    }
-    navigateToMemory()
-  }
-
-  async function handleConfirmCancel() {
-    setConfirmCancel(false)
-    await queue.cancelPending()
-    navigateToMemory()
-  }
-
-  return (
-    <>
-      <MediaUploadPanel
-        state={queue.state}
-        counts={queue.counts}
-        hasPending={queue.hasPending}
-        primaryActionLabel={upload.viewMemory}
-        onRetryItem={(localId) => void queue.retryItem(localId)}
-        onContinueLater={handleContinueLater}
-        onPrimaryAction={handleContinueLater}
-      />
-      <ConfirmDialog
-        open={confirmCancel}
-        title={upload.cancelTitle}
-        description={upload.cancelDescription}
-        confirmLabel={upload.cancelConfirm}
-        cancelLabel={upload.cancelKeep}
-        closeLabel={upload.close}
-        pending={queue.state.cancelling}
-        onConfirm={() => void handleConfirmCancel()}
-        onClose={() => setConfirmCancel(false)}
-      />
-    </>
-  )
-}
-
 export function MemoryComposerModal({
   open,
   mode,
@@ -153,6 +81,11 @@ export function MemoryComposerModal({
     { folderId: defaultFolderId, memory: initialMemory },
     createInitialComposerState,
   )
+
+  const uploadQueue = useMediaUploadQueue({
+    memoryId: state.createdForUpload?.id ?? '',
+    folderId: state.createdForUpload?.folder.id ?? state.folderId,
+  })
 
   useEffect(() => {
     const urls = previewUrlsRef.current
@@ -219,6 +152,10 @@ export function MemoryComposerModal({
       if (state.files.length > 0) {
         onSaved(result.data)
         dispatch({ type: 'created_with_files', memory: result.data })
+        void uploadQueue.startBatch(
+          state.files.map((item) => item.file),
+          { memoryId: result.data.id, folderId: result.data.folder.id },
+        )
         return
       }
       toast.success(toasts.memoryCreated)
@@ -266,7 +203,7 @@ export function MemoryComposerModal({
       >
         <ComposerUploadStage
           memory={state.createdForUpload}
-          files={state.files.map((item) => item.file)}
+          queue={uploadQueue}
           onClose={onClose}
         />
       </Modal>

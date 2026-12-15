@@ -1,8 +1,10 @@
 'use client'
 
 import Image from 'next/image'
+import NextLink from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { IconButton } from '@/components/atoms/IconButton'
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, MicIcon } from '@/components/atoms/icons'
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
@@ -28,6 +30,7 @@ type MediaLightboxProps = {
   folderId: string
   folderName: string
   isOwner: boolean
+  allMediaHref?: string
   onSelect: (mediaId: string) => void
   onClose: () => void
   onMutated: () => void
@@ -40,6 +43,7 @@ export function MediaLightbox({
   folderId,
   folderName,
   isOwner,
+  allMediaHref,
   onSelect,
   onClose,
   onMutated,
@@ -194,9 +198,19 @@ export function MediaLightbox({
       >
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="flex items-center justify-between px-4 py-3">
-            <span className="rounded-full bg-on-primary/10 px-3 py-1 text-xs font-medium text-on-primary/90">
-              {lightbox.counter(currentIndex + 1, items.length)}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-on-primary/10 px-3 py-1 text-xs font-medium text-on-primary/90">
+                {lightbox.counter(currentIndex + 1, items.length)}
+              </span>
+              {allMediaHref !== undefined ? (
+                <NextLink
+                  href={allMediaHref}
+                  className="rounded-full px-3 py-1 text-xs font-semibold text-on-primary/90 transition-colors hover:bg-on-primary/10 focus-visible:outline-2 focus-visible:outline-on-primary"
+                >
+                  {lightbox.allMedia}
+                </NextLink>
+              ) : null}
+            </div>
             <div className="flex items-center gap-2">
               <DropdownMenu items={menuItems} triggerLabel={lightbox.menuLabel} variant="dark" />
               <IconButton

@@ -11,10 +11,12 @@ import type {
   PersonsFilters,
   PersonsListData,
   TagItem,
+  UpcomingBirthdaysData,
 } from '@/features/persons/types'
 
 const DEFAULT_PERSONS_LIMIT = 24
 const PERSON_MEMORIES_LIMIT = 12
+const UPCOMING_BIRTHDAYS_LIMIT = 4
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -123,4 +125,26 @@ export async function loadPersonDetailData(personId: string): Promise<PersonDeta
     tags: tagsRes.data.items,
     memories,
   }
+}
+
+export type UpcomingBirthdaysLoadResult =
+  { status: 'ok'; data: UpcomingBirthdaysData } | { status: 'error' }
+
+export async function loadUpcomingBirthdays(date: string): Promise<UpcomingBirthdaysLoadResult> {
+  const client = await createApiClient()
+  if (client.status === 'unauthenticated') {
+    redirect(routes.authSignOut)
+  }
+  const res = await attempt(() =>
+    client.api.GET('/api/v1/persons/birthdays', {
+      params: { query: { date, limit: UPCOMING_BIRTHDAYS_LIMIT } },
+    }),
+  )
+  if (res === null || res.data === undefined) {
+    if (res !== null) {
+      redirectOnAuthError(res.response.status, res.error)
+    }
+    return { status: 'error' }
+  }
+  return { status: 'ok', data: res.data }
 }

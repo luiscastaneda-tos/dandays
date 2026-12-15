@@ -2,10 +2,9 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
+import type { AvatarTone } from '@/components/atoms/avatar-tone'
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg'
-
-export type AvatarTone = 'lilac' | 'peach' | 'sky' | 'sand' | 'mint' | 'rose'
 
 const sizeStyles: Record<AvatarSize, string> = {
   xs: 'size-8 text-xs',
@@ -21,16 +20,6 @@ const toneStyles: Record<AvatarTone, string> = {
   sand: 'bg-avatar-sand text-avatar-sand-ink',
   mint: 'bg-avatar-mint text-avatar-mint-ink',
   rose: 'bg-avatar-rose text-avatar-rose-ink',
-}
-
-export const AVATAR_TONES: readonly AvatarTone[] = ['lilac', 'peach', 'sky', 'sand', 'mint', 'rose']
-
-export function avatarToneFor(seed: string): AvatarTone {
-  let hash = 0
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0
-  }
-  return AVATAR_TONES[hash % AVATAR_TONES.length] ?? 'lilac'
 }
 
 type AvatarProps = {

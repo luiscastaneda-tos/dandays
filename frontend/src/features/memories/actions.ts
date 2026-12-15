@@ -31,6 +31,7 @@ import type {
   MemoriesListData,
   MemoryDetail,
   MemorySort,
+  OnThisDayData,
   PersonChoice,
 } from '@/features/memories/types'
 
@@ -353,6 +354,7 @@ export async function updateMemoryAction(
 
   revalidateFolderPaths(previousFolderId, parsed.data.folderId)
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success({
     ...patchRes.data,
     mentions: mentionsRes.data.mentions,
@@ -379,6 +381,7 @@ export async function deleteMemoryAction(
 
   revalidateFolderPaths(folderId)
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success(null)
 }
 
@@ -408,6 +411,7 @@ export async function setMemoryCoverAction(
 
   revalidateFolderPaths(folderId)
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success(result.data.cover)
 }
 
@@ -474,6 +478,7 @@ export async function completeMediaUploadAction(
 
   revalidateFolderPaths(folderId)
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success(result.data)
 }
 
@@ -498,6 +503,7 @@ export async function deleteMediaAction(
 
   revalidateFolderPaths(folderId)
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success(null)
 }
 
@@ -548,4 +554,32 @@ export async function searchMentionPersonsAction(
       avatarUrl: person.avatarUrl,
     })),
   )
+}
+
+const onThisDayInputSchema = z.object({
+  date: z.iso.date(),
+  excludeId: z.uuid(),
+})
+
+export async function showAnotherOnThisDayAction(input: {
+  date: string
+  excludeId: string
+}): Promise<ActionResult<OnThisDayData>> {
+  const parsed = onThisDayInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return failure(memoriesCopy.onThisDay.showAnotherError)
+  }
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.GET('/api/v1/memories/on-this-day', {
+      params: { query: { date: parsed.data.date, exclude: parsed.data.excludeId } },
+    }),
+  )
+  if (result === null || result.data === undefined) {
+    if (result !== null) {
+      redirectOnAuthError(result.response.status, result.error)
+    }
+    return failure(memoriesCopy.onThisDay.showAnotherError)
+  }
+  return success(result.data)
 }

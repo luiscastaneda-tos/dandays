@@ -13,6 +13,7 @@ import { MobileNotificationsBellLink } from '@/features/notifications/components
 import { NotificationsBellPopover } from '@/features/notifications/components/NotificationsBellPopover'
 import { GlobalAcceptLinkRequestDialog } from '@/features/persons/components/GlobalAcceptLinkRequestDialog'
 import { ProfileGate } from '@/features/profile/components/ProfileGate'
+import { LinkRequestModalProvider } from '@/providers/LinkRequestModalProvider'
 import { NotificationsProvider } from '@/providers/NotificationsProvider'
 
 async function ProtectedShell({ children }: { children: ReactNode }) {
@@ -22,15 +23,17 @@ async function ProtectedShell({ children }: { children: ReactNode }) {
   return (
     <ProfileGate>
       <NotificationsProvider fetchUnreadCount={getUnreadNotificationsCountAction}>
-        <AppNavigationShell
-          initialSidebarPref={initialSidebarPref}
-          signOutSlot={<SignOutMenuItem />}
-          notificationsDesktopSlot={<NotificationsBellPopover />}
-          notificationsMobileSlot={<MobileNotificationsBellLink />}
-        >
-          {children}
-        </AppNavigationShell>
-        <GlobalAcceptLinkRequestDialog />
+        <LinkRequestModalProvider>
+          <AppNavigationShell
+            initialSidebarPref={initialSidebarPref}
+            signOutSlot={<SignOutMenuItem />}
+            notificationsDesktopSlot={<NotificationsBellPopover />}
+            notificationsMobileSlot={<MobileNotificationsBellLink />}
+          >
+            {children}
+          </AppNavigationShell>
+          <GlobalAcceptLinkRequestDialog />
+        </LinkRequestModalProvider>
       </NotificationsProvider>
     </ProfileGate>
   )

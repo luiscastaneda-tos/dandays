@@ -17,5 +17,11 @@ export default async function NotificationsPage({ searchParams }: NotificationsP
   const filter = parseUrlFilter(params.filtro)
   const loaded = await loadNotificationsPage(urlFilterToApiParam(filter))
 
-  return <NotificationsPageView filter={filter} initialData={loaded.ok ? loaded.data : null} />
+  return (
+    <NotificationsPageView
+      key={filter}
+      filter={filter}
+      initialData={loaded.ok ? loaded.data : null}
+    />
+  )
 }

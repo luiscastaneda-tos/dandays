@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, type ReactNode } from 'react'
 import { CloseIcon } from '@/components/atoms/icons'
 
 type ModalSize = 'sm' | 'md' | 'lg'
@@ -12,6 +12,7 @@ const sizeStyles: Record<ModalSize, string> = {
 }
 
 const activeModalStack: string[] = []
+let savedBodyOverflow = ''
 
 type ModalProps = {
   open: boolean
@@ -36,43 +37,46 @@ export function Modal({
 }: ModalProps) {
   const modalId = useId()
   const titleId = useId()
-  const closeHandlerRef = useRef(onClose)
-  const busyRef = useRef(busy)
-
-  useEffect(() => {
-    closeHandlerRef.current = onClose
-    busyRef.current = busy
-  })
 
   useEffect(() => {
     if (!open) {
       return
     }
-    const previousOverflow = document.body.style.overflow
+    if (activeModalStack.length === 0) {
+      savedBodyOverflow = document.body.style.overflow
+    }
     activeModalStack.push(modalId)
     document.body.style.overflow = 'hidden'
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || busyRef.current) {
-        return
-      }
-      if (activeModalStack.at(-1) === modalId) {
-        event.stopPropagation()
-        closeHandlerRef.current()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
     return () => {
-      window.removeEventListener('keydown', handleKeyDown)
       const index = activeModalStack.lastIndexOf(modalId)
       if (index !== -1) {
         activeModalStack.splice(index, 1)
       }
       if (activeModalStack.length === 0) {
-        document.body.style.overflow = previousOverflow
+        document.body.style.overflow = savedBodyOverflow
       }
     }
   }, [modalId, open])
+
+  useEffect(() => {
+    if (!open || busy) {
+      return
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') {
+        return
+      }
+      if (activeModalStack.at(-1) === modalId) {
+        event.stopPropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [busy, modalId, onClose, open])
 
   if (!open) {
     return null

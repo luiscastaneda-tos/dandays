@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useReducer, useState } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { IconButton } from '@/components/atoms/IconButton'
 import { CloseIcon, LockIcon, PlusIcon, UsersIcon } from '@/components/atoms/icons'

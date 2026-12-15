@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { CheckIcon } from '@/components/atoms/icons'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { SearchInput } from '@/components/molecules/SearchInput'

@@ -49,8 +49,12 @@ export const profileCopy = {
     ],
   },
   home: {
-    metaTitle: 'Inicio',
-    greeting: 'Hola',
+    metaTitle: 'Hoy',
+    morning: 'Buenos días',
+    afternoon: 'Buenas tardes',
+    night: 'Buenas noches',
+    addPerson: 'Agregar persona',
+    newMemory: 'Nuevo recuerdo',
   },
   edit: {
     metaTitle: 'Mi perfil',

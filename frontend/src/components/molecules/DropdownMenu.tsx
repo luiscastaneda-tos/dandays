@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { MoreHorizontalIcon } from '@/components/atoms/icons'
+import { useDismissibleLayer, type DismissReason } from '@/hooks/useDismissibleLayer'
 
 export type DropdownMenuItem = {
   id: string
@@ -33,28 +34,16 @@ export function DropdownMenu({
 }: DropdownMenuProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
 
-  useEffect(() => {
-    if (!open) {
-      return
+  const handleDismiss = useCallback((reason: DismissReason) => {
+    setOpen(false)
+    if (reason === 'escape') {
+      triggerRef.current?.focus()
     }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false)
-      }
-    }
-    function handlePointerDown(event: MouseEvent) {
-      if (containerRef.current !== null && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    document.addEventListener('mousedown', handlePointerDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      document.removeEventListener('mousedown', handlePointerDown)
-    }
-  }, [open])
+  }, [])
+
+  useDismissibleLayer(containerRef, open, handleDismiss)
 
   if (items.length === 0) {
     return null
@@ -63,6 +52,7 @@ export function DropdownMenu({
   return (
     <div ref={containerRef} className="relative inline-flex">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}

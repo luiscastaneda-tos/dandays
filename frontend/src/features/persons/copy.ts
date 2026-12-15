@@ -1,4 +1,17 @@
 export const personsCopy = {
+  birthdays: {
+    title: 'Próximos cumpleaños',
+    seeAll: 'Ver todas tus personas',
+    turns: (age: number) => `Cumple ${String(age)}`,
+    today: 'Hoy',
+    tomorrow: 'Mañana',
+    todayBanner: '¡Hoy es su cumpleaños!',
+    emptyTitle: 'Nadie cumple años en los próximos 30 días',
+    emptyDescription: 'Agrega la fecha de cumpleaños de tus personas para verla aquí.',
+    emptyAction: 'Ir a Personas',
+    loadError: 'No pudimos cargar los cumpleaños.',
+    retry: 'Reintentar',
+  },
   meta: {
     listTitle: 'Personas',
     detailTitle: 'Persona',

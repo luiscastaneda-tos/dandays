@@ -27,13 +27,13 @@ import { MemoryComposerModal } from '@/features/memories/components/MemoryCompos
 import { PrivacyBadge } from '@/features/memories/components/PrivacyBadge'
 import { ShareAccessModal } from '@/features/memories/components/share/ShareAccessModal'
 import { memoriesCopy } from '@/features/memories/copy'
+import { folderDetailPagedReducer } from '@/features/memories/hooks/folderDetail.reducer'
 import type {
   FolderDetail,
   FolderOption,
   FolderSummary,
   MemoriesListData,
   MemorySort,
-  MemorySummary,
 } from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
 
@@ -53,42 +53,6 @@ type FolderDialog =
       target: { id: string; name: string; parentId: string | null; isSelf: boolean }
     }
   | { type: 'mobile_fab' }
-
-type PagedState = {
-  seedKey: string
-  extra: MemorySummary[]
-  nextCursor: string | null
-  loadingMore: boolean
-}
-
-type PagedAction =
-  | { type: 'load_start' }
-  | { type: 'load_success'; items: MemorySummary[]; nextCursor: string | null }
-  | { type: 'load_error' }
-  | { type: 'reset'; seedKey: string; nextCursor: string | null }
-
-function pagedReducer(state: PagedState, action: PagedAction): PagedState {
-  switch (action.type) {
-    case 'load_start':
-      return { ...state, loadingMore: true }
-    case 'load_success':
-      return {
-        ...state,
-        loadingMore: false,
-        extra: [...state.extra, ...action.items],
-        nextCursor: action.nextCursor,
-      }
-    case 'load_error':
-      return { ...state, loadingMore: false }
-    case 'reset':
-      return {
-        seedKey: action.seedKey,
-        extra: [],
-        nextCursor: action.nextCursor,
-        loadingMore: false,
-      }
-  }
-}
 
 type FolderDetailViewProps = {
   folder: FolderDetail
@@ -111,7 +75,7 @@ export function FolderDetailView({
   const seedKey = `${folder.id}:${sort}:${initialMemories.items.map((item) => item.id).join(',')}`
 
   const [dialog, setDialog] = useState<FolderDialog>(null)
-  const [paged, dispatchPaged] = useReducer(pagedReducer, {
+  const [paged, dispatchPaged] = useReducer(folderDetailPagedReducer, {
     seedKey,
     extra: [],
     nextCursor: initialMemories.nextCursor,
@@ -214,12 +178,12 @@ export function FolderDetailView({
     <div className="flex flex-1 flex-col gap-5 pb-16 md:pb-4">
       <Breadcrumbs items={breadcrumbItems} ariaLabel={breadcrumbs.ariaLabel} />
 
-      <section className="overflow-hidden rounded-card border border-line-soft bg-surface">
+      <section className="rounded-card border border-line-soft bg-surface">
         <CoverArt
           src={folder.cover?.url ?? null}
           alt={folder.name}
           seed={folder.id}
-          className="h-36 w-full sm:h-48"
+          className="h-36 w-full rounded-t-card sm:h-48"
         />
 
         <div className="flex flex-col gap-4 p-5 sm:p-6">

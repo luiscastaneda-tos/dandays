@@ -1,4 +1,5 @@
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { CheckIcon, ClockIcon, MailIcon, SearchIcon } from '@/components/atoms/icons'
 import { Spinner } from '@/components/atoms/Spinner'

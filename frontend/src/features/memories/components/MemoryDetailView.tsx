@@ -1,21 +1,20 @@
 'use client'
 
-import Image from 'next/image'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import {
   CalendarIcon,
+  ChevronRightIcon,
   FolderIcon,
   MapPinIcon,
-  MicIcon,
   PhotoIcon,
   PlusIcon,
   ShareIcon,
-  VideoIcon,
 } from '@/components/atoms/icons'
 import { AvatarStack } from '@/components/molecules/AvatarStack'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/molecules/Breadcrumbs'
@@ -26,6 +25,7 @@ import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
 import { deleteMemoryAction } from '@/features/memories/actions'
 import { MediaLightbox } from '@/features/memories/components/MediaLightbox'
+import { MediaTileContent } from '@/features/memories/components/MediaTileContent'
 import { MediaUploadModal } from '@/features/memories/components/MediaUploadModal'
 import { MemoryCommentsSection } from '@/features/memories/components/MemoryCommentsSection'
 import { MemoryComposerModal } from '@/features/memories/components/MemoryComposerModal'
@@ -43,18 +43,6 @@ type MemoryDetailViewProps = {
   mediaItems: MediaItem[]
   folderOptions: FolderOption[]
   initialPhotoId: string | null
-}
-
-function MediaTileContent({ item }: { item: MediaItem }) {
-  if (item.kind === 'photo' && item.url !== null) {
-    return <Image src={item.url} alt="" fill unoptimized className="object-cover" />
-  }
-  return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-primary-soft/50 text-primary">
-      {item.kind === 'video' ? <VideoIcon size={24} /> : <MicIcon size={24} />}
-      <span className="text-[11px] font-medium uppercase">{item.kind}</span>
-    </div>
-  )
 }
 
 export function MemoryDetailView({
@@ -94,7 +82,11 @@ export function MemoryDetailView({
         ]
   const featuredItem = orderedMedia[0] ?? null
   const sideItems = orderedMedia.slice(1, 5)
-  const overflowCount = Math.max(0, orderedMedia.length - 5)
+  const totalMediaCount = Math.max(
+    orderedMedia.length,
+    memory.counts.photos + memory.counts.videos + memory.counts.audios,
+  )
+  const overflowCount = Math.max(0, totalMediaCount - 5)
   const photosOnly = mediaItems.filter((item) => item.kind === 'photo')
 
   const activeFolderCrumb = memory.breadcrumbs.at(-1)
@@ -220,7 +212,7 @@ export function MemoryDetailView({
             {featuredItem !== null ? (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <UnstyledButton
-                  aria-label={memoryDetail.openPhoto(1, orderedMedia.length)}
+                  aria-label={memoryDetail.openPhoto(1, totalMediaCount)}
                   onClick={() => openLightbox(featuredItem.id)}
                   className={`relative overflow-hidden rounded-2xl bg-canvas ${
                     sideItems.length > 0
@@ -238,19 +230,25 @@ export function MemoryDetailView({
 
                 {sideItems.map((item, index) => {
                   const isLastWithOverflow = index === sideItems.length - 1 && overflowCount > 0
-                  return (
+                  return isLastWithOverflow ? (
+                    <NextLink
+                      key={item.id}
+                      href={routes.memoryPhotos(memory.id)}
+                      className="relative aspect-square overflow-hidden rounded-2xl bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <MediaTileContent item={item} />
+                      <span className="absolute inset-0 flex items-center justify-center bg-ink/55 px-2 text-center text-base font-semibold text-on-primary">
+                        {memoryDetail.seeAllTile(totalMediaCount)}
+                      </span>
+                    </NextLink>
+                  ) : (
                     <UnstyledButton
                       key={item.id}
-                      aria-label={memoryDetail.openPhoto(index + 2, orderedMedia.length)}
+                      aria-label={memoryDetail.openPhoto(index + 2, totalMediaCount)}
                       onClick={() => openLightbox(item.id)}
                       className="relative aspect-square overflow-hidden rounded-2xl bg-canvas"
                     >
                       <MediaTileContent item={item} />
-                      {isLastWithOverflow ? (
-                        <span className="absolute inset-0 flex items-center justify-center bg-ink/55 text-lg font-semibold text-on-primary">
-                          +{overflowCount}
-                        </span>
-                      ) : null}
                     </UnstyledButton>
                   )
                 })}
@@ -272,6 +270,16 @@ export function MemoryDetailView({
                 ) : null}
               </div>
             )}
+
+            {totalMediaCount > 1 ? (
+              <NextLink
+                href={routes.memoryPhotos(memory.id)}
+                className="-mt-2 inline-flex items-center gap-1 self-end text-sm font-semibold text-primary hover:underline"
+              >
+                {memoryDetail.seeAll(totalMediaCount)}
+                <ChevronRightIcon size={15} />
+              </NextLink>
+            ) : null}
 
             {memory.description !== null ? (
               <p className="m-0 text-[15px] leading-relaxed whitespace-pre-wrap text-ink-soft">
@@ -492,6 +500,7 @@ export function MemoryDetailView({
         folderId={memory.folder.id}
         folderName={folderName}
         isOwner={isOwner}
+        allMediaHref={routes.memoryPhotos(memory.id)}
         onSelect={openLightbox}
         onClose={closeLightbox}
         onMutated={refresh}

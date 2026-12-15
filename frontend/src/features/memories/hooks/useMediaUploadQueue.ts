@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useReducer, useRef } from 'react'
 import { uploadFileToSignedUrl } from '@/lib/supabase/storage'
 import {
   completeMediaUploadAction,
@@ -24,6 +24,11 @@ import type { MediaUploadTicket } from '@/features/memories/types'
 const MEMORIES_BUCKET = 'memories'
 const MAX_CONCURRENT_UPLOADS = 3
 
+type UploadTarget = {
+  memoryId: string
+  folderId: string
+}
+
 export function useMediaUploadQueue(params: {
   memoryId: string
   folderId: string
@@ -32,13 +37,14 @@ export function useMediaUploadQueue(params: {
   const { memoryId, folderId, onAllFinished } = params
   const [state, dispatch] = useReducer(mediaUploadQueueReducer, INITIAL_UPLOAD_QUEUE_STATE)
   const cancelledRef = useRef(false)
-  const itemsRef = useRef<UploadQueueItem[]>([])
-  useEffect(() => {
-    itemsRef.current = state.items
-  }, [state.items])
 
   const uploadSingle = useCallback(
-    async (localId: string, file: File, ticket: MediaUploadTicket): Promise<boolean> => {
+    async (
+      localId: string,
+      file: File,
+      ticket: MediaUploadTicket,
+      target: UploadTarget,
+    ): Promise<boolean> => {
       if (cancelledRef.current) {
         return false
       }
@@ -51,7 +57,11 @@ export function useMediaUploadQueue(params: {
         dispatch({ type: 'item_error', localId, message: memoriesCopy.upload.statusError })
         return false
       }
-      const completed = await completeMediaUploadAction(ticket.mediaId, memoryId, folderId)
+      const completed = await completeMediaUploadAction(
+        ticket.mediaId,
+        target.memoryId,
+        target.folderId,
+      )
       if (cancelledRef.current) {
         return false
       }
@@ -62,11 +72,12 @@ export function useMediaUploadQueue(params: {
       dispatch({ type: 'item_done', localId })
       return true
     },
-    [folderId, memoryId],
+    [],
   )
 
   const startBatch = useCallback(
-    async (files: readonly File[]) => {
+    async (files: readonly File[], overrideTarget?: UploadTarget) => {
+      const target: UploadTarget = overrideTarget ?? { memoryId, folderId }
       cancelledRef.current = false
       const limited = files.slice(0, MAX_UPLOAD_BATCH_FILES)
       const batchError =
@@ -112,7 +123,7 @@ export function useMediaUploadQueue(params: {
       }
 
       const ticketRes = await requestMediaUploadsAction(
-        memoryId,
+        target.memoryId,
         validItems.map((item) => ({
           kind: item.kind,
           mimeType: item.mimeType,
@@ -157,7 +168,7 @@ export function useMediaUploadQueue(params: {
           if (nextTask === undefined) {
             return
           }
-          await uploadSingle(nextTask.item.localId, nextTask.item.file, nextTask.ticket)
+          await uploadSingle(nextTask.item.localId, nextTask.item.file, nextTask.ticket, target)
         }
       }
 
@@ -167,19 +178,20 @@ export function useMediaUploadQueue(params: {
         onAllFinished?.()
       }
     },
-    [memoryId, onAllFinished, uploadSingle],
+    [folderId, memoryId, onAllFinished, uploadSingle],
   )
 
   const retryItem = useCallback(
     async (localId: string) => {
-      const target = itemsRef.current.find((item) => item.localId === localId)
+      const target = state.items.find((item) => item.localId === localId)
       if (target === undefined || target.kind === null) {
         return
       }
+      const uploadTarget: UploadTarget = { memoryId, folderId }
       cancelledRef.current = false
       let activeTicket = target.ticket
       if (activeTicket !== null) {
-        const ok = await uploadSingle(target.localId, target.file, activeTicket)
+        const ok = await uploadSingle(target.localId, target.file, activeTicket, uploadTarget)
         if (ok) {
           onAllFinished?.()
           return
@@ -207,18 +219,18 @@ export function useMediaUploadQueue(params: {
         dispatch({ type: 'item_error', localId, message: memoriesCopy.upload.statusError })
         return
       }
-      const ok = await uploadSingle(target.localId, target.file, activeTicket)
+      const ok = await uploadSingle(target.localId, target.file, activeTicket, uploadTarget)
       if (ok) {
         onAllFinished?.()
       }
     },
-    [memoryId, onAllFinished, uploadSingle],
+    [folderId, memoryId, onAllFinished, state.items, uploadSingle],
   )
 
   const cancelPending = useCallback(async () => {
     cancelledRef.current = true
     dispatch({ type: 'cancel_start' })
-    const pendingWithTicket = itemsRef.current.filter(
+    const pendingWithTicket = state.items.filter(
       (item) => item.status !== 'done' && item.ticket !== null,
     )
     await Promise.all(
@@ -229,7 +241,7 @@ export function useMediaUploadQueue(params: {
       ),
     )
     dispatch({ type: 'reset' })
-  }, [folderId, memoryId])
+  }, [folderId, memoryId, state.items])
 
   const counts = uploadQueueCounts(state.items)
   const hasPending = state.phase === 'requesting' || counts.pending > 0
@@ -244,3 +256,5 @@ export function useMediaUploadQueue(params: {
     reset: () => dispatch({ type: 'reset' }),
   }
 }
+
+export type MediaUploadQueue = ReturnType<typeof useMediaUploadQueue>

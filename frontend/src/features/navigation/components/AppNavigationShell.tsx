@@ -2,7 +2,7 @@
 
 import NextLink from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { BrandLogo } from '@/components/atoms/BrandLogo'
 import {
@@ -15,6 +15,7 @@ import {
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { Modal } from '@/components/molecules/Modal'
 import { AppShell } from '@/components/organisms/AppShell'
+import { useDismissibleLayer, type DismissReason } from '@/hooks/useDismissibleLayer'
 import { appCopy } from '@/lib/app-copy'
 import { brandAssets } from '@/lib/brand'
 import { initialsOf } from '@/lib/initials'
@@ -28,6 +29,49 @@ import {
 import { useProfile } from '@/providers/ProfileProvider'
 
 const DESKTOP_EXPANDED_MIN_WIDTH = 1280
+
+type SidebarModeStyles = {
+  readonly navLink: string
+  readonly navLabel: string
+  readonly popover: string
+  readonly accountTrigger: string
+  readonly accountDetails: string
+  readonly toggleButton: string
+}
+
+const SIDEBAR_STYLES: Record<SidebarPreference, SidebarModeStyles> = {
+  expanded: {
+    navLink: 'justify-start gap-3 px-3',
+    navLabel: '',
+    popover: 'bottom-full left-0 mb-2',
+    accountTrigger: 'justify-start gap-2.5 border-line-soft bg-surface px-2.5 py-2',
+    accountDetails: 'flex min-w-0 flex-1 items-center gap-2',
+    toggleButton: 'justify-start gap-2.5 px-1.5',
+  },
+  collapsed: {
+    navLink: 'justify-center px-2',
+    navLabel: 'sr-only',
+    popover: 'bottom-0 left-full ml-3',
+    accountTrigger: 'justify-center border-transparent p-1.5',
+    accountDetails: 'hidden',
+    toggleButton: 'justify-center px-1',
+  },
+  auto: {
+    navLink: 'justify-center px-2 xl:justify-start xl:gap-3 xl:px-3',
+    navLabel: 'sr-only xl:not-sr-only',
+    popover: 'bottom-0 left-full ml-3 xl:bottom-full xl:left-0 xl:mb-2 xl:ml-0',
+    accountTrigger:
+      'justify-center border-transparent p-1.5 xl:justify-start xl:gap-2.5 xl:border-line-soft xl:bg-surface xl:px-2.5 xl:py-2',
+    accountDetails: 'hidden xl:flex xl:min-w-0 xl:flex-1 xl:items-center xl:gap-2',
+    toggleButton: 'justify-center px-1 xl:justify-start xl:gap-2.5 xl:px-1.5',
+  },
+}
+
+const NAV_ITEMS = [
+  { href: routes.home, label: navigationCopy.items.home, Icon: HomeIcon },
+  { href: routes.persons, label: navigationCopy.items.persons, Icon: UsersIcon },
+  { href: routes.memories, label: navigationCopy.items.memories, Icon: PhotoIcon },
+] as const
 
 type AppNavigationShellProps = {
   initialSidebarPref?: SidebarPreference
@@ -77,34 +121,19 @@ export function AppNavigationShell({
   const [openMenu, setOpenMenu] = useState<OpenMenuState>(null)
   const [sidebarPref, setSidebarPref] = useState<SidebarPreference>(initialSidebarPref)
   const desktopMenuRef = useRef<HTMLDivElement | null>(null)
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const desktopMenuOpen = openMenu?.surface === 'desktop' && openMenu.pathname === pathname
   const mobileMenuOpen = openMenu?.surface === 'mobile' && openMenu.pathname === pathname
 
-  useEffect(() => {
-    if (!desktopMenuOpen) {
-      return
+  const handleDismissDesktopMenu = useCallback((reason: DismissReason) => {
+    setOpenMenu(null)
+    if (reason === 'escape') {
+      accountTriggerRef.current?.focus()
     }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpenMenu(null)
-      }
-    }
-    function handlePointerDown(event: MouseEvent) {
-      if (
-        desktopMenuRef.current !== null &&
-        !desktopMenuRef.current.contains(event.target as Node)
-      ) {
-        setOpenMenu(null)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    document.addEventListener('mousedown', handlePointerDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      document.removeEventListener('mousedown', handlePointerDown)
-    }
-  }, [desktopMenuOpen])
+  }, [])
+
+  useDismissibleLayer(desktopMenuRef, desktopMenuOpen, handleDismissDesktopMenu)
 
   function handleToggleSidebar() {
     const currentlyCollapsed =
@@ -117,79 +146,16 @@ export function AppNavigationShell({
     persistSidebarPreference(nextPref)
   }
 
-  const homeActive = isRouteActive(pathname, routes.home)
-  const personsActive = isRouteActive(pathname, routes.persons)
-  const memoriesActive = isRouteActive(pathname, routes.memories)
   const initials = initialsOf(profile.displayName)
-
-  const navLinkLayout =
-    sidebarPref === 'expanded'
-      ? 'justify-start gap-3 px-3'
-      : sidebarPref === 'collapsed'
-        ? 'justify-center px-2'
-        : 'justify-center px-2 xl:justify-start xl:gap-3 xl:px-3'
-
-  const navLabelVisibility =
-    sidebarPref === 'expanded'
-      ? ''
-      : sidebarPref === 'collapsed'
-        ? 'sr-only'
-        : 'sr-only xl:not-sr-only'
-
-  const popoverPosition =
-    sidebarPref === 'expanded'
-      ? 'bottom-full left-0 mb-2'
-      : sidebarPref === 'collapsed'
-        ? 'bottom-0 left-full ml-3'
-        : 'bottom-0 left-full ml-3 xl:bottom-full xl:left-0 xl:mb-2 xl:ml-0'
-
-  const accountTriggerLayout =
-    sidebarPref === 'expanded'
-      ? 'justify-start gap-2.5 border-line-soft bg-surface px-2.5 py-2'
-      : sidebarPref === 'collapsed'
-        ? 'justify-center border-transparent p-1.5'
-        : 'justify-center border-transparent p-1.5 xl:justify-start xl:gap-2.5 xl:border-line-soft xl:bg-surface xl:px-2.5 xl:py-2'
-
-  const accountDetailsVisibility =
-    sidebarPref === 'expanded'
-      ? 'flex min-w-0 flex-1 items-center gap-2'
-      : sidebarPref === 'collapsed'
-        ? 'hidden'
-        : 'hidden xl:flex xl:min-w-0 xl:flex-1 xl:items-center xl:gap-2'
-
-  const toggleButtonLayout =
-    sidebarPref === 'expanded'
-      ? 'justify-start gap-2.5 px-1.5'
-      : sidebarPref === 'collapsed'
-        ? 'justify-center px-1'
-        : 'justify-center px-1 xl:justify-start xl:gap-2.5 xl:px-1.5'
-
+  const styles = SIDEBAR_STYLES[sidebarPref]
   const toggleLabel =
-    sidebarPref === 'collapsed' ? navigationCopy.expandSidebar : navigationCopy.collapseSidebar
-
+    sidebarPref === 'collapsed'
+      ? navigationCopy.expandSidebar
+      : sidebarPref === 'expanded'
+        ? navigationCopy.collapseSidebar
+        : `${navigationCopy.collapseSidebar} / ${navigationCopy.expandSidebar}`
   const toggleExpandedAttr =
     sidebarPref === 'expanded' ? true : sidebarPref === 'collapsed' ? false : undefined
-
-  const navItems = [
-    {
-      href: routes.home,
-      label: navigationCopy.items.home,
-      active: homeActive,
-      icon: <HomeIcon size={19} className="flex-none" />,
-    },
-    {
-      href: routes.persons,
-      label: navigationCopy.items.persons,
-      active: personsActive,
-      icon: <UsersIcon size={19} className="flex-none" />,
-    },
-    {
-      href: routes.memories,
-      label: navigationCopy.items.memories,
-      active: memoriesActive,
-      icon: <PhotoIcon size={19} className="flex-none" />,
-    },
-  ] as const
 
   const sidebarHeader = (
     <>
@@ -226,22 +192,25 @@ export function AppNavigationShell({
 
   const sidebarNav = (
     <nav aria-label={navigationCopy.mainNavLabel} className="flex flex-col gap-1">
-      {navItems.map((item) => (
-        <NextLink
-          key={item.href}
-          href={item.href}
-          aria-current={item.active ? 'page' : undefined}
-          className={`group relative flex items-center rounded-xl py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${navLinkLayout} ${
-            item.active
-              ? 'bg-primary-soft text-primary-strong'
-              : 'text-ink-soft hover:bg-surface-hover hover:text-ink'
-          }`}
-        >
-          {item.icon}
-          <span className={navLabelVisibility}>{item.label}</span>
-          <SidebarTooltip label={item.label} mode={sidebarPref} />
-        </NextLink>
-      ))}
+      {NAV_ITEMS.map(({ href, label, Icon }) => {
+        const active = isRouteActive(pathname, href)
+        return (
+          <NextLink
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={`group relative flex items-center rounded-xl py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${styles.navLink} ${
+              active
+                ? 'bg-primary-soft text-primary-strong'
+                : 'text-ink-soft hover:bg-surface-hover hover:text-ink'
+            }`}
+          >
+            <Icon size={19} className="flex-none" />
+            <span className={styles.navLabel}>{label}</span>
+            <SidebarTooltip label={label} mode={sidebarPref} />
+          </NextLink>
+        )
+      })}
     </nav>
   )
 
@@ -251,12 +220,14 @@ export function AppNavigationShell({
         aria-expanded={toggleExpandedAttr}
         aria-label={toggleLabel}
         onClick={handleToggleSidebar}
-        className={`group relative flex w-full items-center rounded-xl py-1 text-left text-xs font-medium text-muted transition-colors hover:text-ink ${toggleButtonLayout}`}
+        className={`group relative flex w-full items-center rounded-xl py-1 text-left text-xs font-medium text-muted transition-colors hover:text-ink ${styles.toggleButton}`}
       >
         <span className="flex size-8 flex-none items-center justify-center rounded-xl border border-line-soft bg-surface text-ink-soft transition-colors group-hover:border-line group-hover:bg-surface-hover group-hover:text-ink">
           <PanelLeftIcon size={17} />
         </span>
-        <span className={navLabelVisibility}>{navigationCopy.collapseSidebar}</span>
+        {sidebarPref === 'collapsed' ? null : (
+          <span className={styles.navLabel}>{navigationCopy.collapseSidebar}</span>
+        )}
         <SidebarTooltip label={navigationCopy.expandSidebar} mode={sidebarPref} />
       </UnstyledButton>
 
@@ -265,12 +236,13 @@ export function AppNavigationShell({
           <div
             role="dialog"
             aria-label={navigationCopy.accountMenu.triggerLabel}
-            className={`absolute z-40 w-72 rounded-card border border-line-soft bg-surface p-4 shadow-memo ${popoverPosition}`}
+            className={`absolute z-40 w-72 rounded-card border border-line-soft bg-surface p-4 shadow-memo ${styles.popover}`}
           >
             <AccountMenuContent signOutSlot={signOutSlot} onNavigate={() => setOpenMenu(null)} />
           </div>
         ) : null}
         <UnstyledButton
+          ref={accountTriggerRef}
           aria-expanded={desktopMenuOpen}
           aria-label={navigationCopy.accountMenu.triggerLabel}
           onClick={() =>
@@ -280,19 +252,12 @@ export function AppNavigationShell({
                 : { surface: 'desktop', pathname },
             )
           }
-          className={`group relative flex w-full items-center rounded-2xl border text-left transition-colors ${accountTriggerLayout} ${
-            desktopMenuOpen
-              ? 'border-primary/40 bg-primary-soft/50'
-              : 'hover:bg-surface-hover'
+          className={`group relative flex w-full items-center rounded-2xl border text-left transition-colors ${styles.accountTrigger} ${
+            desktopMenuOpen ? 'border-primary/40 bg-primary-soft/50' : 'hover:bg-surface-hover'
           }`}
         >
-          <Avatar
-            src={profile.avatarUrl}
-            alt={profile.displayName}
-            initials={initials}
-            size="xs"
-          />
-          <div className={accountDetailsVisibility}>
+          <Avatar src={profile.avatarUrl} alt={profile.displayName} initials={initials} size="xs" />
+          <div className={styles.accountDetails}>
             <div className="min-w-0 flex-1">
               <p className="m-0 truncate text-sm font-semibold text-ink">{profile.displayName}</p>
               <p className="m-0 truncate text-xs text-muted">@{profile.username}</p>
@@ -321,36 +286,22 @@ export function AppNavigationShell({
   const mobileBottomBar = (
     <>
       <nav aria-label={navigationCopy.mobileNavLabel} className="grid grid-cols-4 px-2 py-1.5">
-        <NextLink
-          href={routes.home}
-          aria-current={homeActive ? 'page' : undefined}
-          className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors ${
-            homeActive ? 'text-primary' : 'text-muted'
-          }`}
-        >
-          <HomeIcon size={20} />
-          <span>{navigationCopy.items.home}</span>
-        </NextLink>
-        <NextLink
-          href={routes.persons}
-          aria-current={personsActive ? 'page' : undefined}
-          className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors ${
-            personsActive ? 'text-primary' : 'text-muted'
-          }`}
-        >
-          <UsersIcon size={20} />
-          <span>{navigationCopy.items.persons}</span>
-        </NextLink>
-        <NextLink
-          href={routes.memories}
-          aria-current={memoriesActive ? 'page' : undefined}
-          className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors ${
-            memoriesActive ? 'text-primary' : 'text-muted'
-          }`}
-        >
-          <PhotoIcon size={20} />
-          <span>{navigationCopy.items.memories}</span>
-        </NextLink>
+        {NAV_ITEMS.map(({ href, label, Icon }) => {
+          const active = isRouteActive(pathname, href)
+          return (
+            <NextLink
+              key={href}
+              href={href}
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors ${
+                active ? 'text-primary' : 'text-muted'
+              }`}
+            >
+              <Icon size={20} />
+              <span>{label}</span>
+            </NextLink>
+          )
+        })}
         <UnstyledButton
           aria-expanded={mobileMenuOpen}
           aria-label={navigationCopy.accountMenu.triggerLabel}

@@ -88,3 +88,8 @@ export type ShareCandidate =
       personCount: number
       linkedCount: number
     }
+
+export type OnThisDayData =
+  paths['/api/v1/memories/on-this-day']['get']['responses'][200]['content']['application/json']
+
+export type OnThisDayItem = OnThisDayData['items'][number]

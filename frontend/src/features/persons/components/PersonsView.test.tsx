@@ -5,6 +5,7 @@ import { success } from '@/lib/action-result'
 import { appCopy } from '@/lib/app-copy'
 import { personsCopy } from '@/features/persons/copy'
 import type { PersonItem, PersonsListData, TagItem } from '@/features/persons/types'
+import { LinkRequestModalProvider } from '@/providers/LinkRequestModalProvider'
 import { NotificationsProvider } from '@/providers/NotificationsProvider'
 import { ToastProvider } from '@/providers/ToastProvider'
 
@@ -81,14 +82,16 @@ const personFirulais: PersonItem = {
 function renderView(persons: PersonsListData | null, status: 'ok' | 'error' = 'ok') {
   return render(
     <NotificationsProvider fetchUnreadCount={() => Promise.resolve(0)}>
-      <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
-        <PersonsView
-          initialStatus={status}
-          initialPersons={persons}
-          initialTags={[tagFamilia]}
-          filters={{ q: '', tagId: '', account: 'all' }}
-        />
-      </ToastProvider>
+      <LinkRequestModalProvider>
+        <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+          <PersonsView
+            initialStatus={status}
+            initialPersons={persons}
+            initialTags={[tagFamilia]}
+            filters={{ q: '', tagId: '', account: 'all' }}
+          />
+        </ToastProvider>
+      </LinkRequestModalProvider>
     </NotificationsProvider>,
   )
 }

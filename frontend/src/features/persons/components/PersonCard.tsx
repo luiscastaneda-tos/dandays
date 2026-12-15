@@ -1,5 +1,6 @@
 import NextLink from 'next/link'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { CheckIcon } from '@/components/atoms/icons'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'

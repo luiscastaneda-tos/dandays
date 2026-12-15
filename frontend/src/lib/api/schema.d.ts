@@ -1269,6 +1269,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/persons/birthdays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upcoming birthdays of persons in the active account
+         * @description Birthdays from today through the next days, soonest first. Leap day birthdays count on February 28 in common years. The client sends its own date so the server never guesses the time zone.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Today's date in the user's time zone. */
+                    date: string;
+                    days?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Upcoming birthdays. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** @description A person record owned by the active account. */
+                                person: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @example Ana de la prepa */
+                                    nickname: string | null;
+                                    /** @example Prima */
+                                    relationship: string | null;
+                                    /**
+                                     * Format: date
+                                     * @example 1995-04-18
+                                     */
+                                    birthday: string | null;
+                                    /** @example Ana de la prepa */
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    hasCustomAvatar: boolean;
+                                    linkedUser: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        /** @example ana.ruiz */
+                                        username: string;
+                                        /** @example Ana Ruiz */
+                                        displayName: string;
+                                        /** Format: uri */
+                                        avatarUrl: string | null;
+                                    } | null;
+                                    pendingLink: {
+                                        /** Format: uuid */
+                                        linkRequestId: string;
+                                        toUser: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            /** @example ana.ruiz */
+                                            username: string;
+                                            /** @example Ana Ruiz */
+                                            displayName: string;
+                                        };
+                                        /** Format: date-time */
+                                        sentAt: string;
+                                    } | null;
+                                    tags: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        /** @example familia */
+                                        name: string;
+                                    }[];
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                    /** Format: date-time */
+                                    updatedAt: string;
+                                };
+                                /**
+                                 * Format: date
+                                 * @example 2026-12-16
+                                 */
+                                nextBirthday: string;
+                                /** @description 0 means today. */
+                                daysUntil: number;
+                                turnsAge: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/persons/{personId}": {
         parameters: {
             query?: never;
@@ -2334,7 +2478,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
-                                type: "invitation_received" | "invitation_accepted" | "folder_shared" | "memory_shared" | "memory_collaboration_invited";
+                                type: "invitation_received" | "invitation_accepted" | "folder_shared" | "memory_shared" | "memory_collaboration_invited" | "memory_media_added";
                                 /** Format: date-time */
                                 createdAt: string;
                                 /** Format: date-time */
@@ -2379,6 +2523,16 @@ export interface paths {
                                     memoryId: string;
                                     /** @example Comida del domingo */
                                     memoryTitle: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "memory_media";
+                                    /** Format: uuid */
+                                    memoryId: string;
+                                    /** @example Viaje a Oaxaca */
+                                    memoryTitle: string;
+                                    photos: number;
+                                    videos: number;
+                                    audios: number;
                                 } | {
                                     /** @enum {string} */
                                     kind: "unavailable";
@@ -3780,6 +3934,146 @@ export interface paths {
                             items: {
                                 year: number;
                                 count: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memories/on-this-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memories from this day in earlier years
+         * @description Looks at memories with a date, owned or shared with you. Tries the same day and month in earlier years, then within 7 days, then one random earlier memory. The client sends its own date so the server never guesses the time zone.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Today's date in the user's time zone. */
+                    date: string;
+                    /** @description Memory to skip when picking a random one ("show another"). */
+                    exclude?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What to show in "Un día como hoy". */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description day: same day and month in earlier years. week: within 7 days of it. random: any earlier memory. none: nothing to show.
+                             * @enum {string}
+                             */
+                            match: "day" | "week" | "random" | "none";
+                            /** @enum {string|null} */
+                            emptyReason: "no_memories" | "only_this_year" | null;
+                            items: {
+                                card: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    title: string;
+                                    excerpt: string | null;
+                                    /** Format: date */
+                                    happenedAt: string | null;
+                                    happenedAtIsEstimated: boolean;
+                                    place: string | null;
+                                    folder: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        path: string | null;
+                                    };
+                                    cover: {
+                                        /** Format: uuid */
+                                        mediaId: string;
+                                        /** Format: uri */
+                                        url: string | null;
+                                        isAuto: boolean;
+                                    } | null;
+                                    counts: {
+                                        photos: number;
+                                        videos: number;
+                                        audios: number;
+                                        comments: number;
+                                        likes: number;
+                                    };
+                                    access: {
+                                        /** @enum {string} */
+                                        mode: "private" | "shared" | "inherited" | "collab";
+                                        peopleCount: number;
+                                        preview: {
+                                            displayName: string;
+                                            /** Format: uri */
+                                            avatarUrl: string | null;
+                                        }[];
+                                    } | null;
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                };
+                                yearsAgo: number;
+                                isMine: boolean;
+                                owner: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                };
                             }[];
                         };
                     };

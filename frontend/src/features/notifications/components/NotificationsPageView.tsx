@@ -1,17 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
 import { Button } from '@/components/atoms/Button'
 import { Chip } from '@/components/atoms/Chip'
 import { BellIcon } from '@/components/atoms/icons'
 import { recencyGroupOf, type RecencyGroup } from '@/lib/format-date'
 import { routes } from '@/lib/routes'
 import {
-  declineLinkRequestFromNotificationAction,
   listNotificationsAction,
   markAllNotificationsReadAction,
-  markNotificationReadAction,
 } from '@/features/notifications/actions'
 import { NotificationRow } from '@/features/notifications/components/NotificationRow'
 import { notificationsCopy } from '@/features/notifications/copy'
@@ -19,6 +17,7 @@ import {
   createInitialNotificationsState,
   notificationsPageReducer,
 } from '@/features/notifications/hooks/notificationsPage.reducer'
+import { useNotificationActions } from '@/features/notifications/hooks/useNotificationActions'
 import {
   urlFilterToApiParam,
   type NotificationItem,
@@ -57,7 +56,7 @@ function groupByDate(items: readonly NotificationItem[]): {
 export function NotificationsPageView({ filter, initialData }: NotificationsPageViewProps) {
   const router = useRouter()
   const toast = useToast()
-  const notifications = useNotifications()
+  const { revision, setUnreadCount } = useNotifications()
   const { header, filters, groups, items: itemCopy, states, toasts } = notificationsCopy
 
   const [state, dispatch] = useReducer(
@@ -65,16 +64,14 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
     initialData,
     createInitialNotificationsState,
   )
-  const lastRevisionRef = useRef(notifications.revision)
+  const [mountedRevision] = useState(revision)
+  const initialUnread = initialData?.counts.unread ?? null
 
   useEffect(() => {
-    if (initialData !== null) {
-      dispatch({ type: 'sync', data: initialData })
-      notifications.setUnreadCount(initialData.counts.unread)
-    } else {
-      dispatch({ type: 'reload_error' })
+    if (initialUnread !== null) {
+      setUnreadCount(initialUnread)
     }
-  }, [initialData, notifications])
+  }, [initialUnread, setUnreadCount])
 
   const reloadList = useCallback(async () => {
     dispatch({ type: 'reload_start' })
@@ -85,19 +82,25 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
         return
       }
       dispatch({ type: 'reload_success', data: result.data })
-      notifications.setUnreadCount(result.data.counts.unread)
+      setUnreadCount(result.data.counts.unread)
     } catch {
       dispatch({ type: 'reload_error' })
     }
-  }, [filter, notifications])
+  }, [filter, setUnreadCount])
 
   useEffect(() => {
-    if (notifications.revision === lastRevisionRef.current) {
+    if (revision <= mountedRevision) {
       return
     }
-    lastRevisionRef.current = notifications.revision
     void reloadList()
-  }, [notifications.revision, reloadList])
+  }, [revision, mountedRevision, reloadList])
+
+  const { handleSelect, handleAcceptRequest, handleDeclineRequest } = useNotificationActions({
+    onMarkReadOptimistic: (item, readAt) => dispatch({ type: 'mark_read', id: item.id, readAt }),
+    onDeclined: (linkRequestId, readAt) =>
+      dispatch({ type: 'mark_declined', linkRequestId, readAt }),
+    onDeclineFailed: reloadList,
+  })
 
   function changeFilter(nextFilter: NotificationUrlFilter) {
     const href =
@@ -105,58 +108,9 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
     router.push(href)
   }
 
-  function markItemReadOptimistically(item: NotificationItem) {
-    if (item.readAt !== null) {
-      return
-    }
-    dispatch({ type: 'mark_read', id: item.id, readAt: new Date().toISOString() })
-    notifications.decrementUnread(1)
-    void markNotificationReadAction(item.id)
-  }
-
-  function handleSelect(item: NotificationItem) {
-    markItemReadOptimistically(item)
-    if (item.target.kind === 'link_request' && item.target.status === 'pending') {
-      notifications.openLinkRequest(item.target.linkRequestId)
-      return
-    }
-    if (item.target.kind === 'person') {
-      router.push(routes.personDetail(item.target.personId))
-      return
-    }
-    if (item.target.kind === 'folder') {
-      router.push(routes.folderDetail(item.target.folderId))
-      return
-    }
-    if (item.target.kind === 'memory') {
-      router.push(routes.memoryDetail(item.target.memoryId))
-    }
-  }
-
-  function handleAcceptRequest(item: NotificationItem, linkRequestId: string) {
-    markItemReadOptimistically(item)
-    notifications.openLinkRequest(linkRequestId)
-  }
-
-  async function handleDeclineRequest(linkRequestId: string) {
-    try {
-      const result = await declineLinkRequestFromNotificationAction(linkRequestId)
-      if (!result.ok) {
-        toast.error(result.error.message)
-        await reloadList()
-        return
-      }
-      dispatch({ type: 'mark_declined', linkRequestId, readAt: new Date().toISOString() })
-      toast.success(toasts.declined)
-      notifications.notifyChanged()
-    } catch {
-      toast.error(toasts.actionError)
-    }
-  }
-
   async function handleMarkAllRead() {
     dispatch({ type: 'mark_all_read', readAt: new Date().toISOString() })
-    notifications.setUnreadCount(0)
+    setUnreadCount(0)
     try {
       const result = await markAllNotificationsReadAction()
       if (!result.ok) {
@@ -184,7 +138,7 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
         return
       }
       dispatch({ type: 'load_more_success', data: result.data })
-      notifications.setUnreadCount(result.data.counts.unread)
+      setUnreadCount(result.data.counts.unread)
     } catch {
       toast.error(toasts.actionError)
       dispatch({ type: 'load_more_done' })

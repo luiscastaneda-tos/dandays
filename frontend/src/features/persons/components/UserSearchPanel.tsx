@@ -3,7 +3,8 @@
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { Spinner } from '@/components/atoms/Spinner'
 import { SearchInput } from '@/components/molecules/SearchInput'
@@ -14,7 +15,7 @@ import { searchUsersAction } from '@/features/persons/actions'
 import { personsCopy } from '@/features/persons/copy'
 import { cancelLinkRequestAction, createPersonAndLinkAction } from '@/features/persons/link-actions'
 import type { UserSearchHit } from '@/features/persons/types'
-import { useNotifications } from '@/providers/NotificationsProvider'
+import { useLinkRequestModal } from '@/providers/LinkRequestModalProvider'
 import { useToast } from '@/providers/ToastProvider'
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -28,7 +29,7 @@ type SearchResultState = {
 export function UserSearchPanel({ onNavigate }: { onNavigate: () => void }) {
   const router = useRouter()
   const toast = useToast()
-  const notifications = useNotifications()
+  const linkRequestModal = useLinkRequestModal()
   const { userSearch, toasts } = personsCopy
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<SearchResultState | null>(null)
@@ -142,7 +143,7 @@ export function UserSearchPanel({ onNavigate }: { onNavigate: () => void }) {
       return
     }
     onNavigate()
-    notifications.openLinkRequest(hit.linkRequestId)
+    linkRequestModal.openLinkRequest(hit.linkRequestId)
   }
 
   const isLoading = canSearch && result?.query !== trimmed

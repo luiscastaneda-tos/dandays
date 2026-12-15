@@ -7,6 +7,7 @@ export const routes = {
   sharedByOwner: (userId: string) => `/recuerdos/compartidos/${userId}`,
   folderDetail: (folderId: string) => `/recuerdos/ramas/${folderId}`,
   memoryDetail: (memoryId: string) => `/recuerdos/${memoryId}`,
+  memoryPhotos: (memoryId: string) => `/recuerdos/${memoryId}/fotos`,
   notifications: '/avisos',
   accountProfile: '/cuenta/perfil',
   accountSecurity: '/cuenta/seguridad',

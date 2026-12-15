@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Avatar, type AvatarSize, type AvatarTone } from '@/components/atoms/Avatar'
+import { Avatar, type AvatarSize } from '@/components/atoms/Avatar'
+import type { AvatarTone } from '@/components/atoms/avatar-tone'
 import { Button, buttonClassName } from '@/components/atoms/Button'
 import { CameraIcon } from '@/components/atoms/icons'
 import { FieldError } from '@/components/molecules/FieldError'

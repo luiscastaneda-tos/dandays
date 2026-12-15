@@ -1,12 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Avatar } from '@/components/atoms/Avatar'
+import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { formatRelativeTime } from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
 import { notificationsCopy } from '@/features/notifications/copy'
+import { describeAddedMedia } from '@/features/notifications/media-summary'
 import type { NotificationItem } from '@/features/notifications/types'
 
 type NotificationRowProps = {
@@ -36,6 +38,9 @@ function buildBodyText(item: NotificationItem): string {
     return item.type === 'memory_collaboration_invited'
       ? items.memoryCollabWithTitle(item.target.memoryTitle)
       : items.memorySharedWithTitle(item.target.memoryTitle)
+  }
+  if (item.target.kind === 'memory_media') {
+    return items.mediaAddedWithTitle(describeAddedMedia(item.target), item.target.memoryTitle)
   }
   return items.targetUnavailable
 }

@@ -285,6 +285,15 @@ export function LogOutIcon(props: IconProps) {
   )
 }
 
+export function SparkleIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="M12 3c.5 4.5 2.5 6.5 7 7-4.5.5-6.5 2.5-7 7-.5-4.5-2.5-6.5-7-7 4.5-.5 6.5-2.5 7-7Z" />
+      <path d="M19 3v3M17.5 4.5h3" />
+    </StrokeIcon>
+  )
+}
+
 export function CakeIcon(props: IconProps) {
   return (
     <StrokeIcon size={15} {...props}>
