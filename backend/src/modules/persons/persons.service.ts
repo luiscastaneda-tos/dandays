@@ -9,6 +9,7 @@ import {
 } from '../../shared/storage/avatar'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
 import type { PersonsRepository } from './persons.repository'
+import { selectUpcomingBirthdays } from './upcoming-birthdays'
 
 export const PERSON_NICKNAME_MAX_LENGTH = 50
 export const PERSON_RELATIONSHIP_MAX_LENGTH = 50
@@ -97,6 +98,19 @@ export interface ListPersonsResult {
   readonly items: readonly Person[]
   readonly nextCursor: string | null
   readonly summary: PersonsSummary
+}
+
+export interface UpcomingBirthdaysQuery {
+  readonly date: string
+  readonly days: number
+  readonly limit: number
+}
+
+export interface UpcomingBirthdayItem {
+  readonly person: Person
+  readonly nextBirthday: string
+  readonly daysUntil: number
+  readonly turnsAge: number
 }
 
 export interface CreatePersonInput {
@@ -221,6 +235,38 @@ export class PersonsService {
       items: result.items.map((person) => toPerson(person, signedUrls)),
       nextCursor: result.nextCursor,
       summary: result.summary,
+    }
+  }
+
+  async upcomingBirthdays(
+    accountId: string,
+    query: UpcomingBirthdaysQuery,
+  ): Promise<{ readonly items: readonly UpcomingBirthdayItem[] }> {
+    const persons = await this.repository.listWithBirthday(accountId)
+    const upcoming = selectUpcomingBirthdays({
+      persons: persons.flatMap((person) =>
+        person.birthday === null ? [] : [{ id: person.id, birthday: person.birthday }],
+      ),
+      today: query.date,
+      days: query.days,
+      limit: query.limit,
+    })
+    const byId = new Map(persons.map((person) => [person.id, person]))
+    const chosen = upcoming.flatMap((entry) => {
+      const person = byId.get(entry.personId)
+      return person === undefined ? [] : [{ entry, person }]
+    })
+    const signedUrls = await this.avatars.createSignedReadUrls(
+      collectAvatarPaths(chosen.map(({ person }) => person)),
+      AVATAR_READ_URL_TTL_SECONDS,
+    )
+    return {
+      items: chosen.map(({ entry, person }) => ({
+        person: toPerson(person, signedUrls),
+        nextBirthday: entry.nextBirthday,
+        daysUntil: entry.daysUntil,
+        turnsAge: entry.turnsAge,
+      })),
     }
   }
 

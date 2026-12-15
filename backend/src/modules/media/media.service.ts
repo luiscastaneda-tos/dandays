@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import type { PlanEntitlements } from '../../shared/entitlements/plan-entitlements'
 import { AppError } from '../../shared/errors/app-error'
+import { logger, serializeError } from '../../shared/logger/logger'
+import {
+  NOOP_NOTIFICATIONS_PUBLISHER,
+  type NotificationsPublisher,
+} from '../../shared/notifications/notifications-publisher'
 import {
   applyViewerOverride,
   EMPTY_VIEWER_IDENTITY_RESOLVER,
@@ -90,6 +95,7 @@ export class MediaService {
     private readonly memoriesStorage: FileStorage,
     private readonly avatarsStorage: FileStorage,
     private readonly identityResolver: ViewerIdentityResolver = EMPTY_VIEWER_IDENTITY_RESOLVER,
+    private readonly notifications: NotificationsPublisher = NOOP_NOTIFICATIONS_PUBLISHER,
   ) {}
 
   async listForMemory(
@@ -241,8 +247,11 @@ export class MediaService {
     if (completed === null) {
       throw new AppError('NOT_FOUND', { resource: 'media' })
     }
+    if (completed.transitioned) {
+      await this.notifyOwners(access.accountId, callerUserId, completed.item)
+    }
     const [presented] = await this.presentItems(
-      [completed],
+      [completed.item],
       access.role === 'owner',
       callerUserId,
       viewerAccountId,
@@ -271,6 +280,34 @@ export class MediaService {
     const deletedKey = await this.repository.deleteById(mediaId)
     if (deletedKey !== null) {
       await this.memoriesStorage.delete(deletedKey)
+    }
+  }
+
+  private async notifyOwners(
+    accountId: string,
+    actorUserId: string,
+    media: StoredMediaGalleryItem,
+  ): Promise<void> {
+    try {
+      const memberIds = await this.repository.listAccountMemberIds(accountId)
+      await Promise.all(
+        memberIds
+          .filter((memberId) => memberId !== actorUserId)
+          .map((memberId) =>
+            this.notifications.publish({
+              type: 'memory_media_added',
+              userId: memberId,
+              actorUserId,
+              memoryId: media.memoryId,
+              mediaKind: media.kind,
+            }),
+          ),
+      )
+    } catch (error: unknown) {
+      logger.warn('Failed to notify memory owners about new media', {
+        mediaId: media.id,
+        error: serializeError(error),
+      })
     }
   }
 

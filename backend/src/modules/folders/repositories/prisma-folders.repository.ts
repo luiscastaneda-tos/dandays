@@ -1,4 +1,9 @@
 import { Prisma, type PrismaClient } from '../../../generated/prisma/client'
+import {
+  GRANT_PEOPLE_SELECT,
+  indexFolderGrantPeople,
+  walkInheritedFolderPeople,
+} from '../../../infra/prisma-access-summary'
 import type {
   CreateFolderParams,
   FoldersRepository,
@@ -542,53 +547,12 @@ export class PrismaFoldersRepository implements FoldersRepository {
         where: { accountId, folderId: { not: null } },
         select: {
           folderId: true,
-          person: {
-            select: {
-              id: true,
-              nickname: true,
-              avatarPath: true,
-              linkedUser: { select: { displayName: true, avatarPath: true } },
-            },
-          },
-          tag: {
-            select: {
-              persons: {
-                select: {
-                  person: {
-                    select: {
-                      id: true,
-                      nickname: true,
-                      avatarPath: true,
-                      linkedUser: { select: { displayName: true, avatarPath: true } },
-                    },
-                  },
-                },
-              },
-            },
-          },
+          ...GRANT_PEOPLE_SELECT,
         },
       }),
     ])
     const folderById = new Map(allFolders.map((folder) => [folder.id, folder]))
-    const grantsByFolder = new Map<string, Map<string, StoredAccessPreviewPerson>>()
-    for (const grant of grants) {
-      if (grant.folderId === null) {
-        continue
-      }
-      const bucket =
-        grantsByFolder.get(grant.folderId) ?? new Map<string, StoredAccessPreviewPerson>()
-      const people =
-        grant.person !== null
-          ? [grant.person]
-          : (grant.tag?.persons.map((entry) => entry.person) ?? [])
-      for (const person of people) {
-        bucket.set(person.id, {
-          displayName: person.nickname ?? person.linkedUser?.displayName ?? '',
-          avatarPath: person.avatarPath ?? person.linkedUser?.avatarPath ?? null,
-        })
-      }
-      grantsByFolder.set(grant.folderId, bucket)
-    }
+    const grantsByFolder = indexFolderGrantPeople(grants)
     const result = new Map<string, StoredFolderAccessSummary>()
     for (const folderId of folderIds) {
       const folder = folderById.get(folderId)
@@ -600,27 +564,19 @@ export class PrismaFoldersRepository implements FoldersRepository {
       const hasDirect = (directPeople?.size ?? 0) > 0
       let hasInherited = false
       if (folder.inheritsAccess) {
-        let cursor = folder.parentId
-        const seen = new Set<string>([folderId])
-        while (cursor !== null && !seen.has(cursor)) {
-          seen.add(cursor)
-          const ancestor = folderById.get(cursor)
-          if (ancestor === undefined) {
-            break
-          }
-          const ancestorPeople = grantsByFolder.get(ancestor.id)
-          if (ancestorPeople !== undefined && ancestorPeople.size > 0) {
-            hasInherited = true
-            for (const [personId, preview] of ancestorPeople) {
-              if (!combined.has(personId)) {
-                combined.set(personId, preview)
-              }
+        const inherited = walkInheritedFolderPeople(
+          folder.parentId,
+          folderById,
+          grantsByFolder,
+          new Set([folderId]),
+        )
+        if (inherited.people.size > 0) {
+          hasInherited = true
+          for (const [personId, preview] of inherited.people) {
+            if (!combined.has(personId)) {
+              combined.set(personId, preview)
             }
           }
-          if (!ancestor.inheritsAccess) {
-            break
-          }
-          cursor = ancestor.parentId
         }
       }
       const mode: FolderAccessMode = hasDirect ? 'shared' : hasInherited ? 'inherited' : 'private'

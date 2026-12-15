@@ -30,7 +30,18 @@ export type NotificationEvent =
       readonly actorUserId: string
       readonly memoryId: string
     }
+  | {
+      readonly type: 'memory_media_added'
+      readonly userId: string
+      readonly actorUserId: string
+      readonly memoryId: string
+      readonly mediaKind: 'photo' | 'video' | 'audio'
+    }
 
 export interface NotificationsPublisher {
   publish(event: NotificationEvent): Promise<void>
+}
+
+export const NOOP_NOTIFICATIONS_PUBLISHER: NotificationsPublisher = {
+  publish: () => Promise.resolve(),
 }

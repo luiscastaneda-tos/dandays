@@ -1,15 +1,18 @@
 import type { Prisma, PrismaClient } from '../../../generated/prisma/client'
 import type { NotificationEvent } from '../../../shared/notifications/notifications-publisher'
 import {
+  addMediaToPayload,
   buildNotificationPayload,
   folderSharedPayloadSchema,
   invitationAcceptedPayloadSchema,
   invitationReceivedPayloadSchema,
+  memoryMediaAddedPayloadSchema,
   memorySharedPayloadSchema,
 } from '../notification-payload'
 import type { NotificationsRepository } from '../notifications.repository'
 import type {
   ListNotificationsQuery,
+  MemoryMediaAddedEvent,
   StoredListNotificationsResult,
   StoredNotificationActor,
   StoredNotificationItem,
@@ -49,6 +52,17 @@ type ParsedNotificationRow =
       readonly actorUserId: string
       readonly memoryId: string
     }
+  | {
+      readonly id: string
+      readonly type: 'memory_media_added'
+      readonly createdAt: string
+      readonly readAt: string | null
+      readonly actorUserId: string
+      readonly memoryId: string
+      readonly photos: number
+      readonly videos: number
+      readonly audios: number
+    }
 
 function parseRow(row: {
   id: string
@@ -58,6 +72,7 @@ function parseRow(row: {
     | 'folder_shared'
     | 'memory_shared'
     | 'memory_collaboration_invited'
+    | 'memory_media_added'
   payload: Prisma.JsonValue
   createdAt: Date
   readAt: Date | null
@@ -104,6 +119,23 @@ function parseRow(row: {
       readAt,
       actorUserId: parsed.data.actorUserId,
       folderId: parsed.data.folderId,
+    }
+  }
+  if (row.type === 'memory_media_added') {
+    const parsed = memoryMediaAddedPayloadSchema.safeParse(row.payload)
+    if (!parsed.success) {
+      return null
+    }
+    return {
+      id: row.id,
+      type: 'memory_media_added',
+      createdAt,
+      readAt,
+      actorUserId: parsed.data.actorUserId,
+      memoryId: parsed.data.memoryId,
+      photos: parsed.data.photos,
+      videos: parsed.data.videos,
+      audios: parsed.data.audios,
     }
   }
   const parsed = memorySharedPayloadSchema.safeParse(row.payload)
@@ -210,6 +242,45 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     })
   }
 
+  async addToMediaGroup(event: MemoryMediaAddedEvent, openSince: Date): Promise<void> {
+    const lockKey = `memory_media_added:${event.userId}:${event.memoryId}:${event.actorUserId}`
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+      const open = await tx.notification.findFirst({
+        where: {
+          userId: event.userId,
+          type: 'memory_media_added',
+          readAt: null,
+          createdAt: { gte: openSince },
+          AND: [
+            { payload: { path: ['memoryId'], equals: event.memoryId } },
+            { payload: { path: ['actorUserId'], equals: event.actorUserId } },
+          ],
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true, payload: true },
+      })
+      const current = open === null ? null : memoryMediaAddedPayloadSchema.safeParse(open.payload)
+      if (open === null || current?.success !== true) {
+        await tx.notification.create({
+          data: {
+            userId: event.userId,
+            type: event.type,
+            payload: buildNotificationPayload(event),
+          },
+        })
+        return
+      }
+      await tx.notification.update({
+        where: { id: open.id },
+        data: {
+          payload: addMediaToPayload(current.data, event.mediaKind),
+          createdAt: new Date(),
+        },
+      })
+    })
+  }
+
   private async hydrateRows(
     rows: readonly ParsedNotificationRow[],
   ): Promise<readonly StoredNotificationItem[]> {
@@ -231,7 +302,9 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     const memoryIds = [
       ...new Set(
         rows.flatMap((row) =>
-          row.type === 'memory_shared' || row.type === 'memory_collaboration_invited'
+          row.type === 'memory_shared' ||
+          row.type === 'memory_collaboration_invited' ||
+          row.type === 'memory_media_added'
             ? [row.memoryId]
             : [],
         ),
@@ -353,6 +426,16 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
         kind: 'folder',
         folderId: row.folderId,
         folderName: foldersById.get(row.folderId) ?? null,
+      }
+    }
+    if (row.type === 'memory_media_added') {
+      return {
+        kind: 'memory_media',
+        memoryId: row.memoryId,
+        memoryTitle: memoriesById.get(row.memoryId) ?? null,
+        photos: row.photos,
+        videos: row.videos,
+        audios: row.audios,
       }
     }
     return {

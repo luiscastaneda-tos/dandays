@@ -70,6 +70,7 @@ enum NotificationType {
   folder_shared
   memory_shared
   memory_collaboration_invited
+  memory_media_added
 
   @@map("notification_type")
 }

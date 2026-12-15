@@ -6,6 +6,8 @@ import type {
   EntitlementsProvider,
 } from '../../shared/entitlements/entitlements-provider'
 import { PlanEntitlements } from '../../shared/entitlements/plan-entitlements'
+import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
+import { EMPTY_VIEWER_IDENTITY_RESOLVER } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage, SignedUpload, StoredObjectStat } from '../../shared/storage/file-storage'
 import { MEDIA_MAX_BATCH_FILES, MEDIA_MAX_BYTES_BY_KIND } from '../../shared/storage/media-rules'
 import type { MediaRepository } from './media.repository'
@@ -58,6 +60,7 @@ function createRepoMock(): {
     markReady: vi.fn(),
     deleteById: vi.fn(),
     deleteManyByIds: vi.fn(),
+    listAccountMemberIds: vi.fn(),
   }
 }
 
@@ -228,5 +231,146 @@ describe('MediaService', () => {
     await expect(service.completeUpload(OWNER_ID, MEDIA_ID)).rejects.toMatchObject({
       code: 'MEDIA_NOT_UPLOADED',
     })
+  })
+
+  it('notifies the account owners, never the uploader, when a completed upload becomes ready', async () => {
+    const pendingVideo = {
+      id: MEDIA_ID,
+      memoryId: MEMORY_ID,
+      kind: 'video' as const,
+      storageKey: 'accounts/a/memories/m/clip.mp4',
+      sizeBytes: 1000,
+      status: 'pending' as const,
+      uploadedBy: { userId: GUEST_ID, displayName: 'Diego', avatarPath: null },
+      isCover: false,
+      counts: { comments: 0, likes: 0 },
+      likedByMe: false,
+      createdAt: '2026-12-14T00:00:00.000Z',
+    }
+    const repo = createRepoMock()
+    const access = createAccessMock()
+    access.resolveMemory.mockResolvedValue({
+      role: 'contribute',
+      accountId: OWNER_ACCOUNT,
+      highestAccessibleFolderId: null,
+    })
+    repo.findById.mockResolvedValue(pendingVideo)
+    repo.markReady.mockResolvedValue({
+      item: { ...pendingVideo, status: 'ready' },
+      transitioned: true,
+    })
+    repo.listAccountMemberIds.mockResolvedValue([OWNER_ID, GUEST_ID])
+    const publish = vi.fn<NotificationsPublisher['publish']>().mockResolvedValue(undefined)
+    const service = new MediaService(
+      repo,
+      access,
+      createPlan(0, 100000).plan,
+      createFakeStorage({ sizeBytes: 1000, contentType: null }).storage,
+      createFakeStorage().storage,
+      EMPTY_VIEWER_IDENTITY_RESOLVER,
+      { publish },
+    )
+
+    await service.completeUpload(GUEST_ID, MEDIA_ID)
+
+    expect(repo.listAccountMemberIds).toHaveBeenCalledWith(OWNER_ACCOUNT)
+    expect(publish).toHaveBeenCalledTimes(1)
+    expect(publish).toHaveBeenCalledWith({
+      type: 'memory_media_added',
+      userId: OWNER_ID,
+      actorUserId: GUEST_ID,
+      memoryId: MEMORY_ID,
+      mediaKind: 'video',
+    })
+  })
+
+  it('keeps the upload successful when publishing the notification fails', async () => {
+    const pendingPhoto = {
+      id: MEDIA_ID,
+      memoryId: MEMORY_ID,
+      kind: 'photo' as const,
+      storageKey: 'accounts/a/memories/m/photo.jpg',
+      sizeBytes: 1000,
+      status: 'pending' as const,
+      uploadedBy: { userId: GUEST_ID, displayName: 'Diego', avatarPath: null },
+      isCover: false,
+      counts: { comments: 0, likes: 0 },
+      likedByMe: false,
+      createdAt: '2026-12-14T00:00:00.000Z',
+    }
+    const repo = createRepoMock()
+    const access = createAccessMock()
+    access.resolveMemory.mockResolvedValue({
+      role: 'contribute',
+      accountId: OWNER_ACCOUNT,
+      highestAccessibleFolderId: null,
+    })
+    repo.findById.mockResolvedValue(pendingPhoto)
+    repo.markReady.mockResolvedValue({
+      item: { ...pendingPhoto, status: 'ready' },
+      transitioned: true,
+    })
+    repo.listAccountMemberIds.mockResolvedValue([OWNER_ID])
+    const publish = vi
+      .fn<NotificationsPublisher['publish']>()
+      .mockRejectedValue(new Error('db down'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const service = new MediaService(
+      repo,
+      access,
+      createPlan(0, 100000).plan,
+      createFakeStorage({ sizeBytes: 1000, contentType: null }).storage,
+      createFakeStorage().storage,
+      EMPTY_VIEWER_IDENTITY_RESOLVER,
+      { publish },
+    )
+
+    const result = await service.completeUpload(GUEST_ID, MEDIA_ID)
+
+    expect(result.id).toBe(MEDIA_ID)
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
+  it('skips duplicate notifications when a concurrent completeUpload already transitioned the media', async () => {
+    const pendingPhoto = {
+      id: MEDIA_ID,
+      memoryId: MEMORY_ID,
+      kind: 'photo' as const,
+      storageKey: 'accounts/a/memories/m/photo.jpg',
+      sizeBytes: 1000,
+      status: 'pending' as const,
+      uploadedBy: { userId: GUEST_ID, displayName: 'Diego', avatarPath: null },
+      isCover: false,
+      counts: { comments: 0, likes: 0 },
+      likedByMe: false,
+      createdAt: '2026-12-14T00:00:00.000Z',
+    }
+    const repo = createRepoMock()
+    const access = createAccessMock()
+    access.resolveMemory.mockResolvedValue({
+      role: 'contribute',
+      accountId: OWNER_ACCOUNT,
+      highestAccessibleFolderId: null,
+    })
+    repo.findById.mockResolvedValue(pendingPhoto)
+    repo.markReady.mockResolvedValue({
+      item: { ...pendingPhoto, status: 'ready' },
+      transitioned: false,
+    })
+    const publish = vi.fn<NotificationsPublisher['publish']>().mockResolvedValue(undefined)
+    const service = new MediaService(
+      repo,
+      access,
+      createPlan(0, 100000).plan,
+      createFakeStorage({ sizeBytes: 1000, contentType: null }).storage,
+      createFakeStorage().storage,
+      EMPTY_VIEWER_IDENTITY_RESOLVER,
+      { publish },
+    )
+
+    await service.completeUpload(GUEST_ID, MEDIA_ID)
+
+    expect(publish).not.toHaveBeenCalled()
   })
 })

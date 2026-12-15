@@ -2040,6 +2040,306 @@
         }
       }
     },
+    "/api/v1/persons/birthdays": {
+      "get": {
+        "summary": "Upcoming birthdays of persons in the active account",
+        "description": "Birthdays from today through the next days, soonest first. Leap day birthdays count on February 28 in common years. The client sends its own date so the server never guesses the time zone.",
+        "tags": [
+          "persons"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Today's date in the user's time zone.",
+              "example": "2026-12-15"
+            },
+            "required": true,
+            "description": "Today's date in the user's time zone.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366,
+              "default": 30
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 5
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upcoming birthdays.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "person": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "nickname": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "example": "Ana de la prepa"
+                              },
+                              "relationship": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "example": "Prima"
+                              },
+                              "birthday": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date",
+                                "example": "1995-04-18"
+                              },
+                              "displayName": {
+                                "type": "string",
+                                "example": "Ana de la prepa"
+                              },
+                              "avatarUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uri"
+                              },
+                              "hasCustomAvatar": {
+                                "type": "boolean"
+                              },
+                              "linkedUser": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "username": {
+                                    "type": "string",
+                                    "example": "ana.ruiz"
+                                  },
+                                  "displayName": {
+                                    "type": "string",
+                                    "example": "Ana Ruiz"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uri"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "username",
+                                  "displayName",
+                                  "avatarUrl"
+                                ]
+                              },
+                              "pendingLink": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "linkRequestId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "toUser": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "username": {
+                                        "type": "string",
+                                        "example": "ana.ruiz"
+                                      },
+                                      "displayName": {
+                                        "type": "string",
+                                        "example": "Ana Ruiz"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "username",
+                                      "displayName"
+                                    ]
+                                  },
+                                  "sentAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "linkRequestId",
+                                  "toUser",
+                                  "sentAt"
+                                ]
+                              },
+                              "tags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "example": "familia"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ]
+                                }
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nickname",
+                              "relationship",
+                              "birthday",
+                              "displayName",
+                              "avatarUrl",
+                              "hasCustomAvatar",
+                              "linkedUser",
+                              "pendingLink",
+                              "tags",
+                              "createdAt",
+                              "updatedAt"
+                            ],
+                            "description": "A person record owned by the active account."
+                          },
+                          "nextBirthday": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-16"
+                          },
+                          "daysUntil": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "0 means today."
+                          },
+                          "turnsAge": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          }
+                        },
+                        "required": [
+                          "person",
+                          "nextBirthday",
+                          "daysUntil",
+                          "turnsAge"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "description": "Birthdays of persons in the active account, soonest first."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/persons/{personId}": {
       "get": {
         "summary": "Get a person profile",
@@ -3748,7 +4048,8 @@
                               "invitation_accepted",
                               "folder_shared",
                               "memory_shared",
-                              "memory_collaboration_invited"
+                              "memory_collaboration_invited",
+                              "memory_media_added"
                             ]
                           },
                           "createdAt": {
@@ -3907,6 +4208,45 @@
                                   "kind",
                                   "memoryId",
                                   "memoryTitle"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "memory_media"
+                                    ]
+                                  },
+                                  "memoryId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "memoryTitle": {
+                                    "type": "string",
+                                    "example": "Viaje a Oaxaca"
+                                  },
+                                  "photos": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "videos": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "audios": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "memoryId",
+                                  "memoryTitle",
+                                  "photos",
+                                  "videos",
+                                  "audios"
                                 ]
                               },
                               {
@@ -6516,6 +6856,347 @@
                     }
                   },
                   "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memories/on-this-day": {
+      "get": {
+        "summary": "Memories from this day in earlier years",
+        "description": "Looks at memories with a date, owned or shared with you. Tries the same day and month in earlier years, then within 7 days, then one random earlier memory. The client sends its own date so the server never guesses the time zone.",
+        "tags": [
+          "memories"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Today's date in the user's time zone.",
+              "example": "2026-12-15"
+            },
+            "required": true,
+            "description": "Today's date in the user's time zone.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Memory to skip when picking a random one (\"show another\")."
+            },
+            "required": false,
+            "description": "Memory to skip when picking a random one (\"show another\").",
+            "name": "exclude",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What to show in \"Un día como hoy\".",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "match": {
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week",
+                        "random",
+                        "none"
+                      ],
+                      "description": "day: same day and month in earlier years. week: within 7 days of it. random: any earlier memory. none: nothing to show."
+                    },
+                    "emptyReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "no_memories",
+                        "only_this_year",
+                        null
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "card": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "excerpt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "happenedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date"
+                              },
+                              "happenedAtIsEstimated": {
+                                "type": "boolean"
+                              },
+                              "place": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "folder": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "path": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "path"
+                                ]
+                              },
+                              "cover": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "mediaId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "url": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uri"
+                                  },
+                                  "isAuto": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "mediaId",
+                                  "url",
+                                  "isAuto"
+                                ]
+                              },
+                              "counts": {
+                                "type": "object",
+                                "properties": {
+                                  "photos": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "videos": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "audios": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "comments": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "likes": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "photos",
+                                  "videos",
+                                  "audios",
+                                  "comments",
+                                  "likes"
+                                ]
+                              },
+                              "access": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "private",
+                                      "shared",
+                                      "inherited",
+                                      "collab"
+                                    ]
+                                  },
+                                  "peopleCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "preview": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "displayName": {
+                                          "type": "string"
+                                        },
+                                        "avatarUrl": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ],
+                                          "format": "uri"
+                                        }
+                                      },
+                                      "required": [
+                                        "displayName",
+                                        "avatarUrl"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "mode",
+                                  "peopleCount",
+                                  "preview"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "excerpt",
+                              "happenedAt",
+                              "happenedAtIsEstimated",
+                              "place",
+                              "folder",
+                              "cover",
+                              "counts",
+                              "access",
+                              "createdAt"
+                            ]
+                          },
+                          "yearsAgo": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "isMine": {
+                            "type": "boolean"
+                          },
+                          "owner": {
+                            "type": "object",
+                            "properties": {
+                              "userId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              },
+                              "avatarUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uri"
+                              }
+                            },
+                            "required": [
+                              "userId",
+                              "displayName",
+                              "avatarUrl"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "card",
+                          "yearsAgo",
+                          "isMine",
+                          "owner"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "match",
+                    "emptyReason",
                     "items"
                   ]
                 }

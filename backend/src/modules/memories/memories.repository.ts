@@ -8,10 +8,12 @@ import type {
   SetMemoryCoverOutcome,
   StoredMemoryCard,
   StoredMemoryDetail,
+  StoredMemoryWithOwner,
   StoredPersonMemoriesResult,
   UpdateMemoryInput,
   UpdateMemoryOutcome,
-} from './memories.service'
+} from './memories.types'
+import type { DatedMemoryCandidate } from './on-this-day'
 
 export interface ListMemoriesByAccountParams {
   readonly accountId: string
@@ -52,6 +54,13 @@ export interface MemoriesRepository {
     readonly limit: number
     readonly cursor?: string | undefined
   }): Promise<StoredPersonMemoriesResult | null>
+  listDatedCandidates(
+    viewerUserId: string,
+    accountId: string,
+  ): Promise<readonly DatedMemoryCandidate[]>
+  findCardsWithOwner(
+    memoryIds: readonly string[],
+  ): Promise<ReadonlyMap<string, StoredMemoryWithOwner>>
   findDetailById(
     memoryId: string,
     viewerUserId: string,

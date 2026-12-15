@@ -24,6 +24,11 @@ export interface CreatePendingBatchParams {
   }[]
 }
 
+export interface MarkMediaReadyResult {
+  readonly item: StoredMediaGalleryItem
+  readonly transitioned: boolean
+}
+
 export interface MediaRepository {
   listReadyByMemory(params: ListReadyMediaParams): Promise<StoredListMediaResult>
   findById(mediaId: string, viewerUserId: string): Promise<StoredMediaGalleryItem | null>
@@ -32,7 +37,8 @@ export interface MediaRepository {
     mediaId: string,
     sizeBytes: number,
     viewerUserId: string,
-  ): Promise<StoredMediaGalleryItem | null>
+  ): Promise<MarkMediaReadyResult | null>
   deleteById(mediaId: string): Promise<string | null>
   deleteManyByIds(mediaIds: readonly string[]): Promise<void>
+  listAccountMemberIds(accountId: string): Promise<readonly string[]>
 }

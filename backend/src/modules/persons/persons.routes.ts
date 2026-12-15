@@ -9,6 +9,8 @@ import {
   personSchema,
   personsListSchema,
   updatePersonBodySchema,
+  upcomingBirthdaysQuerySchema,
+  upcomingBirthdaysSchema,
 } from './persons.schemas'
 
 export function createPersonsRoutes(controller: PersonsController): RouteDefinition[] {
@@ -46,6 +48,23 @@ export function createPersonsRoutes(controller: PersonsController): RouteDefinit
         schema: avatarUploadSchema,
       },
       handler: ({ accountId, body }) => controller.createAvatarUpload(accountId, body),
+    }),
+    defineRoute({
+      method: 'get',
+      path: '/persons/birthdays',
+      summary: 'Upcoming birthdays of persons in the active account',
+      description:
+        'Birthdays from today through the next days, soonest first. Leap day birthdays count on February 28 in common years. The client sends its own date so the server never guesses the time zone.',
+      tags: ['persons'],
+      auth: true,
+      account: true,
+      request: { query: upcomingBirthdaysQuerySchema },
+      response: {
+        status: 200,
+        description: 'Upcoming birthdays.',
+        schema: upcomingBirthdaysSchema,
+      },
+      handler: ({ accountId, query }) => controller.upcomingBirthdays(accountId, query),
     }),
     defineRoute({
       method: 'get',

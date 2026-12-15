@@ -87,6 +87,7 @@ const media = createMediaModule({
   memoriesStorage,
   avatarsStorage: avatars,
   identityResolver,
+  notifications: notifications.publisher,
 })
 const comments = createCommentsModule({
   prisma,

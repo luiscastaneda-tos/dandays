@@ -5,6 +5,8 @@ import type {
   ListPersonsResult,
   Person,
   PersonsService,
+  UpcomingBirthdayItem,
+  UpcomingBirthdaysQuery,
   UpdatePersonInput,
 } from './persons.service'
 
@@ -21,6 +23,12 @@ export class PersonsController {
 
   list = (accountId: string, query: ListPersonsQuery): Promise<ListPersonsResult> =>
     this.service.list(accountId, query)
+
+  upcomingBirthdays = (
+    accountId: string,
+    query: UpcomingBirthdaysQuery,
+  ): Promise<{ readonly items: readonly UpcomingBirthdayItem[] }> =>
+    this.service.upcomingBirthdays(accountId, query)
 
   getById = (accountId: string, personId: string): Promise<Person> =>
     this.service.getById(accountId, personId)

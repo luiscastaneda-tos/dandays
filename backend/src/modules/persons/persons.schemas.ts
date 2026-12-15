@@ -11,6 +11,12 @@ import {
   PERSONS_DEFAULT_LIMIT,
   PERSONS_MAX_LIMIT,
 } from './persons.service'
+import {
+  BIRTHDAYS_DEFAULT_DAYS,
+  BIRTHDAYS_DEFAULT_LIMIT,
+  BIRTHDAYS_MAX_DAYS,
+  BIRTHDAYS_MAX_LIMIT,
+} from './upcoming-birthdays'
 
 const nicknameSchema = z
   .string()
@@ -87,6 +93,27 @@ export const personsListSchema = z
     }),
   })
   .meta({ description: 'Paginated list of persons in the active account with link summary.' })
+
+export const upcomingBirthdaysQuerySchema = z.object({
+  date: z.iso
+    .date('Use YYYY-MM-DD format.')
+    .meta({ description: "Today's date in the user's time zone.", example: '2026-12-15' }),
+  days: z.coerce.number().int().min(1).max(BIRTHDAYS_MAX_DAYS).default(BIRTHDAYS_DEFAULT_DAYS),
+  limit: z.coerce.number().int().min(1).max(BIRTHDAYS_MAX_LIMIT).default(BIRTHDAYS_DEFAULT_LIMIT),
+})
+
+export const upcomingBirthdaysSchema = z
+  .object({
+    items: z.array(
+      z.object({
+        person: personSchema,
+        nextBirthday: z.iso.date().meta({ example: '2026-12-16' }),
+        daysUntil: z.number().int().nonnegative().meta({ description: '0 means today.' }),
+        turnsAge: z.number().int().positive(),
+      }),
+    ),
+  })
+  .meta({ description: 'Birthdays of persons in the active account, soonest first.' })
 
 export const personParamsSchema = z.object({
   personId: z.uuid(),

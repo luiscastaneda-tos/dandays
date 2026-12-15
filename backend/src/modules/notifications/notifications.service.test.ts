@@ -6,8 +6,10 @@ import type { NotificationEvent } from '../../shared/notifications/notifications
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
 import type { NotificationsRepository } from './notifications.repository'
 import {
+  MEMORY_MEDIA_GROUP_WINDOW_MS,
   NotificationsService,
   type ListNotificationsQuery,
+  type MemoryMediaAddedEvent,
   type StoredListNotificationsResult,
 } from './notifications.service'
 
@@ -95,6 +97,13 @@ class FakeNotificationsRepository implements NotificationsRepository {
 
   create(event: NotificationEvent): Promise<void> {
     this.published.push(event)
+    return Promise.resolve()
+  }
+
+  readonly grouped: { event: MemoryMediaAddedEvent; openSince: Date }[] = []
+
+  addToMediaGroup(event: MemoryMediaAddedEvent, openSince: Date): Promise<void> {
+    this.grouped.push({ event, openSince })
     return Promise.resolve()
   }
 }
@@ -205,6 +214,47 @@ describe('NotificationsService', () => {
     expect(result.items[1]?.target).toEqual({ kind: 'unavailable' })
   })
 
+  it('returns media counts for memory_media_added while the recipient still has access', async () => {
+    const repo = new FakeNotificationsRepository()
+    const access = new FakeAccessResolver()
+    access.memoryAccess.set(MEMORY_ID, {
+      role: 'owner',
+      accountId: 'acc-1',
+      highestAccessibleFolderId: null,
+    })
+    const mediaTarget = {
+      kind: 'memory_media',
+      memoryId: MEMORY_ID,
+      memoryTitle: 'Viaje a Oaxaca',
+      photos: 3,
+      videos: 1,
+      audios: 0,
+    } as const
+    repo.listResult = {
+      recipientDisplayName: 'Ana Ruiz',
+      items: [
+        {
+          id: NOTIF_ID,
+          type: 'memory_media_added',
+          createdAt: '2026-12-14T10:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: mediaTarget,
+        },
+      ],
+      nextCursor: null,
+      counts: { unread: 1, pendingRequests: 0 },
+    }
+    const service = new NotificationsService(repo, new FakeStorage(), access)
+
+    const granted = await service.list(USER_ID, { filter: 'all', limit: 20 })
+    access.memoryAccess.clear()
+    const revoked = await service.list(USER_ID, { filter: 'all', limit: 20 })
+
+    expect(granted.items[0]?.target).toEqual(mediaTarget)
+    expect(revoked.items[0]?.target).toEqual({ kind: 'unavailable' })
+  })
+
   it('throws NOT_FOUND when marking a missing notification as read', async () => {
     const repo = new FakeNotificationsRepository()
     repo.markReadResult = false
@@ -230,5 +280,25 @@ describe('NotificationsService', () => {
     })
 
     expect(repo.published).toHaveLength(1)
+  })
+
+  it('groups memory_media_added events inside the open window instead of creating one each', async () => {
+    const repo = new FakeNotificationsRepository()
+    const service = new NotificationsService(repo, new FakeStorage(), new FakeAccessResolver())
+    const before = Date.now()
+
+    await service.publish({
+      type: 'memory_media_added',
+      userId: USER_ID,
+      actorUserId: ACTOR_ID,
+      memoryId: MEMORY_ID,
+      mediaKind: 'photo',
+    })
+
+    expect(repo.published).toHaveLength(0)
+    expect(repo.grouped).toHaveLength(1)
+    const openSince = repo.grouped[0]?.openSince.getTime() ?? 0
+    expect(before - openSince).toBeGreaterThanOrEqual(MEMORY_MEDIA_GROUP_WINDOW_MS - 1000)
+    expect(before - openSince).toBeLessThanOrEqual(MEMORY_MEDIA_GROUP_WINDOW_MS + 1000)
   })
 })

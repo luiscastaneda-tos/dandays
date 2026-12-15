@@ -135,6 +135,14 @@ export class PrismaPersonsRepository implements PersonsRepository {
     }
   }
 
+  async listWithBirthday(accountId: string): Promise<readonly StoredPerson[]> {
+    const rows = await this.prisma.person.findMany({
+      where: { accountId, birthday: { not: null } },
+      select: PERSON_SELECT,
+    })
+    return rows.map(mapPerson)
+  }
+
   async findById(accountId: string, personId: string): Promise<StoredPerson | null> {
     const row = await this.prisma.person.findUnique({
       where: { id_accountId: { id: personId, accountId } },

@@ -22,10 +22,33 @@ export const memorySharedPayloadSchema = z.object({
   memoryId: z.uuid(),
 })
 
+const mediaCountSchema = z.number().int().nonnegative()
+
+export const memoryMediaAddedPayloadSchema = z.object({
+  actorUserId: z.uuid(),
+  memoryId: z.uuid(),
+  photos: mediaCountSchema,
+  videos: mediaCountSchema,
+  audios: mediaCountSchema,
+})
+
 export type InvitationReceivedPayload = z.output<typeof invitationReceivedPayloadSchema>
 export type InvitationAcceptedPayload = z.output<typeof invitationAcceptedPayloadSchema>
 export type FolderSharedPayload = z.output<typeof folderSharedPayloadSchema>
 export type MemorySharedPayload = z.output<typeof memorySharedPayloadSchema>
+export type MemoryMediaAddedPayload = z.output<typeof memoryMediaAddedPayloadSchema>
+
+export function addMediaToPayload(
+  payload: MemoryMediaAddedPayload,
+  mediaKind: 'photo' | 'video' | 'audio',
+): MemoryMediaAddedPayload {
+  return memoryMediaAddedPayloadSchema.parse({
+    ...payload,
+    photos: payload.photos + (mediaKind === 'photo' ? 1 : 0),
+    videos: payload.videos + (mediaKind === 'video' ? 1 : 0),
+    audios: payload.audios + (mediaKind === 'audio' ? 1 : 0),
+  })
+}
 
 export function buildNotificationPayload(
   event: NotificationEvent,
@@ -33,7 +56,8 @@ export function buildNotificationPayload(
   | InvitationReceivedPayload
   | InvitationAcceptedPayload
   | FolderSharedPayload
-  | MemorySharedPayload {
+  | MemorySharedPayload
+  | MemoryMediaAddedPayload {
   switch (event.type) {
     case 'invitation_received':
       return invitationReceivedPayloadSchema.parse({
@@ -57,5 +81,16 @@ export function buildNotificationPayload(
         actorUserId: event.actorUserId,
         memoryId: event.memoryId,
       })
+    case 'memory_media_added':
+      return addMediaToPayload(
+        {
+          actorUserId: event.actorUserId,
+          memoryId: event.memoryId,
+          photos: 0,
+          videos: 0,
+          audios: 0,
+        },
+        event.mediaKind,
+      )
   }
 }

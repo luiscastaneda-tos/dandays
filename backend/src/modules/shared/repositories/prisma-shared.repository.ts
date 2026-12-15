@@ -1,4 +1,9 @@
 import type { PrismaClient } from '../../../generated/prisma/client'
+import {
+  expandInheritingFolders,
+  type FolderInheritanceNode,
+} from '../../../infra/prisma-access-summary'
+import { summarizeMemoryMedia } from '../../../shared/storage/media-rules'
 import type { SharedRepository } from '../shared.repository'
 import type {
   StoredSharedByOwnerResult,
@@ -145,30 +150,81 @@ export class PrismaSharedRepository implements SharedRepository {
       }
     }
 
-    const results: ComputedAccountShare[] = []
-    for (const person of linkedPersons) {
+    const validPersons = linkedPersons.flatMap((person) => {
       const ownerUser = person.account.members[0]?.user
       if (ownerUser === undefined) {
-        continue
+        return []
       }
-      const tagIds = person.tags.map((entry) => entry.tagId)
-      const grants = await this.prisma.accessGrant.findMany({
-        where: {
-          accountId: person.accountId,
-          OR: [{ personId: person.id }, ...(tagIds.length > 0 ? [{ tagId: { in: tagIds } }] : [])],
-        },
-        select: {
-          folderId: true,
-          memoryId: true,
-          level: true,
-          createdAt: true,
-          memory: { select: { id: true, folderId: true, createdAt: true } },
-        },
-      })
-      if (grants.length === 0) {
-        continue
-      }
+      return [{ person, ownerUser, tagIds: new Set(person.tags.map((entry) => entry.tagId)) }]
+    })
+    if (validPersons.length === 0) {
+      return []
+    }
 
+    const accountIds = validPersons.map((entry) => entry.person.accountId)
+    const personIds = validPersons.map((entry) => entry.person.id)
+    const allTagIds = [...new Set(validPersons.flatMap((entry) => [...entry.tagIds]))]
+
+    const allGrants = await this.prisma.accessGrant.findMany({
+      where: {
+        accountId: { in: accountIds },
+        OR: [
+          { personId: { in: personIds } },
+          ...(allTagIds.length > 0 ? [{ tagId: { in: allTagIds } }] : []),
+        ],
+      },
+      select: {
+        accountId: true,
+        personId: true,
+        tagId: true,
+        folderId: true,
+        memoryId: true,
+        level: true,
+        createdAt: true,
+        memory: { select: { id: true, folderId: true, createdAt: true } },
+      },
+    })
+
+    const grantsByAccount = new Map<string, (typeof allGrants)[number][]>()
+    for (const grant of allGrants) {
+      const bucket = grantsByAccount.get(grant.accountId) ?? []
+      bucket.push(grant)
+      grantsByAccount.set(grant.accountId, bucket)
+    }
+
+    const activeEntries = validPersons.flatMap((entry) => {
+      const accountGrants = (grantsByAccount.get(entry.person.accountId) ?? []).filter(
+        (grant) =>
+          grant.personId === entry.person.id ||
+          (grant.tagId !== null && entry.tagIds.has(grant.tagId)),
+      )
+      return accountGrants.length === 0 ? [] : [{ ...entry, grants: accountGrants }]
+    })
+    if (activeEntries.length === 0) {
+      return []
+    }
+
+    const accountIdsWithFolderGrants = activeEntries
+      .filter((entry) => entry.grants.some((grant) => grant.folderId !== null))
+      .map((entry) => entry.person.accountId)
+
+    const allFolders =
+      accountIdsWithFolderGrants.length === 0
+        ? []
+        : await this.prisma.folder.findMany({
+            where: { accountId: { in: accountIdsWithFolderGrants } },
+            select: { id: true, accountId: true, parentId: true, inheritsAccess: true },
+          })
+
+    const foldersByAccount = new Map<string, FolderInheritanceNode[]>()
+    for (const folder of allFolders) {
+      const bucket = foldersByAccount.get(folder.accountId) ?? []
+      bucket.push(folder)
+      foldersByAccount.set(folder.accountId, bucket)
+    }
+
+    const results: ComputedAccountShare[] = []
+    for (const { person, ownerUser, grants } of activeEntries) {
       const grantedFolderIds = new Set<string>()
       const folderSortMs = new Map<string, number>()
       const directMemoryMap = new Map<
@@ -214,36 +270,9 @@ export class PrismaSharedRepository implements SharedRepository {
         }
       }
 
-      const allFolders = await this.prisma.folder.findMany({
-        where: { accountId: person.accountId },
-        select: { id: true, parentId: true, inheritsAccess: true },
-      })
-      const folderById = new Map(allFolders.map((folder) => [folder.id, folder]))
-      const childrenByParent = new Map<string, { id: string; inheritsAccess: boolean }[]>()
-      for (const folder of allFolders) {
-        if (folder.parentId !== null) {
-          const list = childrenByParent.get(folder.parentId) ?? []
-          list.push({ id: folder.id, inheritsAccess: folder.inheritsAccess })
-          childrenByParent.set(folder.parentId, list)
-        }
-      }
-
-      const allAccessibleFolders = new Set<string>(grantedFolderIds)
-      const queue = [...grantedFolderIds]
-      let queueIndex = 0
-      while (queueIndex < queue.length) {
-        const current = queue[queueIndex]
-        queueIndex += 1
-        if (current === undefined) {
-          continue
-        }
-        for (const child of childrenByParent.get(current) ?? []) {
-          if (child.inheritsAccess && !allAccessibleFolders.has(child.id)) {
-            allAccessibleFolders.add(child.id)
-            queue.push(child.id)
-          }
-        }
-      }
+      const accountFolders = foldersByAccount.get(person.accountId) ?? []
+      const folderById = new Map(accountFolders.map((folder) => [folder.id, folder]))
+      const allAccessibleFolders = expandInheritingFolders(grantedFolderIds, accountFolders)
 
       const topFolderIds: string[] = []
       for (const folderId of grantedFolderIds) {
@@ -450,24 +479,7 @@ export class PrismaSharedRepository implements SharedRepository {
         if (memory === undefined) {
           continue
         }
-        let photos = 0
-        let videos = 0
-        let audios = 0
-        let chosenCover: StoredSharedCover | null = null
-        let latestPhoto: StoredSharedCover | null = null
-        for (const media of memory.media) {
-          if (media.kind === 'photo') {
-            photos += 1
-            latestPhoto ??= { mediaId: media.id, storageKey: media.storageKey, isAuto: true }
-            if (media.id === memory.coverMediaId) {
-              chosenCover = { mediaId: media.id, storageKey: media.storageKey, isAuto: false }
-            }
-          } else if (media.kind === 'video') {
-            videos += 1
-          } else {
-            audios += 1
-          }
-        }
+        const summary = summarizeMemoryMedia(memory.media, memory.coverMediaId)
         items.push({
           id: item.cursorKey,
           type: 'memory',
@@ -478,11 +490,11 @@ export class PrismaSharedRepository implements SharedRepository {
             happenedAt: formatDateOnly(memory.happenedAt),
             place: memory.place,
             folder: { id: memory.folderId, path: memory.folder.name },
-            cover: chosenCover ?? latestPhoto,
+            cover: summary.cover,
             counts: {
-              photos,
-              videos,
-              audios,
+              photos: summary.photos,
+              videos: summary.videos,
+              audios: summary.audios,
               comments: memory._count.comments,
               likes: likesByMemory.get(memory.id) ?? 0,
             },

@@ -119,6 +119,14 @@ class FakePersonsRepository implements PersonsRepository {
     })
   }
 
+  listWithBirthday(accountId: string): Promise<readonly StoredPerson[]> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((entry) => entry.accountId === accountId && entry.person.birthday !== null)
+        .map((entry) => entry.person),
+    )
+  }
+
   findById(accountId: string, personId: string): Promise<StoredPerson | null> {
     const entry = this.rows.get(personId)
     return Promise.resolve(entry?.accountId === accountId ? entry.person : null)
@@ -433,5 +441,47 @@ describe('PersonsService', () => {
 
     await service.remove(ACCOUNT_A, person.id)
     await expectAppError(service.getById(ACCOUNT_A, person.id), 'NOT_FOUND')
+  })
+
+  it('lists upcoming birthdays of the account only, soonest first', async () => {
+    const mama = await service.create(ACCOUNT_A, {
+      nickname: 'Mamá',
+      relationship: null,
+      birthday: '1965-12-16',
+      avatarPath: null,
+      tagIds: [],
+    })
+    const diego = await service.create(ACCOUNT_A, {
+      nickname: 'Diego',
+      relationship: null,
+      birthday: '1992-12-28',
+      avatarPath: null,
+      tagIds: [],
+    })
+    await service.create(ACCOUNT_A, {
+      nickname: 'Sin fecha',
+      relationship: null,
+      birthday: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+    await service.create(ACCOUNT_B, {
+      nickname: 'Otra cuenta',
+      relationship: null,
+      birthday: '1990-12-17',
+      avatarPath: null,
+      tagIds: [],
+    })
+
+    const result = await service.upcomingBirthdays(ACCOUNT_A, {
+      date: '2026-12-15',
+      days: 30,
+      limit: 5,
+    })
+
+    expect(result.items.map((item) => [item.person.id, item.daysUntil, item.turnsAge])).toEqual([
+      [mama.id, 1, 61],
+      [diego.id, 13, 34],
+    ])
   })
 })

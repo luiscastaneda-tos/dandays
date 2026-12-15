@@ -69,3 +69,50 @@ export function buildMemoryExcerpt(description: string | null): string | null {
   const cleanCut = lastSpace >= 40 ? slice.slice(0, lastSpace) : slice
   return `${cleanCut.trimEnd()}…`
 }
+
+export interface MediaCoverSummary {
+  readonly mediaId: string
+  readonly storageKey: string
+  readonly isAuto: boolean
+}
+
+export interface MemoryMediaSummary {
+  readonly photos: number
+  readonly videos: number
+  readonly audios: number
+  readonly cover: MediaCoverSummary | null
+}
+
+export function summarizeMemoryMedia(
+  media: readonly {
+    readonly id: string
+    readonly kind: MediaKindValue
+    readonly storageKey: string
+  }[],
+  coverMediaId: string | null,
+): MemoryMediaSummary {
+  let photos = 0
+  let videos = 0
+  let audios = 0
+  let chosenCover: MediaCoverSummary | null = null
+  let latestPhoto: MediaCoverSummary | null = null
+  for (const item of media) {
+    if (item.kind === 'photo') {
+      photos += 1
+      latestPhoto ??= { mediaId: item.id, storageKey: item.storageKey, isAuto: true }
+      if (item.id === coverMediaId) {
+        chosenCover = { mediaId: item.id, storageKey: item.storageKey, isAuto: false }
+      }
+    } else if (item.kind === 'video') {
+      videos += 1
+    } else {
+      audios += 1
+    }
+  }
+  return {
+    photos,
+    videos,
+    audios,
+    cover: chosenCover ?? latestPhoto,
+  }
+}

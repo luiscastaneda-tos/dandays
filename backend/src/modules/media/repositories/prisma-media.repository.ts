@@ -2,6 +2,7 @@ import type { PrismaClient } from '../../../generated/prisma/client'
 import type {
   CreatePendingBatchParams,
   ListReadyMediaParams,
+  MarkMediaReadyResult,
   MediaRepository,
   StoredListMediaResult,
 } from '../media.repository'
@@ -147,12 +148,13 @@ export class PrismaMediaRepository implements MediaRepository {
     mediaId: string,
     sizeBytes: number,
     viewerUserId: string,
-  ): Promise<StoredMediaGalleryItem | null> {
-    await this.prisma.media.update({
-      where: { id: mediaId },
+  ): Promise<MarkMediaReadyResult | null> {
+    const updated = await this.prisma.media.updateMany({
+      where: { id: mediaId, status: 'pending' },
       data: { status: 'ready', sizeBytes: BigInt(sizeBytes) },
     })
-    return this.findById(mediaId, viewerUserId)
+    const item = await this.findById(mediaId, viewerUserId)
+    return item === null ? null : { item, transitioned: updated.count === 1 }
   }
 
   async deleteById(mediaId: string): Promise<string | null> {
@@ -172,5 +174,13 @@ export class PrismaMediaRepository implements MediaRepository {
       return
     }
     await this.prisma.media.deleteMany({ where: { id: { in: [...mediaIds] } } })
+  }
+
+  async listAccountMemberIds(accountId: string): Promise<readonly string[]> {
+    const members = await this.prisma.accountMember.findMany({
+      where: { accountId },
+      select: { userId: true },
+    })
+    return members.map((member) => member.userId)
   }
 }

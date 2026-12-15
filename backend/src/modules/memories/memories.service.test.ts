@@ -36,6 +36,8 @@ function createRepoMock(): {
     listYears: vi.fn(),
     listByAccount: vi.fn(),
     listForPerson: vi.fn(),
+    listDatedCandidates: vi.fn(),
+    findCardsWithOwner: vi.fn(),
     findDetailById: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -163,5 +165,78 @@ describe('MemoriesService', () => {
     })
     await service.remove(USER_ID, ACCOUNT_ID, MEMORY_ID)
     expect(memories.deleted).toEqual(['accounts/a/memories/m/1.jpg', 'accounts/a/memories/m/2.mp4'])
+  })
+
+  it('returns on-this-day memories with years ago and who owns them', async () => {
+    const repo = createRepoMock()
+    const sharedMemoryId = '66666666-6666-4666-8666-666666666666'
+    repo.listDatedCandidates.mockResolvedValue([
+      { id: MEMORY_ID, happenedAt: '2025-12-15' },
+      { id: sharedMemoryId, happenedAt: '2022-12-15' },
+      { id: 'later', happenedAt: '2024-07-01' },
+    ])
+    const card = (id: string) => ({
+      id,
+      title: 'Posada',
+      description: null,
+      happenedAt: '2025-12-15',
+      place: null,
+      folder: { id: FOLDER_ID, path: null },
+      cover: null,
+      counts: { photos: 0, videos: 0, audios: 0, comments: 0, likes: 0 },
+      access: null,
+      createdAt: '2025-12-16T00:00:00.000Z',
+    })
+    repo.findCardsWithOwner.mockResolvedValue(
+      new Map([
+        [
+          MEMORY_ID,
+          {
+            card: card(MEMORY_ID),
+            owner: { userId: USER_ID, displayName: 'Ana Ruiz', avatarPath: null },
+          },
+        ],
+        [
+          sharedMemoryId,
+          {
+            card: card(sharedMemoryId),
+            owner: { userId: 'diego', displayName: 'Diego Martínez', avatarPath: null },
+          },
+        ],
+      ]),
+    )
+    const service = new MemoriesService(
+      repo,
+      createAccessMock(),
+      createFakeStorage('memories').storage,
+      createFakeStorage('avatars').storage,
+    )
+
+    const result = await service.onThisDay(USER_ID, ACCOUNT_ID, { date: '2026-12-15' })
+
+    expect(repo.findCardsWithOwner).toHaveBeenCalledWith([MEMORY_ID, sharedMemoryId])
+    expect(result.match).toBe('day')
+    expect(result.emptyReason).toBeNull()
+    expect(result.items.map((item) => [item.card.id, item.yearsAgo, item.isMine])).toEqual([
+      [MEMORY_ID, 1, true],
+      [sharedMemoryId, 4, false],
+    ])
+    expect(result.items[1]?.owner.displayName).toBe('Diego Martínez')
+  })
+
+  it('does not load cards when there is nothing to show on this day', async () => {
+    const repo = createRepoMock()
+    repo.listDatedCandidates.mockResolvedValue([])
+    const service = new MemoriesService(
+      repo,
+      createAccessMock(),
+      createFakeStorage('memories').storage,
+      createFakeStorage('avatars').storage,
+    )
+
+    const result = await service.onThisDay(USER_ID, ACCOUNT_ID, { date: '2026-12-15' })
+
+    expect(result).toEqual({ match: 'none', emptyReason: 'no_memories', items: [] })
+    expect(repo.findCardsWithOwner).not.toHaveBeenCalled()
   })
 })

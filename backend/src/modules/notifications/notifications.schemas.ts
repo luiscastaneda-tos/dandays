@@ -46,6 +46,14 @@ const notificationTargetSchema = z.discriminatedUnion('kind', [
     memoryTitle: z.string().meta({ example: 'Comida del domingo' }),
   }),
   z.object({
+    kind: z.literal('memory_media'),
+    memoryId: z.uuid(),
+    memoryTitle: z.string().meta({ example: 'Viaje a Oaxaca' }),
+    photos: z.number().int().nonnegative(),
+    videos: z.number().int().nonnegative(),
+    audios: z.number().int().nonnegative(),
+  }),
+  z.object({
     kind: z.literal('unavailable'),
   }),
 ])
@@ -58,6 +66,7 @@ export const notificationItemSchema = z.object({
     'folder_shared',
     'memory_shared',
     'memory_collaboration_invited',
+    'memory_media_added',
   ]),
   createdAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),

@@ -1,5 +1,9 @@
 import type { NotificationEvent } from '../../shared/notifications/notifications-publisher'
-import type { ListNotificationsQuery, StoredListNotificationsResult } from './notifications.service'
+import type {
+  ListNotificationsQuery,
+  MemoryMediaAddedEvent,
+  StoredListNotificationsResult,
+} from './notifications.service'
 
 export interface NotificationsRepository {
   listByUser(userId: string, query: ListNotificationsQuery): Promise<StoredListNotificationsResult>
@@ -7,4 +11,5 @@ export interface NotificationsRepository {
   markRead(userId: string, notificationId: string): Promise<boolean>
   markAllRead(userId: string): Promise<void>
   create(event: NotificationEvent): Promise<void>
+  addToMediaGroup(event: MemoryMediaAddedEvent, openSince: Date): Promise<void>
 }

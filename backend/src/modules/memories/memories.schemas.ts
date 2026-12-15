@@ -6,7 +6,7 @@ import {
   MEMORY_MENTIONS_MAX_COUNT,
   MEMORY_PLACE_MAX_LENGTH,
   MEMORY_TITLE_MAX_LENGTH,
-} from './memories.service'
+} from './memories.types'
 
 const memoryTitleSchema = z
   .string()
@@ -171,6 +171,35 @@ export const personMemoriesResponseSchema = z.object({
     them: z.number().int().nonnegative(),
   }),
   nextCursor: z.uuid().nullable(),
+})
+
+export const onThisDayQuerySchema = z.object({
+  date: z.iso
+    .date('Use YYYY-MM-DD format.')
+    .meta({ description: "Today's date in the user's time zone.", example: '2026-12-15' }),
+  exclude: z.uuid().optional().meta({
+    description: 'Memory to skip when picking a random one ("show another").',
+  }),
+})
+
+export const onThisDayResponseSchema = z.object({
+  match: z.enum(['day', 'week', 'random', 'none']).meta({
+    description:
+      'day: same day and month in earlier years. week: within 7 days of it. random: any earlier memory. none: nothing to show.',
+  }),
+  emptyReason: z.enum(['no_memories', 'only_this_year']).nullable(),
+  items: z.array(
+    z.object({
+      card: memoryCardSchema,
+      yearsAgo: z.number().int().positive(),
+      isMine: z.boolean(),
+      owner: z.object({
+        userId: z.uuid(),
+        displayName: z.string(),
+        avatarUrl: z.url().nullable(),
+      }),
+    }),
+  ),
 })
 
 export const memoryMentionSchema = z.object({

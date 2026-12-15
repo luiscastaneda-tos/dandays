@@ -2,6 +2,7 @@ import type { PrismaClient } from '../../generated/prisma/client'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import type { PlanEntitlements } from '../../shared/entitlements/plan-entitlements'
 import type { RouteDefinition } from '../../shared/http/contract/define-route'
+import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
 import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { MediaController } from './media.controller'
@@ -16,6 +17,7 @@ export interface MediaModuleDeps {
   readonly memoriesStorage: FileStorage
   readonly avatarsStorage: FileStorage
   readonly identityResolver: ViewerIdentityResolver
+  readonly notifications: NotificationsPublisher
 }
 
 export interface MediaModule {
@@ -32,6 +34,7 @@ export function createMediaModule(deps: MediaModuleDeps): MediaModule {
     deps.memoriesStorage,
     deps.avatarsStorage,
     deps.identityResolver,
+    deps.notifications,
   )
   const controller = new MediaController(service)
   return { routes: createMediaRoutes(controller), service }

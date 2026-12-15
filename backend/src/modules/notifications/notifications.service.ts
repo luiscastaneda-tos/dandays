@@ -17,6 +17,9 @@ import type { NotificationsRepository } from './notifications.repository'
 
 export const NOTIFICATIONS_DEFAULT_LIMIT = 20
 export const NOTIFICATIONS_MAX_LIMIT = 50
+export const MEMORY_MEDIA_GROUP_WINDOW_MS = 60 * 60 * 1000
+
+export type MemoryMediaAddedEvent = Extract<NotificationEvent, { type: 'memory_media_added' }>
 
 export type NotificationFilter = 'all' | 'unread' | 'requests'
 export type LinkRequestStatusValue = 'pending' | 'accepted' | 'declined' | 'canceled'
@@ -26,6 +29,7 @@ export type NotificationKind =
   | 'folder_shared'
   | 'memory_shared'
   | 'memory_collaboration_invited'
+  | 'memory_media_added'
 
 export interface StoredNotificationActor {
   readonly userId: string
@@ -64,6 +68,14 @@ export type StoredNotificationTarget =
       readonly memoryId: string
       readonly memoryTitle: string | null
     }
+  | {
+      readonly kind: 'memory_media'
+      readonly memoryId: string
+      readonly memoryTitle: string | null
+      readonly photos: number
+      readonly videos: number
+      readonly audios: number
+    }
 
 export type NotificationTarget =
   | {
@@ -86,6 +98,14 @@ export type NotificationTarget =
       readonly kind: 'memory'
       readonly memoryId: string
       readonly memoryTitle: string
+    }
+  | {
+      readonly kind: 'memory_media'
+      readonly memoryId: string
+      readonly memoryTitle: string
+      readonly photos: number
+      readonly videos: number
+      readonly audios: number
     }
   | {
       readonly kind: 'unavailable'
@@ -220,6 +240,13 @@ export class NotificationsService implements NotificationsPublisher {
   }
 
   async publish(event: NotificationEvent): Promise<void> {
+    if (event.type === 'memory_media_added') {
+      await this.repository.addToMediaGroup(
+        event,
+        new Date(Date.now() - MEMORY_MEDIA_GROUP_WINDOW_MS),
+      )
+      return
+    }
     await this.repository.create(event)
   }
 
@@ -255,7 +282,8 @@ export class NotificationsService implements NotificationsPublisher {
     const memoryIds = [
       ...new Set(
         items.flatMap((item) =>
-          item.target.kind === 'memory' && item.target.memoryTitle !== null
+          (item.target.kind === 'memory' || item.target.kind === 'memory_media') &&
+          item.target.memoryTitle !== null
             ? [item.target.memoryId]
             : [],
         ),
@@ -318,6 +346,18 @@ export class NotificationsService implements NotificationsPublisher {
           kind: 'memory',
           memoryId: target.memoryId,
           memoryTitle: target.memoryTitle,
+        }
+      case 'memory_media':
+        if (target.memoryTitle === null || !accessibleMemories.has(target.memoryId)) {
+          return { kind: 'unavailable' }
+        }
+        return {
+          kind: 'memory_media',
+          memoryId: target.memoryId,
+          memoryTitle: target.memoryTitle,
+          photos: target.photos,
+          videos: target.videos,
+          audios: target.audios,
         }
     }
   }

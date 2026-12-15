@@ -10,6 +10,8 @@ import {
   memoryParamsSchema,
   memoryYearsQuerySchema,
   memoryYearsResponseSchema,
+  onThisDayQuerySchema,
+  onThisDayResponseSchema,
   personMemoriesParamsSchema,
   personMemoriesQuerySchema,
   personMemoriesResponseSchema,
@@ -51,6 +53,23 @@ export function createMemoriesRoutes(controller: MemoriesController): RouteDefin
         schema: memoryYearsResponseSchema,
       },
       handler: ({ accountId, query }) => controller.listYears(accountId, query.folderId),
+    }),
+    defineRoute({
+      method: 'get',
+      path: '/memories/on-this-day',
+      summary: 'Memories from this day in earlier years',
+      description:
+        'Looks at memories with a date, owned or shared with you. Tries the same day and month in earlier years, then within 7 days, then one random earlier memory. The client sends its own date so the server never guesses the time zone.',
+      tags: ['memories'],
+      auth: true,
+      account: true,
+      request: { query: onThisDayQuerySchema },
+      response: {
+        status: 200,
+        description: 'What to show in "Un día como hoy".',
+        schema: onThisDayResponseSchema,
+      },
+      handler: ({ auth, accountId, query }) => controller.onThisDay(auth.userId, accountId, query),
     }),
     defineRoute({
       method: 'get',

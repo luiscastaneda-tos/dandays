@@ -1,16 +1,18 @@
+import type { MemoriesService } from './memories.service'
 import type {
   ListMemoriesQuery,
   ListMemoriesResult,
-  MemoriesService,
   MemoriesSortMode,
   MemoryCover,
   MemoryDetail,
   MemoryMention,
   MemoryYearCount,
+  OnThisDayQuery,
+  OnThisDayResult,
   PersonMemoriesFilter,
   PersonMemoriesResult,
   UpdateMemoryInput,
-} from './memories.service'
+} from './memories.types'
 
 export interface CreateMemoryBody {
   readonly folderId: string
@@ -44,6 +46,12 @@ export class MemoriesController {
     },
   ): Promise<PersonMemoriesResult> =>
     this.service.listForPerson(viewerUserId, accountId, personId, query)
+
+  onThisDay = (
+    viewerUserId: string,
+    accountId: string,
+    query: OnThisDayQuery,
+  ): Promise<OnThisDayResult> => this.service.onThisDay(viewerUserId, accountId, query)
 
   listInFolder = (
     userId: string,
