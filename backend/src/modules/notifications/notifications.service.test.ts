@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest'
+import type { ResolvedAccess } from '../../shared/access/access-policy'
+import type { AccessResolver } from '../../shared/access/access-resolver'
+import { AppError } from '../../shared/errors/app-error'
+import type { NotificationEvent } from '../../shared/notifications/notifications-publisher'
+import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
+import type { NotificationsRepository } from './notifications.repository'
+import {
+  NotificationsService,
+  type ListNotificationsQuery,
+  type StoredListNotificationsResult,
+} from './notifications.service'
+
+const USER_ID = '11111111-1111-4111-8111-111111111111'
+const ACTOR_ID = '22222222-2222-4222-8222-222222222222'
+const NOTIF_ID = '33333333-3333-4333-8333-333333333333'
+const REQUEST_ID = '44444444-4444-4444-8444-444444444444'
+const FOLDER_ID = '55555555-5555-4555-8555-555555555555'
+const MEMORY_ID = '66666666-6666-4666-8666-666666666666'
+
+class FakeStorage implements FileStorage {
+  createSignedUploadUrl(path: string): Promise<SignedUpload> {
+    return Promise.resolve({ path, uploadUrl: `https://storage.test/${path}`, token: 't' })
+  }
+
+  createSignedReadUrl(path: string): Promise<string | null> {
+    return Promise.resolve(`https://storage.test/${path}`)
+  }
+
+  createSignedReadUrls(paths: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    return Promise.resolve(new Map(paths.map((p) => [p, `https://storage.test/${p}`])))
+  }
+
+  stat(): Promise<null> {
+    return Promise.resolve(null)
+  }
+
+  delete(): Promise<void> {
+    return Promise.resolve()
+  }
+}
+
+class FakeAccessResolver implements AccessResolver {
+  folderAccess = new Map<string, ResolvedAccess>()
+  memoryAccess = new Map<string, ResolvedAccess>()
+
+  resolveFolder(_userId: string, folderId: string): Promise<ResolvedAccess | null> {
+    return Promise.resolve(this.folderAccess.get(folderId) ?? null)
+  }
+
+  resolveMemory(_userId: string, memoryId: string): Promise<ResolvedAccess | null> {
+    return Promise.resolve(this.memoryAccess.get(memoryId) ?? null)
+  }
+
+  getFolderChainRootToLeaf(): Promise<readonly []> {
+    return Promise.resolve([])
+  }
+
+  getInheritingSubtreeFolderIds(): Promise<readonly []> {
+    return Promise.resolve([])
+  }
+}
+
+class FakeNotificationsRepository implements NotificationsRepository {
+  readonly published: NotificationEvent[] = []
+  listResult: StoredListNotificationsResult = {
+    recipientDisplayName: 'Ana Ruiz',
+    items: [],
+    nextCursor: null,
+    counts: { unread: 0, pendingRequests: 0 },
+  }
+  unread = 2
+  markReadResult = true
+  allReadCalled = false
+
+  listByUser(
+    _userId: string,
+    _query: ListNotificationsQuery,
+  ): Promise<StoredListNotificationsResult> {
+    return Promise.resolve(this.listResult)
+  }
+
+  countUnread(): Promise<number> {
+    return Promise.resolve(this.unread)
+  }
+
+  markRead(): Promise<boolean> {
+    return Promise.resolve(this.markReadResult)
+  }
+
+  markAllRead(): Promise<void> {
+    this.allReadCalled = true
+    return Promise.resolve()
+  }
+
+  create(event: NotificationEvent): Promise<void> {
+    this.published.push(event)
+    return Promise.resolve()
+  }
+}
+
+describe('NotificationsService', () => {
+  it('signs actor avatars and computes theirLabel omitting identical recipient display name', async () => {
+    const repo = new FakeNotificationsRepository()
+    repo.listResult = {
+      recipientDisplayName: 'Ana Ruiz',
+      items: [
+        {
+          id: NOTIF_ID,
+          type: 'invitation_received',
+          createdAt: '2026-12-14T10:00:00.000Z',
+          readAt: null,
+          actor: {
+            userId: ACTOR_ID,
+            displayName: 'Diego Martínez',
+            username: 'diegomtz',
+            avatarPath: 'users/actor/pic.png',
+          },
+          target: {
+            kind: 'link_request',
+            linkRequestId: REQUEST_ID,
+            status: 'pending',
+            personRelationship: null,
+            personNickname: 'Ana Ruiz',
+          },
+        },
+        {
+          id: '77777777-7777-4777-8777-777777777777',
+          type: 'invitation_received',
+          createdAt: '2026-12-14T09:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: {
+            kind: 'link_request',
+            linkRequestId: REQUEST_ID,
+            status: 'pending',
+            personRelationship: 'Hermana',
+            personNickname: 'Anita',
+          },
+        },
+      ],
+      nextCursor: null,
+      counts: { unread: 2, pendingRequests: 1 },
+    }
+    const service = new NotificationsService(repo, new FakeStorage(), new FakeAccessResolver())
+
+    const result = await service.list(USER_ID, { filter: 'all', limit: 20 })
+
+    expect(result.items[0]?.actor?.avatarUrl).toBe('https://storage.test/users/actor/pic.png')
+    expect(result.items[0]?.target).toEqual({
+      kind: 'link_request',
+      linkRequestId: REQUEST_ID,
+      status: 'pending',
+      theirLabel: null,
+    })
+    expect(result.items[1]?.actor).toBeNull()
+    expect(result.items[1]?.target).toEqual({
+      kind: 'link_request',
+      linkRequestId: REQUEST_ID,
+      status: 'pending',
+      theirLabel: 'Hermana',
+    })
+  })
+
+  it('degrades shared folder and memory notifications to unavailable when access is revoked', async () => {
+    const repo = new FakeNotificationsRepository()
+    const access = new FakeAccessResolver()
+    access.folderAccess.set(FOLDER_ID, {
+      role: 'comment',
+      accountId: 'acc-1',
+      highestAccessibleFolderId: FOLDER_ID,
+    })
+    repo.listResult = {
+      recipientDisplayName: 'Ana Ruiz',
+      items: [
+        {
+          id: NOTIF_ID,
+          type: 'folder_shared',
+          createdAt: '2026-12-14T10:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: { kind: 'folder', folderId: FOLDER_ID, folderName: 'Familia' },
+        },
+        {
+          id: '88888888-8888-4888-8888-888888888888',
+          type: 'memory_shared',
+          createdAt: '2026-12-14T09:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: { kind: 'memory', memoryId: MEMORY_ID, memoryTitle: 'Secreto' },
+        },
+      ],
+      nextCursor: null,
+      counts: { unread: 2, pendingRequests: 0 },
+    }
+    const service = new NotificationsService(repo, new FakeStorage(), access)
+
+    const result = await service.list(USER_ID, { filter: 'all', limit: 20 })
+
+    expect(result.items[0]?.target).toEqual({
+      kind: 'folder',
+      folderId: FOLDER_ID,
+      folderName: 'Familia',
+    })
+    expect(result.items[1]?.target).toEqual({ kind: 'unavailable' })
+  })
+
+  it('throws NOT_FOUND when marking a missing notification as read', async () => {
+    const repo = new FakeNotificationsRepository()
+    repo.markReadResult = false
+    const service = new NotificationsService(repo, new FakeStorage(), new FakeAccessResolver())
+
+    const error: unknown = await service
+      .markRead(USER_ID, NOTIF_ID)
+      .catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect((error as AppError).code).toBe('NOT_FOUND')
+  })
+
+  it('publishes events through the repository', async () => {
+    const repo = new FakeNotificationsRepository()
+    const service = new NotificationsService(repo, new FakeStorage(), new FakeAccessResolver())
+
+    await service.publish({
+      type: 'folder_shared',
+      userId: USER_ID,
+      actorUserId: ACTOR_ID,
+      folderId: FOLDER_ID,
+    })
+
+    expect(repo.published).toHaveLength(1)
+  })
+})

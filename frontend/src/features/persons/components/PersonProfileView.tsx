@@ -1,0 +1,244 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useState, type ChangeEvent } from 'react'
+import { Avatar, avatarToneFor } from '@/components/atoms/Avatar'
+import { Button } from '@/components/atoms/Button'
+import { ArrowLeftIcon, CakeIcon, PencilIcon, PlusIcon } from '@/components/atoms/icons'
+import { ActionLink, ButtonLink } from '@/components/atoms/Link'
+import { Spinner } from '@/components/atoms/Spinner'
+import { appCopy } from '@/lib/app-copy'
+import { avatarContentTypes, uploadPreparedAvatar } from '@/lib/avatar-upload'
+import { formatBirthdayShort } from '@/lib/format-date'
+import { initialsOf } from '@/lib/initials'
+import { routes } from '@/lib/routes'
+import { requestPersonAvatarUploadAction, updatePersonAction } from '@/features/persons/actions'
+import { InviteByEmailModal } from '@/features/persons/components/InviteByEmailModal'
+import { LinkPersonModal } from '@/features/persons/components/LinkPersonModal'
+import { PersonDetailsCard } from '@/features/persons/components/PersonDetailsCard'
+import { PersonFormModal } from '@/features/persons/components/PersonFormModal'
+import { PersonMemoriesSection } from '@/features/persons/components/PersonMemoriesSection'
+import { personsCopy } from '@/features/persons/copy'
+import { cancelLinkRequestAction } from '@/features/persons/link-actions'
+import { personAvatarUploadMessages } from '@/features/persons/schemas'
+import type { PersonItem, PersonMemoriesData, TagItem } from '@/features/persons/types'
+import { useToast } from '@/providers/ToastProvider'
+
+type PersonProfileViewProps = {
+  initialPerson: PersonItem
+  initialTags: TagItem[]
+  initialMemories: PersonMemoriesData
+}
+
+type ActiveProfileModal = 'none' | 'edit' | 'link' | 'invite'
+
+export function PersonProfileView({
+  initialPerson,
+  initialTags,
+  initialMemories,
+}: PersonProfileViewProps) {
+  const router = useRouter()
+  const toast = useToast()
+  const { profile, toasts } = personsCopy
+  const [activeModal, setActiveModal] = useState<ActiveProfileModal>('none')
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [cancelingLink, setCancelingLink] = useState(false)
+
+  const person = initialPerson
+  const birthdayShort = formatBirthdayShort(person.birthday)
+
+  async function handleQuickPhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file === undefined || uploadingPhoto) {
+      return
+    }
+    setUploadingPhoto(true)
+    try {
+      const uploaded = await uploadPreparedAvatar(
+        file,
+        requestPersonAvatarUploadAction,
+        personAvatarUploadMessages,
+      )
+      if (!uploaded.ok) {
+        toast.error(uploaded.error.fieldErrors?.avatar?.[0] ?? uploaded.error.message)
+        return
+      }
+      const updated = await updatePersonAction(person.id, { avatarPath: uploaded.data })
+      if (!updated.ok) {
+        toast.error(updated.error.message)
+        return
+      }
+      toast.success(toasts.photoUpdated)
+      router.refresh()
+    } catch {
+      toast.error(appCopy.errors.unexpected)
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
+  async function handleCancelPendingLink() {
+    if (cancelingLink) {
+      return
+    }
+    setCancelingLink(true)
+    try {
+      const result = await cancelLinkRequestAction(person.id)
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      toast.success(toasts.linkCanceled)
+      router.refresh()
+    } catch {
+      toast.error(appCopy.errors.unexpected)
+    } finally {
+      setCancelingLink(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <div className="flex items-center justify-between gap-2">
+        <ActionLink href={routes.persons} className="text-sm text-muted hover:text-ink">
+          <ArrowLeftIcon size={16} />
+          {profile.back}
+        </ActionLink>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setActiveModal('edit')}
+          aria-label={profile.edit}
+          className="md:hidden"
+        >
+          <PencilIcon />
+          {profile.edit}
+        </Button>
+      </div>
+
+      <section className="flex flex-col items-center gap-5 rounded-card border border-line-soft bg-surface p-6 text-center md:flex-row md:items-center md:justify-between md:p-7 md:text-left">
+        <div className="flex flex-col items-center gap-4 md:flex-row md:gap-5">
+          <div className="relative">
+            <Avatar
+              src={person.avatarUrl}
+              alt={person.displayName}
+              initials={initialsOf(person.displayName)}
+              size="lg"
+              tone={avatarToneFor(person.id)}
+            />
+            <input
+              id="person-quick-photo"
+              type="file"
+              accept={avatarContentTypes.join(',')}
+              disabled={uploadingPhoto}
+              onChange={(event) => void handleQuickPhotoChange(event)}
+              className="peer sr-only"
+            />
+            <label
+              htmlFor="person-quick-photo"
+              aria-label={profile.changePhoto}
+              title={profile.changePhoto}
+              className={`absolute right-0 bottom-0 inline-flex size-8 items-center justify-center rounded-full border-2 border-surface bg-primary text-on-primary shadow-sm transition-colors hover:bg-primary-hover peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
+                uploadingPhoto ? 'pointer-events-none opacity-70' : 'cursor-pointer'
+              }`}
+            >
+              {uploadingPhoto ? <Spinner size={14} /> : <PencilIcon size={14} />}
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <h1 className="m-0 font-serif text-[30px] leading-[1.1] font-medium tracking-[-0.02em] text-ink md:text-[36px]">
+              {person.displayName}
+            </h1>
+            {person.relationship !== null || birthdayShort !== null ? (
+              <p className="m-0 flex flex-wrap items-center justify-center gap-2 text-sm text-muted md:justify-start">
+                {person.relationship !== null ? <span>{person.relationship}</span> : null}
+                {person.relationship !== null && birthdayShort !== null ? (
+                  <span aria-hidden="true">·</span>
+                ) : null}
+                {birthdayShort !== null ? (
+                  <span className="inline-flex items-center gap-1">
+                    <CakeIcon />
+                    {birthdayShort}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+            {person.tags.length > 0 ? (
+              <div className="mt-1 flex flex-wrap justify-center gap-1.5 md:justify-start">
+                {person.tags.map((tag) => (
+                  <span
+                    key={tag.id}
+                    className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink-soft"
+                  >
+                    {tag.name}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="hidden flex-wrap items-center gap-2.5 md:flex">
+          <Button variant="secondary" size="sm" onClick={() => setActiveModal('edit')}>
+            <PencilIcon size={15} />
+            {profile.edit}
+          </Button>
+          <ButtonLink href={routes.memories} size="sm">
+            <PlusIcon size={16} />
+            {profile.newMemoryWith(person.displayName)}
+          </ButtonLink>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <PersonMemoriesSection
+          personId={person.id}
+          displayName={person.displayName}
+          hasLinkedAccount={person.linkedUser !== null}
+          initialMemories={initialMemories}
+        />
+        <PersonDetailsCard
+          person={person}
+          cancelingLink={cancelingLink}
+          onOpenLinkModal={() => setActiveModal('link')}
+          onOpenInviteModal={() => setActiveModal('invite')}
+          onCancelPendingLink={() => void handleCancelPendingLink()}
+        />
+      </div>
+
+      {activeModal === 'edit' ? (
+        <PersonFormModal
+          key={`${person.id}-${person.updatedAt}`}
+          open
+          mode="edit"
+          person={person}
+          tags={initialTags}
+          onClose={() => setActiveModal('none')}
+          onSaved={() => router.refresh()}
+          onDeleted={() => router.replace(routes.persons)}
+          onTagCreated={() => router.refresh()}
+        />
+      ) : null}
+
+      {activeModal === 'link' ? (
+        <LinkPersonModal
+          open
+          personId={person.id}
+          personName={person.displayName}
+          onClose={() => setActiveModal('none')}
+          onLinked={() => router.refresh()}
+        />
+      ) : null}
+
+      {activeModal === 'invite' ? (
+        <InviteByEmailModal
+          open
+          personName={person.displayName}
+          onClose={() => setActiveModal('none')}
+        />
+      ) : null}
+    </div>
+  )
+}

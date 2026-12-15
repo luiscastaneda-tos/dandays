@@ -1,0 +1,77 @@
+import type {
+  CreateMemoryOutcome,
+  MemoriesSortMode,
+  MemoryYearCount,
+  PersonMemoriesFilter,
+  RemoveMemoryOutcome,
+  ReplaceMentionsOutcome,
+  SetMemoryCoverOutcome,
+  StoredMemoryCard,
+  StoredMemoryDetail,
+  StoredPersonMemoriesResult,
+  UpdateMemoryInput,
+  UpdateMemoryOutcome,
+} from './memories.service'
+
+export interface ListMemoriesByAccountParams {
+  readonly accountId: string
+  readonly sort: MemoriesSortMode
+  readonly limit: number
+  readonly cursor?: string | undefined
+  readonly folderIds?: readonly string[] | undefined
+  readonly year?: number | undefined
+  readonly includeFolderPath: boolean
+  readonly includeOwnerAccess: boolean
+}
+
+export interface StoredListMemoriesResult {
+  readonly items: readonly StoredMemoryCard[]
+  readonly nextCursor: string | null
+}
+
+export interface CreateMemoryParams {
+  readonly accountId: string
+  readonly createdByUserId: string
+  readonly folderId: string
+  readonly title: string
+  readonly description: string | null
+  readonly happenedAt: string | null
+  readonly place: string | null
+  readonly mentionPersonIds: readonly string[]
+}
+
+export interface MemoriesRepository {
+  listSubtreeFolderIds(accountId: string, folderId: string): Promise<readonly string[]>
+  listYears(accountId: string, folderIds?: readonly string[]): Promise<readonly MemoryYearCount[]>
+  listByAccount(params: ListMemoriesByAccountParams): Promise<StoredListMemoriesResult>
+  listForPerson(params: {
+    readonly viewerUserId: string
+    readonly accountId: string
+    readonly personId: string
+    readonly sharedBy: PersonMemoriesFilter
+    readonly limit: number
+    readonly cursor?: string | undefined
+  }): Promise<StoredPersonMemoriesResult | null>
+  findDetailById(
+    memoryId: string,
+    viewerUserId: string,
+    includeOwnerData: boolean,
+  ): Promise<StoredMemoryDetail | null>
+  create(params: CreateMemoryParams): Promise<CreateMemoryOutcome>
+  update(
+    accountId: string,
+    memoryId: string,
+    input: UpdateMemoryInput,
+  ): Promise<UpdateMemoryOutcome>
+  remove(accountId: string, memoryId: string): Promise<RemoveMemoryOutcome>
+  replaceMentions(
+    accountId: string,
+    memoryId: string,
+    personIds: readonly string[],
+  ): Promise<ReplaceMentionsOutcome>
+  setCover(
+    accountId: string,
+    memoryId: string,
+    mediaId: string | null,
+  ): Promise<SetMemoryCoverOutcome>
+}

@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-primary: hsl(279 36% 38%);
+  --color-primary-hover: hsl(279 40% 32%);
+  --color-primary-strong: hsl(279 40% 28%);
+  --color-primary-soft: hsl(278 45% 93%);
+  --color-on-primary: #fff;
+
+  --color-canvas: hsl(285 8% 96%);
+  --color-surface: #fff;
+  --color-surface-hover: hsl(285 8% 97%);
+
+  --color-ink: hsl(285 16% 16%);
+  --color-ink-soft: hsl(285 12% 30%);
+  --color-muted: hsl(285 9% 44%);
+
+  --color-line: hsl(285 10% 84%);
+  --color-line-soft: hsl(285 10% 90%);
+  --color-divider: hsl(285 10% 88%);
+  --color-divider-soft: hsl(285 10% 92%);
+
+  --color-success: hsl(150 45% 28%);
+  --color-success-soft: hsl(150 40% 90%);
+  --color-warning: hsl(24 70% 34%);
+  --color-warning-soft: hsl(30 90% 92%);
+  --color-danger: hsl(358 58% 42%);
+  --color-danger-hover: hsl(358 62% 35%);
+  --color-danger-strong: hsl(358 64% 29%);
+  --color-danger-soft: hsl(358 70% 96%);
+  --color-on-danger: #fff;
+
+  --color-memo-sunset-from: hsl(36 90% 72%);
+  --color-memo-sunset-to: hsl(14 80% 58%);
+  --color-memo-field-from: hsl(140 45% 62%);
+  --color-memo-field-to: hsl(160 55% 32%);
+  --color-memo-sand: hsl(36 80% 84%);
+  --color-memo-sand-ink: hsl(24 60% 30%);
+  --color-memo-lilac: hsl(278 45% 88%);
+
+  --color-avatar-peach: hsl(22 85% 90%);
+  --color-avatar-peach-ink: hsl(20 58% 34%);
+  --color-avatar-sky: hsl(206 78% 90%);
+  --color-avatar-sky-ink: hsl(208 58% 30%);
+  --color-avatar-sand: hsl(44 82% 88%);
+  --color-avatar-sand-ink: hsl(34 56% 30%);
+  --color-avatar-mint: hsl(152 48% 88%);
+  --color-avatar-mint-ink: hsl(154 50% 26%);
+  --color-avatar-rose: hsl(342 76% 91%);
+  --color-avatar-rose-ink: hsl(344 52% 34%);
+
+  --radius-card: 22px;
+  --radius-memo: 18px;
+  --radius-field: 14px;
+  --radius-photo: 12px;
+
+  --shadow-memo: 0 18px 40px hsl(279 50% 12% / 0.28);
+  --shadow-toast: 0 12px 32px hsl(279 50% 12% / 0.18);
+}
+
+@theme inline {
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+}

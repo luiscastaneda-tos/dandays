@@ -1,0 +1,399 @@
+import { formatStorageBytes } from '@/lib/format-bytes'
+
+export const memoriesCopy = {
+  meta: {
+    listTitle: 'Recuerdos · Dandays',
+    folderTitle: (name: string) => `${name} · Recuerdos · Dandays`,
+    memoryTitle: (title: string) => `${title} · Recuerdos · Dandays`,
+  },
+  root: {
+    title: 'Recuerdos',
+    searchPlaceholder: 'Buscar recuerdos y ramas',
+    searchSoon: 'Próximamente',
+    tabs: {
+      mine: 'Mis recuerdos',
+      shared: 'Compartidos conmigo',
+      sharedShort: 'Compartidos',
+      sharedSoon: 'Próximamente',
+    },
+    views: {
+      folders: 'Ramas',
+      timeline: 'Línea de tiempo',
+      timelineSoon: 'Próximamente',
+    },
+    sectionLabel: 'Mis recuerdos',
+    foldersHeading: (count: number) => `Ramas · ${String(count)}`,
+    recentHeading: 'Agregados recientemente',
+    newFolder: 'Nueva rama',
+    newSubfolder: 'Nueva subrama',
+    newMemory: 'Nuevo recuerdo',
+    fabLabel: 'Crear rama o recuerdo',
+    fabSheetTitle: 'Crear en Mis recuerdos',
+    fabFolderSheetTitle: (name: string) => `En «${name}»`,
+    firstTime: {
+      title: 'Empieza con una rama',
+      description:
+        'Organiza tus fotos, videos y audios por momentos, familia o viajes. Después podrás agregar recuerdos dentro de cada rama.',
+      cta: 'Crear mi primera rama',
+    },
+    loadError: {
+      title: 'No pudimos cargar tus recuerdos',
+      description: 'Hubo un problema al conectar con el servidor. Intenta de nuevo en un momento.',
+      retry: 'Reintentar',
+    },
+  },
+  counts: {
+    memories: (count: number) => (count === 1 ? '1 recuerdo' : `${String(count)} recuerdos`),
+    folders: (count: number) => (count === 1 ? '1 rama' : `${String(count)} ramas`),
+    folderMeta: (memoryCount: number, childFolderCount: number) =>
+      childFolderCount > 0
+        ? `${memoryCount === 1 ? '1 recuerdo' : `${String(memoryCount)} recuerdos`} · ${childFolderCount === 1 ? '1 rama' : `${String(childFolderCount)} ramas`}`
+        : memoryCount === 1
+          ? '1 recuerdo'
+          : `${String(memoryCount)} recuerdos`,
+    createdOn: (date: string) => `creada el ${date}`,
+  },
+  privacy: {
+    private: 'Solo tú',
+    shared: 'Compartida',
+    sharedMemory: 'Compartido',
+    inherited: 'Heredada',
+    inheritedMemory: 'Heredado',
+    inheritedFrom: (folderName: string) => `Heredado de ${folderName}`,
+    noInherit: 'No hereda',
+    viewersLabel: (names: string[], total: number) => {
+      if (total <= 0) {
+        return 'Solo tú'
+      }
+      const listed = names.slice(0, 3)
+      const rest = total - listed.length
+      if (listed.length === 0) {
+        return total === 1 ? 'Lo ve 1 persona' : `Lo ven ${String(total)} personas`
+      }
+      if (rest > 0) {
+        return `Lo ven ${listed.join(', ')} y ${String(rest)} más`
+      }
+      return `Lo ven ${listed.join(', ')}`
+    },
+    viewersInline: (names: string[], total: number) => {
+      const listed = names.slice(0, 3)
+      const rest = total - listed.length
+      if (listed.length === 0) {
+        return total === 1 ? '1 persona' : `${String(total)} personas`
+      }
+      if (rest > 0) {
+        return `${listed.join(', ')} y ${String(rest)} más`
+      }
+      return listed.join(', ')
+    },
+  },
+  breadcrumbs: {
+    ariaLabel: 'Ruta de navegación',
+    mineRoot: 'Mis recuerdos',
+    sharedBy: (name: string) => `Compartido por ${name}`,
+  },
+  folderDetail: {
+    subfoldersHeading: (count: number) => `Ramas · ${String(count)}`,
+    memoriesHeading: (count: number) => `Recuerdos · ${String(count)}`,
+    sortLabel: 'Ordenar recuerdos',
+    sortRecent: 'Más recientes',
+    sortHappened: 'Fecha del recuerdo',
+    shareButton: 'Compartir',
+    shareSoon: 'Disponible en el siguiente bloque',
+    menuLabel: (name: string) => `Opciones de «${name}»`,
+    loadMore: 'Ver más recuerdos',
+    emptyTitle: (name: string) => `«${name}» está vacía`,
+    emptyDescription: 'Agrega un recuerdo o crea una subrama para empezar a organizarla.',
+    notFoundTitle: 'Esta rama ya no está disponible',
+    notFoundDescription: 'Puede que haya sido eliminada o que ya no tengas acceso a ella.',
+    backToMemories: 'Volver a Recuerdos',
+  },
+  folderActions: {
+    rename: 'Cambiar nombre',
+    changeCover: 'Cambiar portada',
+    share: 'Compartir',
+    shareHint: 'Próximamente',
+    move: 'Mover a otra rama',
+    delete: 'Eliminar rama',
+    deleteHint: 'Solo se puede eliminar si está vacía',
+  },
+  folderDialogs: {
+    close: 'Cerrar',
+    cancel: 'Cancelar',
+    save: 'Guardar',
+    createTitle: 'Nueva rama',
+    createSubmit: 'Crear rama',
+    renameTitle: 'Cambiar nombre',
+    moveTitle: 'Mover rama',
+    moveSubmit: 'Mover',
+    nameLabel: 'Nombre',
+    namePlaceholder: 'Ej. Familia, Viajes, Fútbol',
+    parentLabel: 'Dentro de',
+    rootOption: 'Mis recuerdos (nivel principal)',
+    inheritNotice: (parentName: string, audience: string) =>
+      `Heredará quién ve «${parentName}»: ${audience}.`,
+    inheritPrivateNotice: (parentName: string) =>
+      `Heredará la privacidad de «${parentName}» (solo tú).`,
+    moveWarning: 'Al moverla cambiará quién la ve según la rama destino.',
+    deleteTitle: (name: string) => `¿Eliminar «${name}»?`,
+    deleteDescription: 'Quienes la tenían compartida dejarán de verla.',
+    deleteConfirm: 'Eliminar rama',
+    notEmptyTitle: 'No se puede eliminar',
+    notEmptyDescription: (childCount: number, memoryCount: number) => {
+      const parts: string[] = []
+      if (childCount > 0) {
+        parts.push(childCount === 1 ? '1 rama' : `${String(childCount)} ramas`)
+      }
+      if (memoryCount > 0) {
+        parts.push(memoryCount === 1 ? '1 recuerdo' : `${String(memoryCount)} recuerdos`)
+      }
+      const summary = parts.length > 0 ? parts.join(' y ') : 'contenido'
+      return `Esta rama tiene ${summary}. Muévelos o elimínalos primero.`
+    },
+    notEmptyClose: 'Entendido',
+    coverTitle: (name: string) => `Portada de «${name}»`,
+    coverAutoNote: 'Sin portada se usa la foto más reciente.',
+    coverEmpty: 'Todavía no hay fotos en esta rama ni en sus subramas.',
+    coverRemove: 'Quitar portada',
+    coverLoadMore: 'Cargar más fotos',
+    coverSelectedBadge: 'Seleccionada',
+  },
+  composer: {
+    createTitle: 'Nuevo recuerdo',
+    editTitle: 'Editar recuerdo',
+    close: 'Cerrar',
+    folderButtonLabel: 'Elegir rama del recuerdo',
+    moveFolderWarning: 'Al moverlo de rama cambiará quién lo ve.',
+    titlePlaceholder: 'Ponle un título',
+    titleAriaLabel: 'Título del recuerdo',
+    descriptionPlaceholder: (firstName: string) => `¿Qué pasó ese día, ${firstName}? (opcional)`,
+    descriptionAriaLabel: 'Descripción del recuerdo',
+    addToMemory: 'Agrega a tu recuerdo',
+    addPhotos: 'Agregar fotos, videos o audios',
+    addDate: 'Agregar fecha del recuerdo',
+    addPlace: 'Agregar lugar',
+    addPersons: 'Etiquetar personas',
+    addMoreFiles: 'Agregar más archivos',
+    dateLabel: 'Fecha del recuerdo',
+    placePlaceholder: 'Ej. Casa de la abuela, Oaxaca',
+    placeApply: 'Listo',
+    personsSearchPlaceholder: 'Busca entre tus personas',
+    personsEmpty: 'No encontramos personas con ese nombre.',
+    personsLoading: 'Buscando…',
+    removeChip: (label: string) => `Quitar ${label}`,
+    removeFile: (name: string) => `Quitar ${name}`,
+    submitCreate: 'Crear recuerdo',
+    submitCreateWithFiles: (count: number) =>
+      count === 1 ? 'Crear recuerdo · 1 archivo' : `Crear recuerdo · ${String(count)} archivos`,
+    submitEdit: 'Guardar cambios',
+  },
+  upload: {
+    title: (memoryTitle: string) => `Subiendo a «${memoryTitle}»`,
+    addFilesTitle: 'Agregar archivos',
+    close: 'Cerrar',
+    dropHint: 'Elige fotos, videos o audios para subir a este recuerdo.',
+    pickFiles: 'Elegir archivos',
+    limitsHint: 'Máximo 20 archivos por lote · Fotos 15 MB · Audios 25 MB · Videos 50 MB.',
+    statusDone: 'Listo',
+    statusUploading: 'Subiendo…',
+    statusWaiting: 'En espera',
+    statusError: 'No se pudo subir',
+    retry: 'Reintentar',
+    progressSummary: (done: number, total: number) => `${String(done)} de ${String(total)} listos`,
+    yourStorage: 'Tu espacio',
+    storageUsage: (used: string, limit: string) => `${used} de ${limit} usados`,
+    continueLater: 'Seguir después',
+    viewMemory: 'Ver recuerdo',
+    doneAction: 'Listo',
+    noSpaceTitle: 'Ya no tienes espacio',
+    noSpaceDescription: (usedBytes: number, limitBytes: number) =>
+      `Llevas ${formatStorageBytes(usedBytes)} de ${formatStorageBytes(limitBytes)} usados. Libera archivos o mejora tu plan para seguir subiendo.`,
+    upgradePlan: 'Mejorar plan',
+    viewStorage: 'Ver mi espacio',
+    planSoon: 'Disponible próximamente',
+    cancelTitle: '¿Cancelar las subidas pendientes?',
+    cancelDescription:
+      'Los archivos que ya terminaron se conservarán en el recuerdo. Los pendientes se cancelarán.',
+    cancelConfirm: 'Cancelar pendientes',
+    cancelKeep: 'Seguir subiendo',
+    validationTooMany: 'Solo puedes subir hasta 20 archivos por lote.',
+    validationTypeNotAllowed: 'Tipo de archivo no permitido.',
+    validationFileTooLarge: (maxLabel: string) => `Supera el máximo permitido (${maxLabel}).`,
+    validationEmptyFile: 'El archivo está vacío.',
+  },
+  memoryDetail: {
+    addPhotos: 'Agregar fotos',
+    share: 'Compartir',
+    menuLabel: 'Opciones del recuerdo',
+    edit: 'Editar recuerdo',
+    chooseCover: 'Elegir portada',
+    move: 'Mover a otra rama',
+    delete: 'Eliminar recuerdo',
+    deleteTitle: (title: string) => `¿Eliminar «${title}»?`,
+    deleteDescription:
+      'Se borrarán sus fotos, comentarios y me gusta. Esta acción no se puede deshacer.',
+    deleteConfirm: 'Eliminar recuerdo',
+    coverBadge: 'Portada',
+    openPhoto: (index: number, total: number) =>
+      `Abrir archivo ${String(index)} de ${String(total)}`,
+    noMediaTitle: 'Todavía no hay archivos en este recuerdo',
+    noMediaDescription: 'Agrega fotos, videos o audios para revivir este momento.',
+    mentionsHeading: 'Aparecen',
+    whoSeesHeading: 'Quién lo ve',
+    whoSeesManage: 'Administrar',
+    whoSeesSoon: 'Próximamente',
+    whoSeesPrivate: 'Solo tú puedes ver este recuerdo.',
+    whoSeesPeopleCount: (count: number) =>
+      count === 1 ? '1 persona' : `${String(count)} personas`,
+    whoSeesContributors: (names: string[]) => `${names.join(', ')} suben fotos`,
+    contributionsHeading: (count: number) => `Aportaciones · ${String(count)}`,
+    contributionsEmpty: 'Aún no hay archivos subidos.',
+    contributionLine: (name: string, count: number) =>
+      count === 1 ? `${name} · 1 archivo` : `${name} · ${String(count)} archivos`,
+    storageNotice: (bytes: number) => `Ocupa ${formatStorageBytes(bytes)} de tu espacio`,
+    socialSoonHeading: 'Comentarios y me gusta',
+    socialSoonDescription: 'Podrás reaccionar y comentar este recuerdo en la siguiente entrega.',
+    chooseCoverTitle: 'Elegir portada del recuerdo',
+    chooseCoverHint: 'Elige una foto del recuerdo o quita la portada para usar la más reciente.',
+    chooseCoverEmpty: 'Sube al menos una foto para elegir portada.',
+    notFoundTitle: 'Este recuerdo ya no está disponible',
+    notFoundDescription: 'Puede que haya sido eliminado o que ya no tengas acceso a él.',
+    backToMemories: 'Volver a Recuerdos',
+  },
+  lightbox: {
+    ariaLabel: 'Visor de archivo',
+    close: 'Cerrar visor',
+    previous: 'Archivo anterior',
+    next: 'Archivo siguiente',
+    counter: (index: number, total: number) => `${String(index)} de ${String(total)}`,
+    uploadedBy: (name: string) => `Subido por ${name}`,
+    menuLabel: 'Opciones del archivo',
+    useAsMemoryCover: 'Usar como portada del recuerdo',
+    useAsFolderCover: (folderName: string) => `Usar como portada de «${folderName}»`,
+    download: 'Descargar',
+    deletePhoto: 'Eliminar archivo',
+    deleteConfirmTitle: '¿Eliminar este archivo?',
+    deleteConfirmDescription: 'Se quitará permanentemente del recuerdo y se liberará tu espacio.',
+    deleteConfirmOtherUploader: (uploaderName: string) =>
+      `Lo subió ${uploaderName}. Solo tú, como dueño del recuerdo, puedes eliminarlo.`,
+    deleteConfirmAction: 'Eliminar',
+    audioHint: 'Nota de voz o audio del recuerdo',
+    commentsSoon: 'Los comentarios y me gusta por foto llegarán en el siguiente bloque.',
+  },
+  validation: {
+    folderNameRequired: 'Escribe un nombre para la rama.',
+    folderNameTooLong: 'Máximo 80 caracteres.',
+    invalidFolderMove: 'No puedes mover una rama dentro de sí misma o una de sus subramas.',
+    folderTooDeep: 'No puedes crear ramas con más de 10 niveles de profundidad.',
+    memoryTitleRequired: 'Ponle un título al recuerdo.',
+    memoryTitleTooLong: 'Máximo 160 caracteres.',
+    memoryDescriptionTooLong: 'Máximo 5000 caracteres.',
+    memoryPlaceTooLong: 'Máximo 200 caracteres.',
+    memoryDateInvalid: 'Usa una fecha válida.',
+    folderMissing: 'Esa rama ya no existe, elige otra.',
+    invalidCover: 'Ese archivo no se puede usar como portada.',
+  },
+  toasts: {
+    folderCreated: 'Rama creada',
+    folderRenamed: 'Nombre actualizado',
+    folderMoved: 'Rama movida',
+    folderDeleted: 'Rama eliminada',
+    coverUpdated: 'Portada actualizada',
+    coverRemoved: 'Portada quitada',
+    memoryCreated: 'Recuerdo creado',
+    memoryUpdated: 'Cambios guardados',
+    memoryDeleted: 'Recuerdo eliminado',
+    mediaDeleted: 'Archivo eliminado',
+    loadMoreFailed: 'No pudimos cargar más elementos.',
+    uploadFailed: 'No pudimos preparar la subida de archivos.',
+    shareSaved: 'Cambios guardados',
+    commentDeleted: 'Comentario eliminado',
+    likeFailed: 'No pudimos actualizar tu me gusta.',
+  },
+  comments: {
+    heading: (count: number) => (count === 1 ? '1 comentario' : `${String(count)} comentarios`),
+    placeholder: 'Escribe un comentario…',
+    send: 'Enviar',
+    cannotEditNote: 'Los comentarios no se pueden editar una vez publicados.',
+    empty: 'Aún no hay comentarios. ¡Sé el primero en escribir algo!',
+    onPhoto: 'En una foto',
+    deleteLabel: 'Eliminar comentario',
+    menuLabel: 'Opciones del comentario',
+    loadMore: 'Ver más comentarios',
+    emptyValidation: 'Escribe un comentario antes de enviar.',
+  },
+  likes: {
+    buttonLabel: (count: number) => (count > 0 ? `Me gusta · ${String(count)}` : 'Me gusta'),
+    whoLikedTitle: 'Personas a las que les gustó',
+    whoLikedButton: (count: number) =>
+      count === 1 ? 'A 1 persona le gustó' : `A ${String(count)} personas les gustó`,
+    empty: 'Aún nadie ha dado me gusta.',
+    loadMore: 'Ver más',
+  },
+  share: {
+    folderTitle: (name: string) => `Compartir «${name}»`,
+    memoryTitle: (title: string) => `Compartir «${title}»`,
+    searchPlaceholder: 'Agrega personas o etiquetas',
+    searchEmpty: 'No encontramos personas ni etiquetas.',
+    inheritToggleTitle: (parentName: string) => `Heredar de «${parentName}»`,
+    inheritToggleHint: 'Quienes vean la rama padre también verán esta rama.',
+    directHeading: 'Agregadas aquí',
+    directEmpty: 'Todavía no has compartido esto directamente con nadie.',
+    inheritedHeading: (parentName: string) => `Heredadas de «${parentName}»`,
+    inheritedSummary: (count: number) =>
+      count === 1 ? '1 persona o etiqueta hereda acceso' : `${String(count)} heredan acceso`,
+    showInherited: 'Ver',
+    hideInherited: 'Ocultar',
+    levelComment: 'Ve y comenta',
+    levelContribute: 'Sube fotos',
+    folderLevelNote:
+      'En las ramas todos ven y comentan. Para que alguien suba fotos, invítalo desde un recuerdo.',
+    collabStorageWarning: (names: string[]) => `Lo que suban ${names.join(', ')} ocupa tu espacio.`,
+    unlinkedNote: 'Aún sin vincular · lo verá cuando se vincule',
+    tagBadge: (count: number) =>
+      count === 1 ? 'Etiqueta · 1 persona' : `Etiqueta · ${String(count)} personas`,
+    removeAccess: (name: string) => `Quitar acceso a ${name}`,
+    notifyFooter: 'Les llegará un aviso a las personas nuevas.',
+    save: 'Guardar',
+    discardTitle: '¿Salir sin guardar?',
+    discardDescription: 'Tienes cambios sin guardar en los permisos.',
+    discardConfirm: 'Descartar cambios',
+    discardKeep: 'Seguir editando',
+  },
+  shared: {
+    title: 'Compartidos conmigo',
+    viewAll: 'Ver todo',
+    backToShared: 'Volver a Compartidos',
+    groupSubtitle: (label: string | null, folderCount: number, memoryCount: number) => {
+      const parts: string[] = []
+      if (folderCount > 0) {
+        parts.push(folderCount === 1 ? '1 rama' : `${String(folderCount)} ramas`)
+      }
+      if (memoryCount > 0) {
+        parts.push(memoryCount === 1 ? '1 recuerdo' : `${String(memoryCount)} recuerdos`)
+      }
+      const sharedText = `te compartió ${parts.join(' y ')}`
+      return label !== null ? `${label} · ${sharedText}` : sharedText
+    },
+    levelCommentBadge: 'Ves y comentas',
+    levelContributeBadge: 'Puedes subir fotos',
+    emptyTitle: 'Aún nadie te ha compartido',
+    emptyDescription:
+      'Cuando tus personas compartan ramas o recuerdos contigo, aparecerán organizados aquí.',
+    emptyCta: 'Ir a Personas',
+    loadMoreGroups: 'Ver más personas',
+    loadMoreItems: 'Ver más compartidos',
+    ownerNotFoundTitle: 'Sin recuerdos compartidos',
+    ownerNotFoundDescription: 'Esta persona no tiene ramas ni recuerdos compartidos contigo.',
+  },
+  timeline: {
+    allFolders: 'Todas las ramas',
+    allYears: 'Todos',
+    moreFolders: 'Más ramas',
+    estimatedDate: 'Sin fecha exacta',
+    emptyTitle: 'No hay recuerdos para este filtro',
+    emptyDescription: 'Prueba seleccionando otro año u otra rama.',
+    clearFilters: 'Ver todos',
+    loadMore: 'Ver más recuerdos',
+  },
+} as const

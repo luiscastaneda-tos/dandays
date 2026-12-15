@@ -1,0 +1,437 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { AppError } from '../../shared/errors/app-error'
+import type { ErrorCode } from '../../shared/errors/error-catalog'
+import { AVATAR_MAX_BYTES, AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
+import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
+import type { PersonsRepository } from './persons.repository'
+import {
+  type CreatePersonInput,
+  type CreatePersonResult,
+  type ListPersonsQuery,
+  PersonsService,
+  type RemovePersonResult,
+  type StoredListPersonsResult,
+  type StoredPerson,
+  type UpdatePersonInput,
+  type UpdatePersonResult,
+} from './persons.service'
+
+const ACCOUNT_A = '11111111-1111-4111-8111-111111111111'
+const ACCOUNT_B = '22222222-2222-4222-8222-222222222222'
+const TAG_FAMILIA = '33333333-3333-4333-8333-333333333333'
+const TAG_FUTBOL = '44444444-4444-4444-8444-444444444444'
+const TAG_FOREIGN = '55555555-5555-4555-8555-555555555555'
+const AVATAR_FILE_1 = '9b2f6c1e-5a3d-4e7f-8b9c-0d1e2f3a4b5c.webp'
+const AVATAR_FILE_2 = '7c4e8a2f-1b6d-4c9e-8a2b-3c4d5e6f7a8b.png'
+
+class FakeFileStorage implements FileStorage {
+  readonly uploads: string[] = []
+  readonly signedBatches: (readonly string[])[] = []
+  readonly deleted: string[] = []
+
+  createSignedUploadUrl(path: string): Promise<SignedUpload> {
+    this.uploads.push(path)
+    return Promise.resolve({ path, uploadUrl: `https://storage.test/upload/${path}`, token: 't' })
+  }
+
+  createSignedReadUrl(path: string, expiresInSeconds: number): Promise<string | null> {
+    return Promise.resolve(`https://storage.test/read/${path}?ttl=${String(expiresInSeconds)}`)
+  }
+
+  createSignedReadUrls(
+    paths: readonly string[],
+    expiresInSeconds: number,
+  ): Promise<ReadonlyMap<string, string>> {
+    this.signedBatches.push(paths)
+    return Promise.resolve(
+      new Map(
+        paths.map((path) => [
+          path,
+          `https://storage.test/read/${path}?ttl=${String(expiresInSeconds)}`,
+        ]),
+      ),
+    )
+  }
+
+  stat(): Promise<null> {
+    return Promise.resolve(null)
+  }
+
+  delete(path: string): Promise<void> {
+    this.deleted.push(path)
+    return Promise.resolve()
+  }
+}
+
+class FakePersonsRepository implements PersonsRepository {
+  private readonly rows = new Map<string, { accountId: string; person: StoredPerson }>()
+  private readonly tagsByAccount = new Map<string, Map<string, string>>([
+    [
+      ACCOUNT_A,
+      new Map([
+        [TAG_FAMILIA, 'familia'],
+        [TAG_FUTBOL, 'futbol'],
+      ]),
+    ],
+    [ACCOUNT_B, new Map([[TAG_FOREIGN, 'trabajo']])],
+  ])
+  private sequence = 0
+
+  seed(accountId: string, person: StoredPerson): void {
+    this.rows.set(person.id, { accountId, person })
+  }
+
+  listByAccount(accountId: string, query: ListPersonsQuery): Promise<StoredListPersonsResult> {
+    const owned = [...this.rows.values()]
+      .filter((entry) => entry.accountId === accountId)
+      .map((entry) => entry.person)
+    const linkedCount = owned.filter((person) => person.linkedUser !== null).length
+    const filtered = owned.filter((person) => {
+      if (query.linked === true && person.linkedUser === null) {
+        return false
+      }
+      if (query.linked === false && person.linkedUser !== null) {
+        return false
+      }
+      if (query.tagId !== undefined && !person.tags.some((tag) => tag.id === query.tagId)) {
+        return false
+      }
+      if (query.q !== undefined) {
+        const needle = query.q.toLowerCase()
+        const haystacks = [
+          person.nickname,
+          person.relationship,
+          person.linkedUser?.displayName,
+          person.linkedUser?.username,
+        ]
+        return haystacks.some((value) => value?.toLowerCase().includes(needle) === true)
+      }
+      return true
+    })
+    return Promise.resolve({
+      items: filtered.slice(0, query.limit),
+      nextCursor: filtered.length > query.limit ? (filtered[query.limit - 1]?.id ?? null) : null,
+      summary: {
+        total: owned.length,
+        linked: linkedCount,
+        unlinked: owned.length - linkedCount,
+      },
+    })
+  }
+
+  findById(accountId: string, personId: string): Promise<StoredPerson | null> {
+    const entry = this.rows.get(personId)
+    return Promise.resolve(entry?.accountId === accountId ? entry.person : null)
+  }
+
+  create(accountId: string, input: CreatePersonInput): Promise<CreatePersonResult> {
+    const ownedTags = this.tagsByAccount.get(accountId) ?? new Map<string, string>()
+    if (!input.tagIds.every((id) => ownedTags.has(id))) {
+      return Promise.resolve({ status: 'invalid_tags' })
+    }
+    this.sequence += 1
+    const now = '2026-12-11T19:00:00.000Z'
+    const person: StoredPerson = {
+      id: `person-${String(this.sequence)}`,
+      nickname: input.nickname,
+      relationship: input.relationship,
+      birthday: input.birthday,
+      avatarPath: input.avatarPath,
+      linkedUser: null,
+      pendingLink: null,
+      tags: input.tagIds.map((id) => ({ id, name: ownedTags.get(id) ?? '' })),
+      createdAt: now,
+      updatedAt: now,
+    }
+    this.rows.set(person.id, { accountId, person })
+    return Promise.resolve({ status: 'created', person })
+  }
+
+  update(
+    accountId: string,
+    personId: string,
+    input: UpdatePersonInput,
+  ): Promise<UpdatePersonResult> {
+    const entry = this.rows.get(personId)
+    if (entry?.accountId !== accountId) {
+      return Promise.resolve({ status: 'not_found' })
+    }
+    if (input.nickname === null && entry.person.linkedUser === null) {
+      return Promise.resolve({ status: 'nickname_required' })
+    }
+    const ownedTags = this.tagsByAccount.get(accountId) ?? new Map<string, string>()
+    if (input.tagIds !== undefined && !input.tagIds.every((id) => ownedTags.has(id))) {
+      return Promise.resolve({ status: 'invalid_tags' })
+    }
+    const previousAvatarPath = entry.person.avatarPath
+    const updated: StoredPerson = {
+      ...entry.person,
+      nickname: input.nickname === undefined ? entry.person.nickname : input.nickname,
+      relationship:
+        input.relationship === undefined ? entry.person.relationship : input.relationship,
+      birthday: input.birthday === undefined ? entry.person.birthday : input.birthday,
+      avatarPath: input.avatarPath === undefined ? entry.person.avatarPath : input.avatarPath,
+      tags:
+        input.tagIds === undefined
+          ? entry.person.tags
+          : input.tagIds.map((id) => ({ id, name: ownedTags.get(id) ?? '' })),
+    }
+    this.rows.set(personId, { accountId, person: updated })
+    return Promise.resolve({ status: 'updated', person: updated, previousAvatarPath })
+  }
+
+  remove(accountId: string, personId: string): Promise<RemovePersonResult> {
+    const entry = this.rows.get(personId)
+    if (entry?.accountId !== accountId) {
+      return Promise.resolve({ status: 'not_found' })
+    }
+    this.rows.delete(personId)
+    return Promise.resolve({ status: 'deleted', avatarPath: entry.person.avatarPath })
+  }
+}
+
+async function expectAppError(promise: Promise<unknown>, code: ErrorCode): Promise<AppError> {
+  const error: unknown = await promise.then(
+    () => null,
+    (reason: unknown) => reason,
+  )
+  expect(error).toBeInstanceOf(AppError)
+  const appError = error as AppError
+  expect(appError.code).toBe(code)
+  return appError
+}
+
+describe('PersonsService', () => {
+  let repository: FakePersonsRepository
+  let storage: FakeFileStorage
+  let service: PersonsService
+
+  beforeEach(() => {
+    repository = new FakePersonsRepository()
+    storage = new FakeFileStorage()
+    service = new PersonsService(repository, storage)
+  })
+
+  it('creates an unlinked person with optional birthday, relationship, avatar and deduplicated tags', async () => {
+    const avatarPath = `persons/${ACCOUNT_A}/${AVATAR_FILE_1}`
+    const person = await service.create(ACCOUNT_A, {
+      nickname: 'Firulais',
+      relationship: 'Mascota',
+      birthday: '2021-05-10',
+      avatarPath,
+      tagIds: [TAG_FAMILIA, TAG_FAMILIA],
+    })
+
+    expect(person.displayName).toBe('Firulais')
+    expect(person.birthday).toBe('2021-05-10')
+    expect(person.linkedUser).toBeNull()
+    expect(person.hasCustomAvatar).toBe(true)
+    expect(person.avatarUrl).toBe(
+      `https://storage.test/read/${avatarPath}?ttl=${String(AVATAR_READ_URL_TTL_SECONDS)}`,
+    )
+    expect(person.tags).toEqual([{ id: TAG_FAMILIA, name: 'familia' }])
+  })
+
+  it('rejects foreign tagIds on create and update', async () => {
+    await expectAppError(
+      service.create(ACCOUNT_A, {
+        nickname: 'Ana',
+        relationship: null,
+        birthday: null,
+        avatarPath: null,
+        tagIds: [TAG_FOREIGN],
+      }),
+      'VALIDATION_ERROR',
+    )
+
+    const created = await service.create(ACCOUNT_A, {
+      nickname: 'Ana',
+      relationship: null,
+      birthday: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+    await expectAppError(
+      service.update(ACCOUNT_A, created.id, { tagIds: [TAG_FOREIGN] }),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('rejects avatar paths outside the active account folder on create and update', async () => {
+    await expectAppError(
+      service.create(ACCOUNT_A, {
+        nickname: 'Ana',
+        relationship: null,
+        birthday: null,
+        avatarPath: `persons/${ACCOUNT_B}/${AVATAR_FILE_1}`,
+        tagIds: [],
+      }),
+      'VALIDATION_ERROR',
+    )
+
+    const created = await service.create(ACCOUNT_A, {
+      nickname: 'Ana',
+      relationship: null,
+      birthday: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+
+    await expectAppError(
+      service.update(ACCOUNT_A, created.id, {
+        avatarPath: `users/${ACCOUNT_A}/${AVATAR_FILE_1}`,
+      }),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('prevents clearing nickname on an unlinked person, but allows it on a linked person', async () => {
+    const unlinked = await service.create(ACCOUNT_A, {
+      nickname: 'Tía Ana',
+      relationship: 'Tía',
+      birthday: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+
+    await expectAppError(
+      service.update(ACCOUNT_A, unlinked.id, { nickname: null }),
+      'VALIDATION_ERROR',
+    )
+
+    const customPath = `persons/${ACCOUNT_A}/${AVATAR_FILE_1}`
+    const linkedPath = `users/user-ana/${AVATAR_FILE_2}`
+    repository.seed(ACCOUNT_A, {
+      id: 'linked-1',
+      nickname: 'Ana de la prepa',
+      relationship: 'Amiga',
+      birthday: null,
+      avatarPath: customPath,
+      linkedUser: {
+        id: 'user-ana',
+        username: 'ana.ruiz',
+        displayName: 'Ana Ruiz',
+        avatarPath: linkedPath,
+      },
+      pendingLink: null,
+      tags: [{ id: TAG_FUTBOL, name: 'futbol' }],
+      createdAt: '2026-12-11T19:00:00.000Z',
+      updatedAt: '2026-12-11T19:00:00.000Z',
+    })
+
+    const cleared = await service.update(ACCOUNT_A, 'linked-1', { nickname: null })
+    expect(cleared.nickname).toBeNull()
+    expect(cleared.displayName).toBe('Ana Ruiz')
+    expect(cleared.hasCustomAvatar).toBe(true)
+    expect(cleared.avatarUrl).toContain(customPath)
+    expect(cleared.linkedUser?.avatarUrl).toContain(linkedPath)
+  })
+
+  it('batch-signs avatars in list and falls back to linkedUser avatar when custom avatar is absent', async () => {
+    const customPath = `persons/${ACCOUNT_A}/${AVATAR_FILE_1}`
+    const linkedPath = `users/user-ana/${AVATAR_FILE_2}`
+    await service.create(ACCOUNT_A, {
+      nickname: 'Firulais',
+      relationship: 'Mascota',
+      birthday: null,
+      avatarPath: customPath,
+      tagIds: [TAG_FAMILIA],
+    })
+    repository.seed(ACCOUNT_A, {
+      id: 'linked-1',
+      nickname: null,
+      relationship: 'Prima',
+      birthday: '1995-04-18',
+      avatarPath: null,
+      linkedUser: {
+        id: 'user-ana',
+        username: 'ana.ruiz',
+        displayName: 'Ana Ruiz',
+        avatarPath: linkedPath,
+      },
+      pendingLink: null,
+      tags: [{ id: TAG_FUTBOL, name: 'futbol' }],
+      createdAt: '2026-12-11T19:00:00.000Z',
+      updatedAt: '2026-12-11T19:00:00.000Z',
+    })
+
+    storage.signedBatches.length = 0
+    const all = await service.list(ACCOUNT_A, { limit: 50 })
+    expect(storage.signedBatches).toEqual([[customPath, linkedPath]])
+    expect(all.items[0]?.avatarUrl).toContain(customPath)
+    expect(all.items[1]?.avatarUrl).toContain(linkedPath)
+    expect(all.items[1]?.hasCustomAvatar).toBe(false)
+
+    const linkedOnly = await service.list(ACCOUNT_A, { linked: true, limit: 50 })
+    expect(linkedOnly.items).toHaveLength(1)
+    expect(linkedOnly.items[0]?.displayName).toBe('Ana Ruiz')
+    expect(linkedOnly.summary).toEqual({ total: 2, linked: 1, unlinked: 1 })
+
+    const byTag = await service.list(ACCOUNT_A, { tagId: TAG_FAMILIA, limit: 50 })
+    expect(byTag.items.map((person) => person.displayName)).toEqual(['Firulais'])
+  })
+
+  it('deletes the previous custom avatar when replaced, cleared, or when the person is deleted', async () => {
+    const firstPath = `persons/${ACCOUNT_A}/${AVATAR_FILE_1}`
+    const secondPath = `persons/${ACCOUNT_A}/${AVATAR_FILE_2}`
+    const created = await service.create(ACCOUNT_A, {
+      nickname: 'Ana',
+      relationship: null,
+      birthday: null,
+      avatarPath: firstPath,
+      tagIds: [],
+    })
+
+    await service.update(ACCOUNT_A, created.id, { relationship: 'Amiga' })
+    expect(storage.deleted).toEqual([])
+
+    await service.update(ACCOUNT_A, created.id, { avatarPath: secondPath })
+    expect(storage.deleted).toEqual([firstPath])
+
+    await service.update(ACCOUNT_A, created.id, { avatarPath: null })
+    expect(storage.deleted).toEqual([firstPath, secondPath])
+
+    await service.update(ACCOUNT_A, created.id, { avatarPath: firstPath })
+    await service.remove(ACCOUNT_A, created.id)
+    expect(storage.deleted).toEqual([firstPath, secondPath, firstPath])
+  })
+
+  it('creates an avatar upload ticket inside the account persons folder and enforces max size', async () => {
+    const upload = await service.createAvatarUpload(ACCOUNT_A, {
+      contentType: 'image/webp',
+      sizeBytes: AVATAR_MAX_BYTES,
+    })
+
+    expect(upload.path).toMatch(new RegExp(`^persons/${ACCOUNT_A}/[0-9a-f-]{36}\\.webp$`))
+    expect(storage.uploads).toEqual([upload.path])
+
+    await expectAppError(
+      service.createAvatarUpload(ACCOUNT_A, {
+        contentType: 'image/png',
+        sizeBytes: AVATAR_MAX_BYTES + 1,
+      }),
+      'VALIDATION_ERROR',
+    )
+    expect(storage.uploads).toHaveLength(1)
+  })
+
+  it('returns NOT_FOUND when reading, updating or deleting a person outside the account', async () => {
+    const person = await service.create(ACCOUNT_A, {
+      nickname: 'Ana',
+      relationship: null,
+      birthday: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+
+    await expectAppError(service.getById(ACCOUNT_B, person.id), 'NOT_FOUND')
+    await expectAppError(
+      service.update(ACCOUNT_B, person.id, { relationship: 'Amiga' }),
+      'NOT_FOUND',
+    )
+    await expectAppError(service.remove(ACCOUNT_B, person.id), 'NOT_FOUND')
+
+    await service.remove(ACCOUNT_A, person.id)
+    await expectAppError(service.getById(ACCOUNT_A, person.id), 'NOT_FOUND')
+  })
+})

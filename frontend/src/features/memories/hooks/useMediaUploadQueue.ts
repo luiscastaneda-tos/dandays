@@ -1,0 +1,246 @@
+'use client'
+
+import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { uploadFileToSignedUrl } from '@/lib/supabase/storage'
+import {
+  completeMediaUploadAction,
+  deleteMediaAction,
+  requestMediaUploadsAction,
+} from '@/features/memories/actions'
+import { memoriesCopy } from '@/features/memories/copy'
+import {
+  INITIAL_UPLOAD_QUEUE_STATE,
+  mediaUploadQueueReducer,
+  uploadQueueCounts,
+  type UploadQueueItem,
+} from '@/features/memories/hooks/mediaUploadQueue.reducer'
+import {
+  MAX_UPLOAD_BATCH_FILES,
+  validateMediaFile,
+  type MediaKind,
+} from '@/features/memories/media-validation'
+import type { MediaUploadTicket } from '@/features/memories/types'
+
+const MEMORIES_BUCKET = 'memories'
+const MAX_CONCURRENT_UPLOADS = 3
+
+export function useMediaUploadQueue(params: {
+  memoryId: string
+  folderId: string
+  onAllFinished?: () => void
+}) {
+  const { memoryId, folderId, onAllFinished } = params
+  const [state, dispatch] = useReducer(mediaUploadQueueReducer, INITIAL_UPLOAD_QUEUE_STATE)
+  const cancelledRef = useRef(false)
+  const itemsRef = useRef<UploadQueueItem[]>([])
+  useEffect(() => {
+    itemsRef.current = state.items
+  }, [state.items])
+
+  const uploadSingle = useCallback(
+    async (localId: string, file: File, ticket: MediaUploadTicket): Promise<boolean> => {
+      if (cancelledRef.current) {
+        return false
+      }
+      dispatch({ type: 'item_uploading', localId, ticket })
+      const uploaded = await uploadFileToSignedUrl(MEMORIES_BUCKET, ticket.path, ticket.token, file)
+      if (cancelledRef.current) {
+        return false
+      }
+      if (!uploaded) {
+        dispatch({ type: 'item_error', localId, message: memoriesCopy.upload.statusError })
+        return false
+      }
+      const completed = await completeMediaUploadAction(ticket.mediaId, memoryId, folderId)
+      if (cancelledRef.current) {
+        return false
+      }
+      if (!completed.ok) {
+        dispatch({ type: 'item_error', localId, message: completed.error.message })
+        return false
+      }
+      dispatch({ type: 'item_done', localId })
+      return true
+    },
+    [folderId, memoryId],
+  )
+
+  const startBatch = useCallback(
+    async (files: readonly File[]) => {
+      cancelledRef.current = false
+      const limited = files.slice(0, MAX_UPLOAD_BATCH_FILES)
+      const batchError =
+        files.length > MAX_UPLOAD_BATCH_FILES ? memoriesCopy.upload.validationTooMany : null
+
+      const queueItems: UploadQueueItem[] = limited.map((file, index) => {
+        const outcome = validateMediaFile(file)
+        const localId = `${String(Date.now())}-${String(index)}`
+        if (!outcome.valid) {
+          return {
+            localId,
+            file,
+            name: file.name,
+            sizeBytes: file.size,
+            kind: null,
+            mimeType: file.type,
+            status: 'invalid',
+            error: outcome.reason,
+            ticket: null,
+          }
+        }
+        return {
+          localId,
+          file,
+          name: file.name,
+          sizeBytes: outcome.sizeBytes,
+          kind: outcome.kind,
+          mimeType: outcome.mimeType,
+          status: 'waiting',
+          error: null,
+          ticket: null,
+        }
+      })
+
+      dispatch({ type: 'start_batch', items: queueItems, batchError })
+
+      const validItems = queueItems.filter(
+        (item): item is UploadQueueItem & { kind: MediaKind } =>
+          item.status === 'waiting' && item.kind !== null,
+      )
+      if (validItems.length === 0) {
+        return
+      }
+
+      const ticketRes = await requestMediaUploadsAction(
+        memoryId,
+        validItems.map((item) => ({
+          kind: item.kind,
+          mimeType: item.mimeType,
+          sizeBytes: item.sizeBytes,
+        })),
+      )
+
+      if (cancelledRef.current) {
+        return
+      }
+      if (!ticketRes.ok) {
+        if (ticketRes.code === 'PLAN_LIMIT_REACHED') {
+          dispatch({
+            type: 'quota_exceeded',
+            usedBytes: ticketRes.usedBytes,
+            limitBytes: ticketRes.limitBytes,
+          })
+          return
+        }
+        dispatch({ type: 'request_failed', message: ticketRes.message })
+        return
+      }
+
+      const assignments = new Map<string, MediaUploadTicket>()
+      const tasks: { item: UploadQueueItem & { kind: MediaKind }; ticket: MediaUploadTicket }[] = []
+      for (let index = 0; index < validItems.length; index += 1) {
+        const item = validItems[index]
+        const ticket = ticketRes.data.items[index]
+        if (item !== undefined && ticket !== undefined) {
+          assignments.set(item.localId, ticket)
+          tasks.push({ item, ticket })
+        }
+      }
+      dispatch({ type: 'assign_tickets', assignments })
+
+      let cursor = 0
+      async function runWorker() {
+        while (!cancelledRef.current) {
+          const nextIndex = cursor
+          cursor += 1
+          const nextTask = tasks[nextIndex]
+          if (nextTask === undefined) {
+            return
+          }
+          await uploadSingle(nextTask.item.localId, nextTask.item.file, nextTask.ticket)
+        }
+      }
+
+      const workerCount = Math.min(MAX_CONCURRENT_UPLOADS, tasks.length)
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
+      if (!cancelledRef.current) {
+        onAllFinished?.()
+      }
+    },
+    [memoryId, onAllFinished, uploadSingle],
+  )
+
+  const retryItem = useCallback(
+    async (localId: string) => {
+      const target = itemsRef.current.find((item) => item.localId === localId)
+      if (target === undefined || target.kind === null) {
+        return
+      }
+      cancelledRef.current = false
+      let activeTicket = target.ticket
+      if (activeTicket !== null) {
+        const ok = await uploadSingle(target.localId, target.file, activeTicket)
+        if (ok) {
+          onAllFinished?.()
+          return
+        }
+      }
+
+      const fresh = await requestMediaUploadsAction(memoryId, [
+        { kind: target.kind, mimeType: target.mimeType, sizeBytes: target.sizeBytes },
+      ])
+      if (!fresh.ok) {
+        if (fresh.code === 'PLAN_LIMIT_REACHED') {
+          dispatch({
+            type: 'quota_exceeded',
+            usedBytes: fresh.usedBytes,
+            limitBytes: fresh.limitBytes,
+          })
+          return
+        }
+        dispatch({ type: 'item_error', localId, message: fresh.message })
+        return
+      }
+
+      activeTicket = fresh.data.items[0] ?? null
+      if (activeTicket === null) {
+        dispatch({ type: 'item_error', localId, message: memoriesCopy.upload.statusError })
+        return
+      }
+      const ok = await uploadSingle(target.localId, target.file, activeTicket)
+      if (ok) {
+        onAllFinished?.()
+      }
+    },
+    [memoryId, onAllFinished, uploadSingle],
+  )
+
+  const cancelPending = useCallback(async () => {
+    cancelledRef.current = true
+    dispatch({ type: 'cancel_start' })
+    const pendingWithTicket = itemsRef.current.filter(
+      (item) => item.status !== 'done' && item.ticket !== null,
+    )
+    await Promise.all(
+      pendingWithTicket.map((item) =>
+        item.ticket === null
+          ? Promise.resolve()
+          : deleteMediaAction(item.ticket.mediaId, memoryId, folderId),
+      ),
+    )
+    dispatch({ type: 'reset' })
+  }, [folderId, memoryId])
+
+  const counts = uploadQueueCounts(state.items)
+  const hasPending = state.phase === 'requesting' || counts.pending > 0
+
+  return {
+    state,
+    counts,
+    hasPending,
+    startBatch,
+    retryItem,
+    cancelPending,
+    reset: () => dispatch({ type: 'reset' }),
+  }
+}

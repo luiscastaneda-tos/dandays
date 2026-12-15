@@ -1,0 +1,45 @@
+import type { AvatarUploadRequest } from '../../shared/storage/avatar'
+import type { SignedUpload } from '../../shared/storage/file-storage'
+import type {
+  ListPersonsQuery,
+  ListPersonsResult,
+  Person,
+  PersonsService,
+  UpdatePersonInput,
+} from './persons.service'
+
+export interface CreatePersonBody {
+  readonly nickname: string
+  readonly relationship?: string | null | undefined
+  readonly birthday?: string | null | undefined
+  readonly avatarPath?: string | null | undefined
+  readonly tagIds?: readonly string[] | undefined
+}
+
+export class PersonsController {
+  constructor(private readonly service: PersonsService) {}
+
+  list = (accountId: string, query: ListPersonsQuery): Promise<ListPersonsResult> =>
+    this.service.list(accountId, query)
+
+  getById = (accountId: string, personId: string): Promise<Person> =>
+    this.service.getById(accountId, personId)
+
+  create = (accountId: string, body: CreatePersonBody): Promise<Person> =>
+    this.service.create(accountId, {
+      nickname: body.nickname,
+      relationship: body.relationship ?? null,
+      birthday: body.birthday ?? null,
+      avatarPath: body.avatarPath ?? null,
+      tagIds: body.tagIds ?? [],
+    })
+
+  update = (accountId: string, personId: string, body: UpdatePersonInput): Promise<Person> =>
+    this.service.update(accountId, personId, body)
+
+  remove = (accountId: string, personId: string): Promise<void> =>
+    this.service.remove(accountId, personId)
+
+  createAvatarUpload = (accountId: string, body: AvatarUploadRequest): Promise<SignedUpload> =>
+    this.service.createAvatarUpload(accountId, body)
+}

@@ -1,0 +1,470 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountType {
+  personal
+
+  @@map("account_type")
+}
+
+enum AccountRole {
+  owner
+
+  @@map("account_role")
+}
+
+enum SubscriptionStatus {
+  active
+  canceled
+
+  @@map("subscription_status")
+}
+
+enum MediaKind {
+  photo
+  audio
+  video
+
+  @@map("media_kind")
+}
+
+enum MediaStatus {
+  pending
+  ready
+
+  @@map("media_status")
+}
+
+enum ReactionKind {
+  like
+
+  @@map("reaction_kind")
+}
+
+enum AccessLevel {
+  comment
+  contribute
+
+  @@map("access_level")
+}
+
+enum LinkRequestStatus {
+  pending
+  accepted
+  declined
+  canceled
+
+  @@map("link_request_status")
+}
+
+enum NotificationType {
+  invitation_received
+  invitation_accepted
+  folder_shared
+  memory_shared
+  memory_collaboration_invited
+
+  @@map("notification_type")
+}
+
+model User {
+  id          String   @id @db.Uuid
+  username    String   @unique
+  displayName String   @map("display_name")
+  avatarPath  String?  @map("avatar_path")
+  emailHash   String?  @map("email_hash")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships          AccountMember[]
+  createdMemories      Memory[]            @relation("MemoryCreatedBy")
+  uploadedMedia        Media[]             @relation("MediaUploadedBy")
+  linkedPersons        Person[]            @relation("PersonLinkedUser")
+  comments             Comment[]
+  reactions            Reaction[]
+  grantedAccess        AccessGrant[]       @relation("AccessGrantGrantedBy")
+  sentLinkRequests     PersonLinkRequest[] @relation("LinkRequestFromUser")
+  receivedLinkRequests PersonLinkRequest[] @relation("LinkRequestToUser")
+  sentEmailInvitations EmailInvitation[]   @relation("EmailInvitationFromUser")
+  notifications        Notification[]
+
+  @@index([emailHash])
+  @@map("users")
+}
+
+model Account {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type      AccountType @default(personal)
+  name      String
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  members              AccountMember[]
+  ownedSubscriptions   Subscription[]
+  subscriptionAccount  SubscriptionAccount?
+  folders              Folder[]
+  memories             Memory[]
+  persons              Person[]
+  tags                 Tag[]
+  sentLinkRequests     PersonLinkRequest[]
+  sentEmailInvitations EmailInvitation[]
+  accessGrants         AccessGrant[]
+
+  @@map("accounts")
+}
+
+model AccountMember {
+  accountId String      @map("account_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  role      AccountRole @default(owner)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, userId])
+  @@index([userId])
+  @@map("account_members")
+}
+
+model Plan {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  limits        PlanLimit[]
+  features      PlanFeature[]
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model PlanLimit {
+  planId    String   @map("plan_id") @db.Uuid
+  limitKey  String   @map("limit_key")
+  value     BigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, limitKey])
+  @@map("plan_limits")
+}
+
+model PlanFeature {
+  planId     String   @map("plan_id") @db.Uuid
+  featureKey String   @map("feature_key")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, featureKey])
+  @@map("plan_features")
+}
+
+model Subscription {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  planId         String             @map("plan_id") @db.Uuid
+  ownerAccountId String             @map("owner_account_id") @db.Uuid
+  status         SubscriptionStatus @default(active)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plan         Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  ownerAccount Account               @relation(fields: [ownerAccountId], references: [id], onDelete: Restrict)
+  accounts     SubscriptionAccount[]
+
+  @@index([planId])
+  @@index([ownerAccountId])
+  @@map("subscriptions")
+}
+
+model SubscriptionAccount {
+  accountId      String   @id @map("account_id") @db.Uuid
+  subscriptionId String   @map("subscription_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account      Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@map("subscription_accounts")
+}
+
+model Folder {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  parentId       String?  @map("parent_id") @db.Uuid
+  name           String
+  inheritsAccess Boolean  @default(true) @map("inherits_access")
+  coverMediaId   String?  @map("cover_media_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  parent       Folder?       @relation("FolderTree", fields: [parentId, accountId], references: [id, accountId], onDelete: NoAction)
+  children     Folder[]      @relation("FolderTree")
+  coverMedia   Media?        @relation("FolderCoverMedia", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  memories     Memory[]
+  accessGrants AccessGrant[]
+
+  @@unique([id, accountId])
+  @@index([accountId])
+  @@index([accountId, parentId])
+  @@index([parentId])
+  @@map("folders")
+}
+
+model Memory {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId       String    @map("account_id") @db.Uuid
+  folderId        String    @map("folder_id") @db.Uuid
+  title           String
+  description     String?   @db.Text
+  happenedAt      DateTime? @map("happened_at") @db.Date
+  place           String?   @db.VarChar(200)
+  extra           Json?     @db.JsonB
+  coverMediaId    String?   @map("cover_media_id") @db.Uuid
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  folder       Folder        @relation(fields: [folderId, accountId], references: [id, accountId], onDelete: NoAction)
+  createdBy    User          @relation("MemoryCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  media        Media[]
+  mentions     Mention[]
+  comments     Comment[]
+  reactions    Reaction[]
+  accessGrants AccessGrant[]
+
+  @@unique([id, accountId])
+  @@index([accountId])
+  @@index([accountId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([folderId])
+  @@index([folderId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([accountId, happenedAt(sort: Desc)])
+  @@index([createdByUserId])
+  @@map("memories")
+}
+
+model Media {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memoryId         String      @map("memory_id") @db.Uuid
+  uploadedByUserId String      @map("uploaded_by_user_id") @db.Uuid
+  kind             MediaKind
+  storageKey       String      @unique @map("storage_key")
+  sizeBytes        BigInt      @map("size_bytes")
+  status           MediaStatus @default(pending)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memory          Memory     @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  uploadedBy      User       @relation("MediaUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  coverForFolders Folder[]   @relation("FolderCoverMedia")
+  mentions        Mention[]
+  comments        Comment[]
+  reactions       Reaction[]
+
+  @@unique([id, memoryId])
+  @@index([memoryId, status])
+  @@index([uploadedByUserId])
+  @@map("media")
+}
+
+model Person {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId    String    @map("account_id") @db.Uuid
+  nickname     String?
+  relationship String?
+  birthday     DateTime? @db.Date
+  avatarPath   String?   @map("avatar_path")
+  linkedUserId String?   @map("linked_user_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account      Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  linkedUser   User?               @relation("PersonLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  tags         PersonTag[]
+  mentions     Mention[]
+  accessGrants AccessGrant[]
+  linkRequests PersonLinkRequest[]
+
+  @@unique([id, accountId])
+  @@index([accountId])
+  @@index([linkedUserId])
+  @@map("persons")
+}
+
+model Tag {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId String   @map("account_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  persons      PersonTag[]
+  accessGrants AccessGrant[]
+
+  @@unique([accountId, name])
+  @@unique([id, accountId])
+  @@map("tags")
+}
+
+model PersonTag {
+  personId  String   @map("person_id") @db.Uuid
+  tagId     String   @map("tag_id") @db.Uuid
+  accountId String   @map("account_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  person Person @relation(fields: [personId, accountId], references: [id, accountId], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId, accountId], references: [id, accountId], onDelete: Cascade)
+
+  @@id([personId, tagId])
+  @@index([tagId])
+  @@map("person_tags")
+}
+
+model Mention {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memoryId  String   @map("memory_id") @db.Uuid
+  mediaId   String?  @map("media_id") @db.Uuid
+  personId  String   @map("person_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  media  Media? @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId])
+  @@index([mediaId])
+  @@index([personId])
+  @@map("mentions")
+}
+
+model Comment {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memoryId     String   @map("memory_id") @db.Uuid
+  mediaId      String?  @map("media_id") @db.Uuid
+  authorUserId String   @map("author_user_id") @db.Uuid
+  body         String   @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  media  Media? @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
+
+  @@index([memoryId, createdAt])
+  @@index([mediaId])
+  @@index([authorUserId])
+  @@map("comments")
+}
+
+model Reaction {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memoryId  String       @map("memory_id") @db.Uuid
+  mediaId   String?      @map("media_id") @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  kind      ReactionKind @default(like)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  media  Media? @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId])
+  @@index([mediaId])
+  @@index([userId])
+  @@map("reactions")
+}
+
+model AccessGrant {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId       String      @map("account_id") @db.Uuid
+  folderId        String?     @map("folder_id") @db.Uuid
+  memoryId        String?     @map("memory_id") @db.Uuid
+  personId        String?     @map("person_id") @db.Uuid
+  tagId           String?     @map("tag_id") @db.Uuid
+  level           AccessLevel @default(comment)
+  grantedByUserId String      @map("granted_by_user_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  folder    Folder? @relation(fields: [folderId, accountId], references: [id, accountId], onDelete: Cascade)
+  memory    Memory? @relation(fields: [memoryId, accountId], references: [id, accountId], onDelete: Cascade)
+  person    Person? @relation(fields: [personId, accountId], references: [id, accountId], onDelete: Cascade)
+  tag       Tag?    @relation(fields: [tagId, accountId], references: [id, accountId], onDelete: Cascade)
+  grantedBy User    @relation("AccessGrantGrantedBy", fields: [grantedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([accountId])
+  @@index([folderId])
+  @@index([memoryId])
+  @@index([personId])
+  @@index([tagId])
+  @@index([grantedByUserId])
+  @@map("access_grants")
+}
+
+model PersonLinkRequest {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fromUserId    String            @map("from_user_id") @db.Uuid
+  fromAccountId String            @map("from_account_id") @db.Uuid
+  personId      String            @map("person_id") @db.Uuid
+  toUserId      String            @map("to_user_id") @db.Uuid
+  status        LinkRequestStatus @default(pending)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  fromUser    User    @relation("LinkRequestFromUser", fields: [fromUserId], references: [id], onDelete: Cascade)
+  fromAccount Account @relation(fields: [fromAccountId], references: [id], onDelete: Cascade)
+  person      Person  @relation(fields: [personId, fromAccountId], references: [id, accountId], onDelete: Cascade)
+  toUser      User    @relation("LinkRequestToUser", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([fromAccountId, toUserId, createdAt(sort: Desc)])
+  @@map("person_link_requests")
+}
+
+model EmailInvitation {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fromUserId    String   @map("from_user_id") @db.Uuid
+  fromAccountId String   @map("from_account_id") @db.Uuid
+  toEmailHash   String   @map("to_email_hash")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  fromUser    User    @relation("EmailInvitationFromUser", fields: [fromUserId], references: [id], onDelete: Cascade)
+  fromAccount Account @relation(fields: [fromAccountId], references: [id], onDelete: Cascade)
+
+  @@index([fromAccountId, createdAt(sort: Desc)])
+  @@index([fromAccountId, toEmailHash, createdAt(sort: Desc)])
+  @@index([toEmailHash, createdAt(sort: Desc)])
+  @@map("email_invitations")
+}
+
+model Notification {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  payload   Json             @db.JsonB
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("notifications")
+}

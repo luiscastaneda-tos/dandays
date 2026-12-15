@@ -1,0 +1,103 @@
+import { z } from 'zod'
+import { memoriesCopy } from '@/features/memories/copy'
+import type { MemorySort } from '@/features/memories/types'
+
+const { validation } = memoriesCopy
+
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const folderNameSchema = z
+  .string()
+  .trim()
+  .min(1, validation.folderNameRequired)
+  .max(80, validation.folderNameTooLong)
+
+export const createMemoryInputSchema = z.object({
+  folderId: z.string().regex(UUID_PATTERN, validation.folderMissing),
+  title: z
+    .string()
+    .trim()
+    .min(1, validation.memoryTitleRequired)
+    .max(160, validation.memoryTitleTooLong),
+  description: z
+    .string()
+    .trim()
+    .max(5000, validation.memoryDescriptionTooLong)
+    .transform((value) => (value === '' ? null : value)),
+  happenedAt: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || DATE_ONLY_PATTERN.test(value), validation.memoryDateInvalid)
+    .transform((value) => (value === '' ? null : value)),
+  place: z
+    .string()
+    .trim()
+    .max(200, validation.memoryPlaceTooLong)
+    .transform((value) => (value === '' ? null : value)),
+  mentionPersonIds: z.array(z.string().regex(UUID_PATTERN)),
+})
+
+export const updateMemoryInputSchema = z.object({
+  folderId: z.string().regex(UUID_PATTERN, validation.folderMissing),
+  title: z
+    .string()
+    .trim()
+    .min(1, validation.memoryTitleRequired)
+    .max(160, validation.memoryTitleTooLong),
+  description: z
+    .string()
+    .trim()
+    .max(5000, validation.memoryDescriptionTooLong)
+    .transform((value) => (value === '' ? null : value)),
+  happenedAt: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || DATE_ONLY_PATTERN.test(value), validation.memoryDateInvalid)
+    .transform((value) => (value === '' ? null : value)),
+  place: z
+    .string()
+    .trim()
+    .max(200, validation.memoryPlaceTooLong)
+    .transform((value) => (value === '' ? null : value)),
+})
+
+type RawSearchParams = Record<string, string | string[] | undefined>
+
+function readFirst(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) {
+    return value[0] ?? ''
+  }
+  return value ?? ''
+}
+
+export function readMemorySort(params: RawSearchParams): MemorySort {
+  return readFirst(params.orden) === 'fecha' ? 'happened' : 'recent'
+}
+
+export function readPhotoParam(params: RawSearchParams): string | null {
+  const raw = readFirst(params.foto).trim()
+  return UUID_PATTERN.test(raw) ? raw : null
+}
+
+export function readMemoriesViewParams(params: RawSearchParams): {
+  view: 'folders' | 'timeline'
+  year?: number
+  folderId?: string
+} {
+  const view = readFirst(params.vista) === 'tiempo' ? 'timeline' : 'folders'
+  const rawYear = readFirst(params.anio).trim()
+  const parsedYear = /^\d{4}$/.test(rawYear) ? Number(rawYear) : NaN
+  const year = parsedYear >= 1900 && parsedYear <= 2100 ? parsedYear : undefined
+  const rawFolder = readFirst(params.rama).trim()
+  const folderId = UUID_PATTERN.test(rawFolder) ? rawFolder : undefined
+  return {
+    view,
+    ...(year !== undefined ? { year } : {}),
+    ...(folderId !== undefined ? { folderId } : {}),
+  }
+}
+
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value)
+}
