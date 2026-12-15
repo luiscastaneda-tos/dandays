@@ -470,6 +470,7 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
   - `folder_shared` `{ actorUserId, folderId }`: te compartieron una rama.
   - `memory_shared` `{ actorUserId, memoryId }`: te compartieron un recuerdo con `comment`.
   - `memory_collaboration_invited` `{ actorUserId, memoryId }`: te dieron `contribute`. Esto incluye a quien antes tenía `comment` y ahora tiene `contribute`.
+  - `memory_media_added` `{ actorUserId, memoryId, photos, videos, audios }`: alguien más subió fotos, videos o audios a un recuerdo de tu cuenta. Se agrupa en un solo aviso por recuerdo y actor mientras siga sin leer (ventana de 60 minutos). Detalle en `docs/contratos/AVISOS.md`, sección 2.1.
 - No se avisa al quitar el acceso ni al dueño.
 - Si una persona llega por varios caminos, recibe un solo aviso.
 - Al leer los avisos (`GET /notifications`), si el acceso ya se quitó o el recurso se borró, el aviso se devuelve con `target.kind = "unavailable"` y sin título.
@@ -539,6 +540,29 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
 - `me`: mis recuerdos donde esa persona está mencionada.
 - `them`: si la persona está vinculada, los recuerdos de su cuenta a los que tengo acceso (sección 0).
 - `all`: los dos, ordenados por `happened`.
+
+---
+
+## 12.1 Un día como hoy (pantalla Hoy)
+
+**Estado:** implementado.
+
+| Endpoint | Estado | Uso |
+|---|---|---|
+| `GET /memories/on-this-day?date=YYYY-MM-DD&exclude=` | Nuevo | Bloque «Un día como hoy». |
+
+**Respuesta:** `{ match, emptyReason, items: [{ card, yearsAgo, isMine, owner }] }`. `card` es la tarjeta de la sección 2.
+
+**Reglas:**
+- `date` lo manda el cliente (su día de hoy). El servidor nunca calcula la zona horaria.
+- Busca en mis recuerdos y en los compartidos conmigo (misma regla de acceso que la sección 0). Solo cuenta recuerdos con `happenedAt`.
+- Orden de búsqueda, siempre en años anteriores:
+  1. `day`: mismo día y mes. Un 29 de febrero se muestra el 28 en años no bisiestos.
+  2. `week`: a 7 días o menos de la fecha, también cruzando el año nuevo. El más cercano primero.
+  3. `random`: uno al azar. `exclude` evita repetir el que ya se ve («Mostrar otro»).
+  4. `none`: `emptyReason` es `no_memories` (no hay recuerdos con fecha) u `only_this_year` (todos son de este año).
+- Máximo 12 recuerdos. El frontend los agrupa por `yearsAgo` en chips («Hace 1 año»).
+- Hoy carga los ids con fecha de todas las cuentas a las que tengo acceso y filtra en memoria. Si crece, mover el filtro de mes y día a SQL.
 
 ---
 

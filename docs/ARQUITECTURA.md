@@ -74,7 +74,7 @@ backend/
     ├── config/              variables de entorno validadas con Zod y nombres de buckets (storage.ts)
     ├── types/               extensiones de tipos (req.auth, req.requestId)
     ├── generated/           cliente de Prisma generado (no se edita ni se sube a git)
-    ├── infra/               clientes y adaptadores concretos (prisma, prisma-access-resolver, prisma-account-resolver, prisma-entitlements-provider, prisma-viewer-identity-resolver, supabase-file-storage, resend-email-sender)
+    ├── infra/               clientes y adaptadores concretos (prisma, prisma-access-resolver, prisma-access-summary, prisma-account-resolver, prisma-entitlements-provider, prisma-viewer-identity-resolver, supabase-file-storage, resend-email-sender)
     ├── shared/              piezas transversales reutilizables
     │   ├── access/          AccessResolver y reglas compartidas de permisos heredados (access-policy.ts, access-resolver.ts)
     │   ├── auth/            verificación JWT con JWKS y contexto de cuenta (extractBearerToken, verifyAccessToken, requireAuth, getAuth, AccountResolver, createRequireAccount, getAccountId)
@@ -82,7 +82,7 @@ backend/
     │   ├── email/           interfaz EmailSender
     │   ├── entitlements/    funcionalidades y límites por plan (PlanEntitlements, assertWithin, usageOf, requireFeature)
     │   ├── errors/          catálogo tipado de errores (ERROR_CATALOG), AppError y middleware de errores
-    │   ├── format/          formatos para mensajes (formatBytes)
+    │   ├── format/          formatos compartidos (formatBytes, calendar-date.ts)
     │   ├── http/            requestId y validación interna usada por defineRoute
     │   │   └── contract/    defineRoute, montaje de rutas y documento OpenAPI
     │   ├── logger/          logger JSON
@@ -95,13 +95,13 @@ backend/
         ├── health/          estado del servicio
         ├── me/              perfil del usuario autenticado, onboarding, email_hash, disponibilidad de username y subida de avatar
         ├── tags/            etiquetas de la cuenta (en minúsculas, con conteo de personas)
-        ├── persons/         personas de la cuenta (CRUD, filtros, cumpleaños opcional, avatar y estado de vinculación)
+        ├── persons/         personas de la cuenta (CRUD, filtros, cumpleaños opcional, próximos cumpleaños `GET /persons/birthdays`, avatar y estado de vinculación)
         ├── link-requests/   solicitudes de vínculo (enviar, atómico agregar+vincular, cancelar, detalle, aceptar y rechazar)
         ├── email-invitations/ invitaciones neutras por correo vía Resend con anti-spam por hash
         ├── notifications/   buzón global de avisos por usuario, conteo de no leídos y lectura
         ├── users/           búsqueda de usuarios de Dandays (@usuario por prefijo desde 2 letras, nombre desde 3, relación en 4 estados)
         ├── folders/         ramas jerárquicas (hasta 10 niveles), portadas manuales/automáticas, mover y borrado con validación de vacío
-        ├── memories/        recuerdos con fecha, lugar, menciones de personas, portada, aportaciones, años de línea de tiempo y recuerdos por persona
+        ├── memories/        recuerdos con fecha, lugar, menciones de personas, portada, aportaciones, años de línea de tiempo, recuerdos por persona y «Un día como hoy» (`GET /memories/on-this-day`)
         ├── media/           subida directa por lotes al bucket `memories` con validación de cuota `storage_bytes`, `complete` verificando `stat` y borrado
         ├── comments/        comentarios en recuerdos y fotos (sin edición, borrado por autor o dueño)
         ├── reactions/       me gusta idempotente en recuerdos y fotos y listado paginado de quién dio me gusta

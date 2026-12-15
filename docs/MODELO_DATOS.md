@@ -164,7 +164,7 @@ erDiagram
     notifications {
         uuid id PK
         uuid user_id FK "buzon global por usuario"
-        enum type "invitation_received, invitation_accepted, folder_shared, memory_shared, memory_collaboration_invited"
+        enum type "invitation_received, invitation_accepted, folder_shared, memory_shared, memory_collaboration_invited, memory_media_added"
         jsonb payload
         timestamp read_at
     }

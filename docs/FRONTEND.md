@@ -11,7 +11,7 @@ Next.js 16 con App Router, React 19, TypeScript, Tailwind 4 y Vitest 5, en `fron
 | Formularios | Server Actions + `useActionState` + Zod (a través de `useFormAction` y `parseFormData`). Sin librería de formularios. |
 | Componentes | Atomic Design: `atoms`, `molecules`, `organisms`. Las plantillas son los `layout.tsx`. Variantes visuales siempre como prop de unión cerrada (`variant`, `size`, `tone`), nunca un componente distinto por color/estilo. |
 | Lógica | En hooks. `useReducer` (máximo 3 `useState` vigilado por ESLint) con estado, acciones y función pura en su propio archivo `*.reducer.ts` separado del hook y del componente. |
-| Estado global | Un contexto por responsabilidad: `ToastProvider` (errores y avisos) y `ProfileProvider` (perfil de la app, solo dentro de `(app)`). `AuthStateListener` no es contexto: solo escucha los cambios de sesión. |
+| Estado global | Un contexto por responsabilidad, siempre con `value` memoizado (`useMemo`): `ToastProvider` (errores y avisos), `ProfileProvider` (perfil de la app, solo dentro de `(app)`), `NotificationsProvider` (conteo/polling de avisos) y `LinkRequestModalProvider` (modal global de aceptar solicitud). `AuthStateListener` no es contexto: solo escucha los cambios de sesión. |
 | Backend | `openapi-fetch` tipado con `src/lib/api/schema.d.ts`, generado desde `backend/openapi.json` con `npm run api:types`. Solo se llama desde el servidor. |
 | Estilos | Solo Tailwind. Los colores y fuentes del diseño viven como tokens en `globals.css` (`@theme`). |
 | Testing | Vitest 5 (`vitest.config.mts`) con dos proyectos: `unit` (`*.test.ts` en `node`) y `ui` (`*.test.tsx` en `jsdom` + Testing Library). |
@@ -31,18 +31,18 @@ src/
     auth/signout/route.ts limpia sesión local ante 401 del backend y manda a /entrar
     error.tsx             pantalla de error global con reintento
   components/
-    atoms/                Avatar, BrandLogo, Button, Checkbox, Chip, DateInput, IconButton, Input, Label, Link, Radio, Select, Spinner, Switch, Textarea, UnstyledButton, icons
-    molecules/            FormField, TextField, DateField, SelectField, SearchInput, PasswordField, SubmitButton, AvatarPicker, AvatarStack, Breadcrumbs, Checklist, ConfirmDialog, DropdownMenu, FieldError, InlineAlert, Modal, StatusPanel, StatusTitle, TextDivider, Toast, UnderConstruction
+    atoms/                Avatar, avatar-tone, BrandLogo, Button, Checkbox, Chip, DateInput, IconButton, Input, Label, Link, Radio, Select, Spinner, Switch, Textarea, UnstyledButton, icons
+    molecules/            FormField, TextField, DateField, SelectField, SearchInput, PasswordField, SubmitButton, AvatarPicker, AvatarStack, Breadcrumbs, Checklist, ConfirmDialog, DashboardCard, DropdownMenu, FieldError, InlineAlert, Modal, RetryPanel, StatusPanel, StatusTitle, TextDivider, Toast, UnderConstruction
     organisms/            AppShell, CardScreen, CardWithAsideScreen, SplitScreen, ToastViewport
   features/<dominio>/     auth, memories, navigation, notifications, persons, profile (components, hooks, actions, queries, schemas, copy)
-  hooks/                  hooks compartidos entre features (useFormAction)
-  providers/              ToastProvider, ProfileProvider, AuthStateListener y AppProviders
+  hooks/                  hooks compartidos entre features (useFormAction, useDismissibleLayer)
+  providers/              ToastProvider, ProfileProvider, NotificationsProvider, LinkRequestModalProvider, AuthStateListener y AppProviders
   lib/api/                client.ts (openapi-fetch con el token), errors.ts, me.ts, schema.d.ts (generado)
   lib/supabase/           server.ts, client.ts, proxy.ts, session.ts, storage.ts
-  lib/                    env.ts, routes.ts, action-result.ts, app-copy.ts, attempt.ts, avatar-upload.ts, brand.ts, format-bytes.ts, format-date.ts, initials.ts
+  lib/                    env.ts, routes.ts, action-result.ts, app-copy.ts, app-today.ts, attempt.ts, avatar-upload.ts, brand.ts, format-bytes.ts, format-date.ts, initials.ts, mask-email.ts, today.ts
   test/                   env.ts, setup-dom.ts, next-redirect.ts
   proxy.ts
-eslint-rules/             no-comments, feature-boundaries, max-use-state (máx. 3 useState por componente/hook) y no-raw-controls (prohíbe controles HTML crudos fuera de src/components/)
+eslint-rules/             no-comments, feature-boundaries, max-use-state (máx. 3 useState por componente/hook), no-raw-controls (prohíbe controles HTML crudos fuera de src/components/) y reducer-in-dedicated-file (obliga a extraer reducers a *.reducer.ts)
 vitest.config.mts
 ```
 
@@ -75,25 +75,27 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - **`SearchInput`** (`components/molecules/SearchInput.tsx`): buscador con `SearchIcon` integrado (`size: 'md' | 'sm'`, `shape: 'field' | 'pill'`).
 - **`Textarea`** (`components/atoms/Textarea.tsx`): área de texto con `variant: 'default' | 'plain'`.
 - **`Checkbox`** (`components/atoms/Checkbox.tsx`), **`Radio`** (`components/atoms/Radio.tsx`) y **`Switch`** (`components/atoms/Switch.tsx`): controles horizontales independientes (no van dentro de `FormField`). `Switch` usa `role="switch"` con `aria-checked`.
-- **`Avatar`** (`components/atoms/Avatar.tsx`, `'use client'`): círculo de foto de perfil con fallback a iniciales (`size: 'xs' | 'sm' | 'md' | 'lg'`, `tone: 'lilac' | 'peach' | 'sky' | 'sand' | 'mint' | 'rose'` y helper `avatarToneFor(seed)`). Usa `<Image fill unoptimized />` para renderizar URLs firmadas sin depender del optimizador de Next y cae automáticamente a iniciales mediante `onError` si la URL vence o falla (reintentando solo si cambia `src`).
+- **`Avatar`** (`components/atoms/Avatar.tsx`, `'use client'`): círculo de foto de perfil con fallback a iniciales (`size: 'xs' | 'sm' | 'md' | 'lg'`, `tone: 'lilac' | 'peach' | 'sky' | 'sand' | 'mint' | 'rose'`; el helper `avatarToneFor(seed)` vive en `components/atoms/avatar-tone.ts` para usarse tanto en Server como en Client Components). Usa `<Image fill unoptimized />` para renderizar URLs firmadas sin depender del optimizador de Next y cae automáticamente a iniciales mediante `onError` si la URL vence o falla (reintentando solo si cambia `src`).
 - **`AvatarPicker`** (`components/molecules/AvatarPicker.tsx`): selector de foto circular construido sobre `Avatar` (soporta `initialSrc`, `canRemoveInitial`, `size`, `tone`, `layout="responsive" | "row"` y callbacks `onFileChange`/`onRemove`), reutilizado por `/bienvenida` y `PersonFormModal`.
 - **`Modal`** (`components/molecules/Modal.tsx`, `'use client'`) y **`ConfirmDialog`** (`components/molecules/ConfirmDialog.tsx`): diálogos accesibles (`role="dialog"`, `size: 'sm' | 'md' | 'lg'`, pila de modales para que `Escape` cierre solo el superior, bloqueo de cierre con `busy`, bloqueo de scroll del `body`) para formularios y confirmaciones destructivas (`Button variant="danger"`).
-- **`Breadcrumbs`** (`components/molecules/Breadcrumbs.tsx`), **`AvatarStack`** (`components/molecules/AvatarStack.tsx`) y **`DropdownMenu`** (`components/molecules/DropdownMenu.tsx`): primitivas neutras al dominio para migas de pan (`aria-current="page"`), caritas encimadas con `+N` y menú `⋯` con roles `menu`/`menuitem`.
-- **`AppShell`** (`components/organisms/AppShell.tsx`): contenedor de navegación neutro al dominio con slots para barra izquierda en escritorio (`sidebarHeader`, `sidebarNav`, `sidebarFooter`) y barra inferior fija en móvil (`mobileBottomBar`). Lo compone `AppNavigationShell` (`features/navigation/`) dentro de `app/(app)/layout.tsx`.
+- **`Breadcrumbs`** (`components/molecules/Breadcrumbs.tsx`), **`AvatarStack`** (`components/molecules/AvatarStack.tsx`), **`DashboardCard`** (`components/molecules/DashboardCard.tsx`) y **`DropdownMenu`** (`components/molecules/DropdownMenu.tsx`): primitivas neutras al dominio para migas de pan (`aria-current="page"`), caritas encimadas con `+N`, tarjetas de tablero y menú `⋯` con roles `menu`/`menuitem`.
+- **`AppShell`** (`components/organisms/AppShell.tsx`): contenedor de navegación neutro al dominio con `sidebarMode` (`'expanded' | 'collapsed' | 'auto'`), slots para barra izquierda en escritorio (`sidebarHeader`, `sidebarNav`, `sidebarFooter`), barra superior móvil opcional (`mobileHeader`) y barra inferior fija en móvil (`mobileBottomBar`). Lo compone `AppNavigationShell` (`features/navigation/`) dentro de `app/(app)/layout.tsx`.
 
 ### Retroalimentación y pantallas de estado
 - **`Toast`** (`components/molecules/Toast.tsx`): recibe `variant: 'success' | 'error' | 'info'`. Se dispara siempre desde `useToast()` (`toast.success`, `toast.error`, `toast.info`).
 - **`StatusPanel`** (`components/molecules/StatusPanel.tsx`, Server Component) + **`StatusTitle`** (`StatusTitle.tsx`, `'use client'` con foco automático al montar): pantallas de confirmación, error o enlace vencido. `StatusIcon` acepta `tone: 'brand' | 'success' | 'warning'`.
+- **`RetryPanel`** (`components/molecules/RetryPanel.tsx`): tarjeta de error recuperable con botón de reintento para secciones cargadas en cliente o Server Components.
 - **`UnderConstruction`** (`components/molecules/UnderConstruction.tsx`): pantalla neutra de sección en construcción basada en `StatusPanel`, reutilizada por `/cuenta/{seguridad,privacidad,membresia,ayuda,comentarios}`.
 - **`InlineAlert`** (`components/molecules/InlineAlert.tsx`): aviso fijo dentro de una pantalla (p. ej. `?error=oauth` en login).
 
 ## Helpers y hooks compartidos
 
 - **`useFormAction(action, { successMessage? })`** (`hooks/useFormAction.ts`): maneja `useActionState`, envío con `onSubmit` + `startTransition` (preserva lo escrito si falla), bloqueo de doble envío mientras `pending`, foco automático al primer `[aria-invalid="true"]` cuando hay `fieldErrors`, toast en errores generales y captura de fallos de red (dejando pasar redirects de Next).
+- **`useDismissibleLayer(ref, enabled, onDismiss)`** (`hooks/useDismissibleLayer.ts`): cierre unificado por clic fuera (`pointerdown`) y tecla `Escape` (notificando `'escape' | 'outside'` para restaurar foco al trigger), reutilizado por `DropdownMenu`, `AppNavigationShell` y `NotificationsBellPopover`.
 - **`parseFormData(formData, schema)`**, **`success`**, **`failure`**, **`fieldErrorOf`** (`lib/action-result.ts`): contrato estándar de todas las Server Actions.
 - **`routes`** y **`toSafeRedirectPath(candidate, fallback)`** (`lib/routes.ts`): mapa único de rutas y sanitización contra open redirect (bloquea dominios externos, backslashes, caracteres de control y `/auth/signout`).
 - **`appCopy`** (`lib/app-copy.ts`): nombre de la app y mensajes genéricos compartidos (`checkFields`, `unexpected`, pantalla de error).
-- **`formatStorageBytes`** (`lib/format-bytes.ts`), **`maskEmail`** (`lib/mask-email.ts`) y **`formatBirthdayShort`, `formatBirthdayFull`, `formatAddedDate`, `formatMemberSince`** (`lib/format-date.ts`): formatos compartidos en español (los cumpleaños `YYYY-MM-DD` se parsean sin desplazamiento por zona horaria; el correo se enmascara siempre en el servidor).
+- **`formatStorageBytes`** (`lib/format-bytes.ts`), **`maskEmail`** (`lib/mask-email.ts`), **`calendarTodayIn` / `getAppToday`** (`lib/today.ts`, `lib/app-today.ts`) y **`formatBirthdayShort`, `formatBirthdayFull`, `formatAddedDate`, `formatMemberSince`** (`lib/format-date.ts`): formatos y fechas de calendario en español sin desplazamiento por zona horaria; el correo se enmascara siempre en el servidor.
 - **`uploadPreparedAvatar`, `resizeAvatarIfNeeded`, `createAvatarUploadSchema`, `hasSelectedFile`** (`lib/avatar-upload.ts`): flujo compartido de avatares para `/bienvenida` y `/personas`. Reduce imágenes mayores a 512×512 en el navegador (WebP/JPEG), valida tipo y peso (máx. 5 MB), pide el ticket al endpoint correspondiente y sube con `uploadFileToSignedUrl`.
 - **`uploadFileToSignedUrl(bucket, path, token, file)`** (`lib/supabase/storage.ts`): sube archivos desde el navegador a Supabase Storage con URL firmada sin acoplar las features al SDK.
 - **`createSupabaseServerClient()`** (`lib/supabase/server.ts`): llama `await io()` de `next/cache` antes de leer `cookies()` para ser compatible con `cacheComponents` + `partialPrefetching` en Next 16.5.
@@ -111,7 +113,7 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - **Sin barrel files** (`index.ts` que reexporta). Se importa directo del archivo.
 - **Render condicional con ternario**, no con `&&`.
 - **Sin comentarios en el código**, igual que en el backend.
-- **ESLint vigila las reglas:** sin comentarios (`no-comments`), límites de `components/` y entre `features/` (`feature-boundaries`), máximo 3 `useState` por componente o hook (`max-use-state` → usar `useReducer`), cero controles HTML crudos en `features/` y `app/` (`no-raw-controls`), sin reexportaciones, sin `useContext` ni `forwardRef`.
+- **ESLint vigila las reglas:** sin comentarios (`no-comments`), límites de `components/` y entre `features/` (`feature-boundaries`), máximo 3 `useState` por componente o hook (`max-use-state` → usar `useReducer`), reducers en archivo dedicado `*.reducer.ts` (`reducer-in-dedicated-file`), cero controles HTML crudos en `features/` y `app/` (`no-raw-controls`), sin `value={{ ... }}` sin memoizar en contextos, sin `useEffect` sin arreglo de dependencias, sin `&&` condicional en JSX, sin reexportaciones, sin `useContext` ni `forwardRef`, y reglas con chequeo de tipos (`@typescript-eslint/switch-exhaustiveness-check` y `@typescript-eslint/no-floating-promises`).
 
 ## Errores
 

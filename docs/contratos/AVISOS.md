@@ -86,11 +86,27 @@ Reglas generales:
 |---|---|---|---|
 | `invitation_received` | `link_request` | `linkRequestId`, `status`, `theirLabel` | Si `status === "pending"`, abre el diálogo «Aceptar solicitud». |
 | `invitation_accepted` | `person` | `personId`, `personDisplayName` | `/personas/[personId]` |
+| `folder_shared` | `folder` | `folderId`, `folderName` | `/recuerdos/ramas/[folderId]` |
+| `memory_shared`, `memory_collaboration_invited` | `memory` | `memoryId`, `memoryTitle` | `/recuerdos/[memoryId]` |
+| `memory_media_added` | `memory_media` | `memoryId`, `memoryTitle`, `photos`, `videos`, `audios` | `/recuerdos/[memoryId]/fotos` |
+| Cualquiera de rama o recuerdo sin acceso vigente | `unavailable` | — | No navega. |
 
 *(Los tipos de recuerdos se agregarán en su migración cuando exista el módulo de Recuerdos — nunca antes. Ver receta en `.claude/skills/base-de-datos/SKILL.md`:*
 - *`memory_shared` (`{ actorUserId, memoryId }`) y `folder_shared` (`{ actorUserId, folderId }`): cuando te dan acceso a un recuerdo o carpeta para ver/comentar/reaccionar; usar `folder_shared` aparte evita disparar 50 avisos al compartir una carpeta. Al leer, el backend verifica que el permiso siga vigente para no filtrar el título si se revocó o borró.*
 - *`memory_collaboration_invited` (o invitación a colaborar): cuando te invitan a subir fotos/audios/videos en un recuerdo.*
-- *`memory_updated` (opcional cuando alguien sube nuevo contenido a un recuerdo compartido): agrupar por lote o actualizar el aviso no leído reciente de ese recuerdo para no mandar 10 avisos por 10 fotos.)*
+- *`memory_updated` (opcional cuando alguien sube nuevo contenido a un recuerdo compartido): agrupar por lote o actualizar el aviso no leído reciente de ese recuerdo para no mandar 10 avisos por 10 fotos.)* → Implementado como `memory_media_added` (sección 2.1).
+
+### 2.1 Aviso «agregó fotos a tu recuerdo» (`memory_media_added`)
+
+Migración `9_memory_media_added`: `ALTER TYPE "notification_type" ADD VALUE 'memory_media_added';` (no se puede deshacer).
+
+- **Cuándo se dispara:** en `POST /media/:mediaId/complete`, solo cuando el archivo pasa de `pending` a `ready` (si se repite la llamada sobre un archivo ya listo, no avisa).
+- **Quién lo recibe:** los miembros de la cuenta dueña del recuerdo (`account_members`), **excepto quien subió el archivo**. Los demás colaboradores del recuerdo no reciben aviso por ahora.
+- **Agrupación (un aviso por tanda):** si quien recibe ya tiene un aviso `memory_media_added` **sin leer**, del **mismo recuerdo** y del **mismo actor**, creado o actualizado en los últimos **60 minutos** (`MEMORY_MEDIA_GROUP_WINDOW_MS`), se suma el archivo a sus conteos y se mueve `created_at` a ahora para que suba al inicio de la lista. Si no, se crea uno nuevo. Al leerlo, la siguiente subida abre un aviso nuevo.
+- **Concurrencia:** la búsqueda y la escritura corren en una transacción con `pg_advisory_xact_lock` por `(destinatario, recuerdo, actor)`, para que varias fotos confirmadas en paralelo no creen avisos duplicados.
+- **Falla del aviso:** si publicar el aviso falla, la subida igual responde bien y solo se registra un `warn`.
+- **Al leer:** `target` es `{ kind: "memory_media", memoryId, memoryTitle, photos, videos, audios }`. Si el recuerdo se borró o quien recibe ya no tiene acceso, se degrada a `{ kind: "unavailable" }`.
+- **Texto en el frontend:** «‹Actor› agregó 12 fotos y un video a «‹título›».»
 
 **Filtros:**
 - `all`: todos los avisos del usuario.
@@ -228,6 +244,9 @@ Reglas generales:
 |---|---|
 | `invitation_received` | `{ "actorUserId", "linkRequestId" }` |
 | `invitation_accepted` | `{ "actorUserId", "linkRequestId", "personId" }` |
+| `folder_shared` | `{ "actorUserId", "folderId" }` |
+| `memory_shared`, `memory_collaboration_invited` | `{ "actorUserId", "memoryId" }` |
+| `memory_media_added` | `{ "actorUserId", "memoryId", "photos", "videos", "audios" }` |
 
 ---
 

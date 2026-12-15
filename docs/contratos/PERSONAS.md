@@ -301,6 +301,24 @@ Depende del módulo de recuerdos (carpetas, recuerdos, permisos y menciones), qu
 
 ---
 
+## 8. Próximos cumpleaños (pantalla Hoy)
+
+**Estado:** implementado.
+
+| Endpoint | Estado | Uso |
+|---|---|---|
+| `GET /persons/birthdays?date=YYYY-MM-DD&days=30&limit=5` | Nuevo | Bloque «Próximos cumpleaños». |
+
+**Respuesta:** `{ items: [{ person, nextBirthday, daysUntil, turnsAge }] }`. `person` es la misma forma de `GET /persons/:personId`.
+
+**Reglas:**
+- `date` lo manda el cliente. `days` de 1 a 366 (30 por defecto) y `limit` de 1 a 20 (5 por defecto).
+- Incluye a quien cumple hoy (`daysUntil: 0`). Ordena por el más próximo.
+- Un 29 de febrero se celebra el 28 en años no bisiestos.
+- Se omiten fechas de nacimiento en el futuro.
+
+---
+
 ## Orden sugerido de implementación
 
 1. ~~Migración `6_link_requests_and_notifications` (`person_link_requests`, `email_invitations`, `users.email_hash`, índices en `notifications`)~~ — **aplicada**.

@@ -35,10 +35,12 @@ Se invierte el esfuerzo de abajo hacia arriba.
 - **Reglas como linter**, por ejemplo:
   - Prohibido cualquier comentario en el código.
   - Máximo 3 `useState` por componente o hook en frontend (`local/max-use-state`: si hay más de 3 estados, usar `useReducer` o dividir la responsabilidad).
+  - Reducers siempre en su archivo dedicado `*.reducer.ts` (`local/reducer-in-dedicated-file`).
+  - Prohibido pasar objetos literales sin memoizar (`value={{ ... }}`) a un Context, `useEffect` sin arreglo de dependencias y render condicional con `&&` en JSX (`no-restricted-syntax`).
   - Cero controles HTML interactivos crudos en `features/` y `app/` (`local/no-raw-controls`: obliga a pasar por `src/components/` — `Input`, `DateField`, `Select`, `SearchInput`, `Textarea`, `Button`, `IconButton`, `Chip`, `UnstyledButton` — permitiendo solo `<input type="hidden|file">` y `<a target="_blank"|download>`).
   - Un módulo no importa los internos de otro.
   - Los services no importan Prisma ni Express.
-  - Prohibido `any`, promesas sin `await` y `switch` incompletos.
+  - Prohibido `any`, promesas sin `await` (`no-floating-promises`) y `switch` incompletos (`switch-exhaustiveness-check`) tanto en backend como en frontend.
   - `setTimeout`/`setInterval` solo en ubicaciones permitidas (en serverless un timer puede morir al terminar la respuesta).
   - Formato con Prettier.
 - **Revisores** (`.claude/agents/`), ambos solo de lectura; el usuario aprueba cada recomendación:
