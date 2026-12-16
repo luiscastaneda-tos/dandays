@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
+import type { createRemoteJWKSet } from 'jose'
 import { env } from '../../config/env'
 import { AppError } from '../errors/app-error'
 import type { AuthContext } from './auth-context'
@@ -6,10 +6,19 @@ import type { AuthContext } from './auth-context'
 const AUDIENCE = 'authenticated'
 const BEARER_PREFIX = /^Bearer\s+(\S+)$/i
 
+type Jose = typeof import('jose')
+
+let esmOnlyJose: Promise<Jose> | undefined
+
+function loadJose(): Promise<Jose> {
+  esmOnlyJose ??= import('jose')
+  return esmOnlyJose
+}
+
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined
 
-function getJwks(): ReturnType<typeof createRemoteJWKSet> {
-  jwks ??= createRemoteJWKSet(new URL(`${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`))
+function getJwks(jose: Jose): ReturnType<typeof createRemoteJWKSet> {
+  jwks ??= jose.createRemoteJWKSet(new URL(`${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`))
   return jwks
 }
 
@@ -24,7 +33,7 @@ export function extractBearerToken(header: string | undefined): string {
   return token
 }
 
-function isTokenRejection(error: unknown): boolean {
+function isTokenRejection({ errors }: Jose, error: unknown): boolean {
   return (
     error instanceof errors.JWTClaimValidationFailed ||
     error instanceof errors.JWTInvalid ||
@@ -37,8 +46,9 @@ function isTokenRejection(error: unknown): boolean {
 }
 
 export async function verifyAccessToken(token: string): Promise<AuthContext> {
+  const jose = await loadJose()
   try {
-    const { payload } = await jwtVerify(token, getJwks(), {
+    const { payload } = await jose.jwtVerify(token, getJwks(jose), {
       issuer: `${env.SUPABASE_URL}/auth/v1`,
       audience: AUDIENCE,
     })
@@ -50,10 +60,10 @@ export async function verifyAccessToken(token: string): Promise<AuthContext> {
       email: typeof payload.email === 'string' ? payload.email : null,
     }
   } catch (error: unknown) {
-    if (error instanceof errors.JWTExpired) {
+    if (error instanceof jose.errors.JWTExpired) {
       throw new AppError('UNAUTHORIZED', { reason: 'expired' })
     }
-    if (isTokenRejection(error)) {
+    if (isTokenRejection(jose, error)) {
       throw new AppError('UNAUTHORIZED', { reason: 'invalid' })
     }
     throw error
