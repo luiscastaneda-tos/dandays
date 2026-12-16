@@ -5,7 +5,8 @@ import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { ArrowLeftIcon } from '@/components/atoms/icons'
-import { ActionLink, ButtonLink } from '@/components/atoms/Link'
+import { ActionLink } from '@/components/atoms/Link'
+import { callServerAction } from '@/lib/action-result'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
 import { SharedItemCard } from '@/features/memories/components/SharedItemCard'
@@ -37,8 +38,9 @@ export function SharedByOwnerView({ data }: SharedByOwnerViewProps) {
     if (state.nextCursor === null || state.loadingMore) {
       return
     }
+    const cursor = state.nextCursor
     setState((prev) => ({ ...prev, loadingMore: true }))
-    const res = await listSharedByOwnerPageAction(data.owner.userId, state.nextCursor)
+    const res = await callServerAction(() => listSharedByOwnerPageAction(data.owner.userId, cursor))
     if (!res.ok) {
       toast.error(res.error.message)
       setState((prev) => ({ ...prev, loadingMore: false }))
@@ -102,23 +104,6 @@ export function SharedByOwnerView({ data }: SharedByOwnerViewProps) {
           </Button>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-export function SharedOwnerNotFoundState() {
-  const { shared } = memoriesCopy
-  return (
-    <div className="flex flex-col items-center justify-center gap-4 rounded-card border border-dashed border-line bg-surface px-6 py-16 text-center">
-      <div className="flex max-w-sm flex-col gap-1">
-        <h1 className="m-0 font-serif text-2xl font-medium text-ink">
-          {shared.ownerNotFoundTitle}
-        </h1>
-        <p className="m-0 text-sm text-muted">{shared.ownerNotFoundDescription}</p>
-      </div>
-      <ButtonLink href={routes.sharedMemories} variant="secondary" size="sm">
-        {shared.backToShared}
-      </ButtonLink>
     </div>
   )
 }

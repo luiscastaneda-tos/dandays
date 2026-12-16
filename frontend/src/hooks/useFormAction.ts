@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useRef, type FormEvent } from 'react'
 import {
   failure,
+  isNextNavigationError,
   type ActionResult,
   type FieldErrors,
   type FormActionState,
@@ -21,17 +22,6 @@ type FormActionOptions = {
 
 function hasFieldErrors(fieldErrors: FieldErrors | undefined): boolean {
   return fieldErrors !== undefined && Object.keys(fieldErrors).length > 0
-}
-
-function isNextNavigationError(error: unknown): boolean {
-  if (!(error instanceof Error) || !('digest' in error)) {
-    return false
-  }
-  const digest = (error as { digest?: unknown }).digest
-  return (
-    typeof digest === 'string' &&
-    (digest.startsWith('NEXT_REDIRECT') || digest.startsWith('NEXT_NOT_FOUND'))
-  )
 }
 
 function focusFirstInvalid(form: HTMLFormElement | null) {

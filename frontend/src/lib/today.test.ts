@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { calendarTodayIn, dayPartOf, formatLongToday } from '@/lib/today'
+import {
+  APP_TIME_ZONE,
+  calendarTodayIn,
+  dayPartOf,
+  formatLongToday,
+  resolveTimeZone,
+} from '@/lib/today'
 
 describe('today helpers', () => {
+  it('validates IANA time zones and falls back to default when missing or invalid', () => {
+    expect(resolveTimeZone(undefined)).toBe(APP_TIME_ZONE)
+    expect(resolveTimeZone('')).toBe(APP_TIME_ZONE)
+    expect(resolveTimeZone('Mars/Olympus')).toBe(APP_TIME_ZONE)
+    expect(resolveTimeZone('Europe/Madrid')).toBe('Europe/Madrid')
+  })
   it('reads the calendar day in the given time zone, not in UTC', () => {
     const lateNightInMexico = new Date('2026-12-16T03:30:00.000Z')
     expect(calendarTodayIn(lateNightInMexico, 'America/Mexico_City')).toEqual({

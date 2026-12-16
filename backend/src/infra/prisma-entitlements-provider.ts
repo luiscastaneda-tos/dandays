@@ -71,9 +71,26 @@ export class PrismaEntitlementsProvider implements EntitlementsProvider {
   }
 
   private async storageBytesUsed(accountId: string): Promise<number> {
+    const coverage = await this.prisma.subscriptionAccount.findUnique({
+      where: { accountId },
+      select: { subscriptionId: true },
+    })
+    const memoryFilter =
+      coverage === null
+        ? { accountId }
+        : {
+            account: {
+              subscriptionAccount: {
+                subscriptionId: coverage.subscriptionId,
+              },
+            },
+          }
     const result = await this.prisma.media.aggregate({
       _sum: { sizeBytes: true },
-      where: { status: { in: ['ready', 'pending'] }, memory: { accountId } },
+      where: {
+        status: { in: ['ready', 'pending'] },
+        memory: memoryFilter,
+      },
     })
     return Number(result._sum.sizeBytes ?? 0n)
   }

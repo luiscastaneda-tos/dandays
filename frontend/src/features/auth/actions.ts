@@ -10,7 +10,7 @@ import {
 } from '@/lib/action-result'
 import { appCopy } from '@/lib/app-copy'
 import { siteUrl } from '@/lib/env'
-import { routes } from '@/lib/routes'
+import { routes, toSafeRedirectPath } from '@/lib/routes'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { authCopy } from '@/features/auth/copy'
 import { isEmailTaken, isRateLimited, toAuthMessage } from '@/features/auth/errors'
@@ -62,7 +62,9 @@ export async function loginAction(
     return failure(toAuthMessage(error))
   }
 
-  redirect(routes.home)
+  const rawNext = formData.get('next')
+  const destination = toSafeRedirectPath(typeof rawNext === 'string' ? rawNext : null, routes.home)
+  redirect(destination)
 }
 
 export async function signupAction(

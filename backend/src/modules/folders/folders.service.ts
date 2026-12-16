@@ -4,6 +4,11 @@ import {
 } from '../../shared/access/access-policy'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
+import {
+  applyViewerOverride,
+  EMPTY_VIEWER_IDENTITY_RESOLVER,
+  type ViewerIdentityResolver,
+} from '../../shared/persons/viewer-identity-resolver'
 import { AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { MEDIA_READ_URL_TTL_SECONDS } from '../../shared/storage/media-rules'
@@ -149,6 +154,7 @@ export class FoldersService {
     private readonly accessResolver: AccessResolver,
     private readonly memoriesStorage: FileStorage,
     private readonly avatarsStorage: FileStorage,
+    private readonly identityResolver: ViewerIdentityResolver = EMPTY_VIEWER_IDENTITY_RESOLVER,
   ) {}
 
   async list(userId: string, accountId: string, parentId?: string): Promise<readonly FolderItem[]> {
@@ -172,19 +178,36 @@ export class FoldersService {
     return this.presentItems(items)
   }
 
-  async getById(userId: string, folderId: string): Promise<FolderDetail> {
+  async getById(userId: string, viewerAccountId: string, folderId: string): Promise<FolderDetail> {
     const access = await this.accessResolver.resolveFolder(userId, folderId)
     if (access === null) {
       throw new AppError('NOT_FOUND', { resource: 'folder' })
     }
     const isOwner = access.role === 'owner'
-    const [stored, chainRootToLeaf, ownerSummary] = await Promise.all([
-      this.repository.findById(folderId, isOwner),
+    const [stored, chainRootToLeaf, rawOwner] = await Promise.all([
+      this.repository.findById(folderId, isOwner, userId),
       this.accessResolver.getFolderChainRootToLeaf(folderId),
       isOwner ? Promise.resolve(null) : this.repository.findAccountOwner(access.accountId),
     ])
     if (stored === null) {
       throw new AppError('NOT_FOUND', { resource: 'folder' })
+    }
+    let ownerSummary = rawOwner
+    if (rawOwner !== null) {
+      const overrides = await this.identityResolver.findOverridesByAccount(viewerAccountId, [
+        rawOwner.userId,
+      ])
+      const resolved = applyViewerOverride(
+        {
+          displayName: rawOwner.displayName,
+          avatarPath: null,
+        },
+        overrides.get(rawOwner.userId),
+      )
+      ownerSummary = {
+        ...rawOwner,
+        displayName: resolved.displayName,
+      }
     }
     const breadcrumbs = this.buildBreadcrumbs(
       chainRootToLeaf,

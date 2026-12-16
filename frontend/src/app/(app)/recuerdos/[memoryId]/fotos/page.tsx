@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import {
+  MemoriesErrorState,
   MemoriesLoadingSkeleton,
-  MemoriesNotFoundState,
 } from '@/features/memories/components/MemoriesStates'
 import { MemoryGalleryView } from '@/features/memories/components/MemoryGalleryView'
 import { memoriesCopy } from '@/features/memories/copy'
@@ -27,21 +28,11 @@ async function MemoryGalleryContent({
   const loaded = await loadMemoryGalleryData(memoryId)
 
   if (loaded.status === 'not_found') {
-    return (
-      <MemoriesNotFoundState
-        title={memoriesCopy.memoryDetail.notFoundTitle}
-        description={memoriesCopy.memoryDetail.notFoundDescription}
-      />
-    )
+    notFound()
   }
 
   if (loaded.status === 'error') {
-    return (
-      <MemoriesNotFoundState
-        title={memoriesCopy.root.loadError.title}
-        description={memoriesCopy.root.loadError.description}
-      />
-    )
+    return <MemoriesErrorState />
   }
 
   return (

@@ -60,6 +60,7 @@ export interface MemoriesRepository {
   ): Promise<readonly DatedMemoryCandidate[]>
   findCardsWithOwner(
     memoryIds: readonly string[],
+    viewerAccountId?: string,
   ): Promise<ReadonlyMap<string, StoredMemoryWithOwner>>
   findDetailById(
     memoryId: string,

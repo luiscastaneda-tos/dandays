@@ -52,6 +52,7 @@ describe('UsersService', () => {
         personId: 'person-ana',
         relationStatus: 'linked',
         linkRequestId: null,
+        acceptsRequests: true,
       },
       {
         id: 'user-luis',
@@ -61,6 +62,7 @@ describe('UsersService', () => {
         personId: null,
         relationStatus: 'incoming_pending',
         linkRequestId: 'req-1',
+        acceptsRequests: false,
       },
     ])
     const repository: UsersRepository = { searchByCriteria }
@@ -85,6 +87,7 @@ describe('UsersService', () => {
         personId: 'person-ana',
         relationStatus: 'linked',
         linkRequestId: null,
+        acceptsRequests: true,
       },
       {
         id: 'user-luis',
@@ -94,6 +97,7 @@ describe('UsersService', () => {
         personId: null,
         relationStatus: 'incoming_pending',
         linkRequestId: 'req-1',
+        acceptsRequests: false,
       },
     ])
   })

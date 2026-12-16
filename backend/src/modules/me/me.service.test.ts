@@ -16,7 +16,9 @@ import {
   DEFAULT_PLAN_KEY,
   MeService,
   type NewProfile,
+  type StoredPrivacy,
   type StoredProfile,
+  type UpdatePrivacyChanges,
   type UpdateProfileChanges,
   type UpdateProfileResult,
 } from './me.service'
@@ -35,9 +37,25 @@ class FakeMeRepository implements MeRepository {
   readonly emailHashUpdates: { userId: string; emailHash: string }[] = []
   forceRaceUsernameTaken = false
   private readonly profiles = new Map<string, StoredProfile>()
+  private readonly privacyByUser = new Map<string, StoredPrivacy>()
 
   seed(profile: StoredProfile): void {
     this.profiles.set(profile.id, profile)
+    if (!this.privacyByUser.has(profile.id)) {
+      this.privacyByUser.set(profile.id, {
+        discoverableBy: 'name_or_username',
+        acceptsLinkRequests: true,
+        showNetwork: true,
+        pendingIncomingRequests: 0,
+      })
+    }
+  }
+
+  seedPendingIncoming(userId: string, count: number): void {
+    const current = this.privacyByUser.get(userId)
+    if (current !== undefined) {
+      this.privacyByUser.set(userId, { ...current, pendingIncomingRequests: count })
+    }
   }
 
   findProfile(userId: string): Promise<StoredProfile | null> {
@@ -81,6 +99,12 @@ class FakeMeRepository implements MeRepository {
       },
     }
     this.profiles.set(profile.userId, stored)
+    this.privacyByUser.set(profile.userId, {
+      discoverableBy: 'name_or_username',
+      acceptsLinkRequests: true,
+      showNetwork: true,
+      pendingIncomingRequests: 0,
+    })
     return { status: 'created', profile: stored }
   }
 
@@ -113,6 +137,27 @@ class FakeMeRepository implements MeRepository {
       this.profiles.set(userId, { ...existing, emailHash })
     }
     return Promise.resolve()
+  }
+
+  findPrivacy(userId: string): Promise<StoredPrivacy | null> {
+    return Promise.resolve(this.privacyByUser.get(userId) ?? null)
+  }
+
+  updatePrivacy(userId: string, changes: UpdatePrivacyChanges): Promise<StoredPrivacy | null> {
+    const existing = this.privacyByUser.get(userId)
+    if (existing === undefined) {
+      return Promise.resolve(null)
+    }
+    const updated: StoredPrivacy = {
+      ...existing,
+      ...(changes.discoverableBy !== undefined ? { discoverableBy: changes.discoverableBy } : {}),
+      ...(changes.acceptsLinkRequests !== undefined
+        ? { acceptsLinkRequests: changes.acceptsLinkRequests }
+        : {}),
+      ...(changes.showNetwork !== undefined ? { showNetwork: changes.showNetwork } : {}),
+    }
+    this.privacyByUser.set(userId, updated)
+    return Promise.resolve(updated)
   }
 }
 
@@ -468,5 +513,64 @@ describe('MeService', () => {
       'VALIDATION_ERROR',
     )
     expect(storage.uploads).toEqual([])
+  })
+
+  it('returns default privacy settings with pending incoming requests count', async () => {
+    await service.completeOnboarding(USER_ID, TEST_EMAIL, {
+      username: 'ana.ruiz',
+      displayName: 'Ana Ruiz',
+      avatarPath: null,
+    })
+    repository.seedPendingIncoming(USER_ID, 2)
+
+    const privacy = await service.getPrivacy(USER_ID)
+    expect(privacy).toEqual({
+      findableBy: 'name_or_username',
+      linkRequests: 'anyone',
+      showNetwork: true,
+      pendingIncomingRequests: 2,
+    })
+  })
+
+  it('updates individual privacy fields without altering untouched settings', async () => {
+    await service.completeOnboarding(USER_ID, TEST_EMAIL, {
+      username: 'ana.ruiz',
+      displayName: 'Ana Ruiz',
+      avatarPath: null,
+    })
+
+    const first = await service.updatePrivacy(USER_ID, { findableBy: 'username_only' })
+    expect(first).toEqual({
+      findableBy: 'username_only',
+      linkRequests: 'anyone',
+      showNetwork: true,
+      pendingIncomingRequests: 0,
+    })
+
+    const second = await service.updatePrivacy(USER_ID, {
+      linkRequests: 'nobody',
+      showNetwork: false,
+    })
+    expect(second).toEqual({
+      findableBy: 'username_only',
+      linkRequests: 'nobody',
+      showNetwork: false,
+      pendingIncomingRequests: 0,
+    })
+  })
+
+  it('throws ONBOARDING_REQUIRED on privacy endpoints before onboarding and rejects empty updates', async () => {
+    await expectAppError(service.getPrivacy(USER_ID), 'ONBOARDING_REQUIRED')
+    await expectAppError(
+      service.updatePrivacy(USER_ID, { showNetwork: false }),
+      'ONBOARDING_REQUIRED',
+    )
+
+    await service.completeOnboarding(USER_ID, TEST_EMAIL, {
+      username: 'ana.ruiz',
+      displayName: 'Ana Ruiz',
+      avatarPath: null,
+    })
+    await expectAppError(service.updatePrivacy(USER_ID, {}), 'VALIDATION_ERROR')
   })
 })

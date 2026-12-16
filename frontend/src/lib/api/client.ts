@@ -1,3 +1,4 @@
+import 'server-only'
 import createClient, { type Client } from 'openapi-fetch'
 import { apiOrigin } from '@/lib/env'
 import type { paths } from '@/lib/api/schema'

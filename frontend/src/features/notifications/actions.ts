@@ -1,32 +1,14 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 import { failure, success, type ActionResult } from '@/lib/action-result'
+import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
 import { createApiClient } from '@/lib/api/client'
 import { readApiError } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
 import { notificationsCopy } from '@/features/notifications/copy'
 import type { NotificationFilterParam, NotificationsListData } from '@/features/notifications/types'
-
-function redirectOnAuthError(status: number, errorBody: unknown): void {
-  const apiError = readApiError(errorBody)
-  if (status === 401 || apiError.code === 'UNAUTHORIZED') {
-    redirect(routes.authSignOut)
-  }
-  if (apiError.code === 'ONBOARDING_REQUIRED') {
-    redirect(routes.onboarding)
-  }
-}
-
-async function requireAuthenticatedApi() {
-  const client = await createApiClient()
-  if (client.status === 'unauthenticated') {
-    redirect(routes.authSignOut)
-  }
-  return client.api
-}
 
 export async function getUnreadNotificationsCountAction(): Promise<number | null> {
   const client = await createApiClient()

@@ -14,6 +14,9 @@ erDiagram
         string display_name
         string avatar_path
         string email_hash "HMAC-SHA256 del correo normalizado"
+        enum discoverable_by "name_or_username, username_only"
+        bool accepts_link_requests "true = recibe solicitudes"
+        bool show_network "true = muestra vinculos en red ajena"
     }
     accounts {
         uuid id PK
@@ -215,13 +218,14 @@ erDiagram
 - Invitar a alguien sin cuenta crea un registro mínimo en `email_invitations` (solo `to_email_hash` para anti-spam; sin PII ni `status`). Ya con cuenta, se le envía una solicitud en `person_link_requests` sin vencimiento (puede aceptarse, rechazarse o cancelarse).
 - Al aceptar una solicitud de vínculo, quien acepta elige si vincula a una de sus personas sin cuenta (conservando apodo, foto, etiquetas y recuerdos) o si crea una persona nueva ya vinculada con apodo y parentesco opcionales. Si ya tenía a esa persona vinculada, solo confirma sin duplicar.
 - `users.email_hash` guarda el HMAC-SHA256 del correo normalizado para comprobar si un correo ya tiene cuenta sin consultar `auth.users` de Supabase ni guardar correos en texto claro.
+- **Privacidad en `users`:** `discoverable_by` controla si el usuario aparece en `GET /users/search` por nombre/prefijo (`name_or_username`) o solo por usuario exacto (`username_only`, manteniendo visibilidad para quienes ya tienen vínculo o solicitud pendiente); `accepts_link_requests` pausa nuevas solicitudes (`403 LINK_REQUESTS_PAUSED`) sin afectar las ya pendientes ni las que el usuario envíe; `show_network` decide si sus conexiones mutuas aparecen en la vista de red (`GET /persons/graph`) de terceros (ambos extremos deben tenerlo en `true`).
 - Vincular no da acceso al contenido de nadie en ninguna dirección: solo los `access_grants` dan acceso.
 - Las **menciones** solo dicen quién aparece. No dan acceso ni le notifican nada a la persona.
 
 **Permisos.**
 - Un `access_grant` se da sobre una carpeta o un recuerdo, a una persona o a una etiqueta, todos de la misma cuenta (`account_id`). Llega a la cuenta real de las personas vinculadas.
 - En carpetas el nivel siempre es `comment` (ver, comentar, reaccionar) y se hereda.
-- `contribute` (subir contenido) solo se da directo en un recuerdo y a una persona (su flujo de invitación llegará con el módulo de Recuerdos). Un recuerdo puede tener varias personas colaboradoras, cada una con su fila en `access_grants`.
+- `contribute` (subir contenido) solo se da directo en un recuerdo y a una persona (de forma inmediata al guardar en Compartir, con aviso al invitado). Un recuerdo puede tener varias personas colaboradoras, cada una con su fila en `access_grants`.
 - `inherits_access = false` corta la herencia.
 
 **Aportaciones.** Quien sube no puede borrar; solo la cuenta dueña del recuerdo. El espacio se cobra a esa cuenta.

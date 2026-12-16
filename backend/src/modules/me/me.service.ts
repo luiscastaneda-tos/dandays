@@ -125,6 +125,36 @@ export interface UsernameAvailability {
   readonly suggestions: readonly string[]
 }
 
+export type FindableBy = 'name_or_username' | 'username_only'
+
+export type LinkRequestsPolicy = 'anyone' | 'nobody'
+
+export interface StoredPrivacy {
+  readonly discoverableBy: FindableBy
+  readonly acceptsLinkRequests: boolean
+  readonly showNetwork: boolean
+  readonly pendingIncomingRequests: number
+}
+
+export interface UserPrivacy {
+  readonly findableBy: FindableBy
+  readonly linkRequests: LinkRequestsPolicy
+  readonly showNetwork: boolean
+  readonly pendingIncomingRequests: number
+}
+
+export interface UpdatePrivacyInput {
+  readonly findableBy?: FindableBy | undefined
+  readonly linkRequests?: LinkRequestsPolicy | undefined
+  readonly showNetwork?: boolean | undefined
+}
+
+export interface UpdatePrivacyChanges {
+  readonly discoverableBy?: FindableBy
+  readonly acceptsLinkRequests?: boolean
+  readonly showNetwork?: boolean
+}
+
 export interface Me {
   readonly id: string
   readonly username: string
@@ -271,6 +301,47 @@ export class MeService {
     return await this.avatars.createSignedUploadUrl(
       buildAvatarPath(userAvatarPrefix(userId), request.contentType),
     )
+  }
+
+  async getPrivacy(userId: string): Promise<UserPrivacy> {
+    const stored = await this.repository.findPrivacy(userId)
+    if (stored === null) {
+      throw new AppError('ONBOARDING_REQUIRED')
+    }
+    return this.toPrivacy(stored)
+  }
+
+  async updatePrivacy(userId: string, input: UpdatePrivacyInput): Promise<UserPrivacy> {
+    if (
+      input.findableBy === undefined &&
+      input.linkRequests === undefined &&
+      input.showNetwork === undefined
+    ) {
+      throw new AppError('VALIDATION_ERROR', {
+        fields: [{ field: 'body', message: 'Send at least one field to update.' }],
+      })
+    }
+    const changes: UpdatePrivacyChanges = {
+      ...(input.findableBy !== undefined ? { discoverableBy: input.findableBy } : {}),
+      ...(input.linkRequests !== undefined
+        ? { acceptsLinkRequests: input.linkRequests === 'anyone' }
+        : {}),
+      ...(input.showNetwork !== undefined ? { showNetwork: input.showNetwork } : {}),
+    }
+    const updated = await this.repository.updatePrivacy(userId, changes)
+    if (updated === null) {
+      throw new AppError('ONBOARDING_REQUIRED')
+    }
+    return this.toPrivacy(updated)
+  }
+
+  private toPrivacy(stored: StoredPrivacy): UserPrivacy {
+    return {
+      findableBy: stored.discoverableBy,
+      linkRequests: stored.acceptsLinkRequests ? 'anyone' : 'nobody',
+      showNetwork: stored.showNetwork,
+      pendingIncomingRequests: stored.pendingIncomingRequests,
+    }
   }
 
   private assertAvatarOwnership(userId: string, avatarPath: string | null): void {

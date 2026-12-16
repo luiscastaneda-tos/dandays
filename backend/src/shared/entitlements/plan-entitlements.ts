@@ -30,7 +30,7 @@ export class PlanEntitlements {
   async assertWithin(accountId: string, limit: LimitKey, incoming: number): Promise<void> {
     const { used, max } = await this.usageOf(accountId, limit)
     if (used + incoming > max) {
-      throw new AppError('PLAN_LIMIT_REACHED', { limit, max })
+      throw new AppError('PLAN_LIMIT_REACHED', { limit, used, max })
     }
   }
 }

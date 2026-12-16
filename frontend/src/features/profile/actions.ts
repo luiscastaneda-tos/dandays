@@ -72,22 +72,22 @@ export async function createProfileAction(
 
   if (result.data === undefined) {
     const apiError = readApiError(result.error)
-    switch (apiError.code) {
-      case 'ALREADY_ONBOARDED':
-        return redirect(routes.home)
-      case 'UNAUTHORIZED':
-        return redirect(routes.authSignOut)
-      case 'USERNAME_TAKEN':
-        return failure(appCopy.validation.checkFields, { username: [validation.usernameTaken] })
-      case 'VALIDATION_ERROR': {
-        const fieldErrors = toFieldErrors(apiError.invalidFields)
-        return fieldErrors === undefined
-          ? failure(appCopy.errors.unexpected)
-          : failure(appCopy.validation.checkFields, fieldErrors)
-      }
-      default:
-        return failure(appCopy.errors.unexpected)
+    if (apiError.code === 'ALREADY_ONBOARDED') {
+      return redirect(routes.home)
     }
+    if (apiError.code === 'UNAUTHORIZED') {
+      return redirect(routes.authSignOut)
+    }
+    if (apiError.code === 'USERNAME_TAKEN') {
+      return failure(appCopy.validation.checkFields, { username: [validation.usernameTaken] })
+    }
+    if (apiError.code === 'VALIDATION_ERROR') {
+      const fieldErrors = toFieldErrors(apiError.invalidFields)
+      return fieldErrors === undefined
+        ? failure(appCopy.errors.unexpected)
+        : failure(appCopy.validation.checkFields, fieldErrors)
+    }
+    return failure(appCopy.errors.unexpected)
   }
 
   redirect(routes.home)
@@ -119,22 +119,22 @@ export async function updateProfileAction(input: {
 
   if (result.data === undefined) {
     const apiError = readApiError(result.error)
-    switch (apiError.code) {
-      case 'UNAUTHORIZED':
-        return redirect(routes.authSignOut)
-      case 'ONBOARDING_REQUIRED':
-        return redirect(routes.onboarding)
-      case 'USERNAME_TAKEN':
-        return failure(appCopy.validation.checkFields, { username: [validation.usernameTaken] })
-      case 'VALIDATION_ERROR': {
-        const fieldErrors = toFieldErrors(apiError.invalidFields)
-        return fieldErrors === undefined
-          ? failure(edit.saveError)
-          : failure(appCopy.validation.checkFields, fieldErrors)
-      }
-      default:
-        return failure(edit.saveError)
+    if (apiError.code === 'UNAUTHORIZED') {
+      return redirect(routes.authSignOut)
     }
+    if (apiError.code === 'ONBOARDING_REQUIRED') {
+      return redirect(routes.onboarding)
+    }
+    if (apiError.code === 'USERNAME_TAKEN') {
+      return failure(appCopy.validation.checkFields, { username: [validation.usernameTaken] })
+    }
+    if (apiError.code === 'VALIDATION_ERROR') {
+      const fieldErrors = toFieldErrors(apiError.invalidFields)
+      return fieldErrors === undefined
+        ? failure(edit.saveError)
+        : failure(appCopy.validation.checkFields, fieldErrors)
+    }
+    return failure(edit.saveError)
   }
 
   revalidatePath('/', 'layout')

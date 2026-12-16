@@ -75,6 +75,8 @@ Reglas generales para todos los endpoints:
 
 ## 3. Personas · vista de red (`/personas?vista=red`)
 
+> Contrato detallado en `docs/contratos/RED.md` (respuesta completa, regla con `show_network`, consulta sugerida y pruebas). Esta sección queda como resumen.
+
 **Pantalla:** vista de red en escritorio. En celular se abre en pantalla completa con zoom.
 
 **Cómo funciona:**
@@ -112,7 +114,7 @@ Respuesta:
 - La red se arma con hasta 150 personas.
 - Si hay más, el resultado trae `truncated: true` y la interfaz sugiere filtrar por etiqueta.
 
-**Privacidad: pendiente** (ver "Pendientes" al final). Por ahora se diseña mostrando siempre las conexiones entre tus personas.
+**Privacidad:** implementado en `docs/contratos/PRIVACIDAD.md` y `docs/contratos/RED.md`: la conexión solo se muestra si los dos usuarios tienen `show_network = true`.
 
 **Estados de la interfaz:**
 - Cargando: círculo esqueleto.
@@ -326,11 +328,9 @@ Depende del módulo de recuerdos (carpetas, recuerdos, permisos y menciones), qu
 3. `GET /persons/graph` y la vista de red (al final, ya con vínculos reales, usando intersección).
 4. `GET /persons/:personId/memories`, cuando exista el módulo de recuerdos.
 
-## Pendientes
-
-1. **Privacidad de la red.** La red te muestra que dos de tus contactos están conectados entre ellos; ambos ya están en tu lista, pero ellos no lo eligieron. Opciones: mostrarlo siempre (lo diseñado) o agregar un ajuste «No mostrar mis conexiones».
-
 ## Decididas
+
+- **Privacidad de la red:** implementada mediante `users.show_network` (`GET/PATCH /me/privacy` y `GET /persons/graph`); las conexiones mutuas solo aparecen en la red de terceros si ambos usuarios tienen activo «Mostrar tus vínculos en la red».
 
 - Recuerdos «de él» en su perfil: todos los que te compartió, no solo donde te mencionó.
 - Invitar por correo (`email_invitations`) y vincular (`person_link_requests`) son dos tablas y dos pasos 100% independientes, sin vencimiento y sin aviso automático al registrarse.

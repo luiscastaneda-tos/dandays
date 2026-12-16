@@ -1,10 +1,10 @@
 import 'server-only'
 import { redirect } from 'next/navigation'
+import { redirectOnAuthError } from '@/lib/api/auth-guard'
 import { createApiClient } from '@/lib/api/client'
 import { readApiError } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
-import { redirectOnAuthError } from '@/features/memories/action-helpers'
 import { isUuid } from '@/features/memories/schemas'
 import type {
   FolderDetail,
@@ -16,6 +16,8 @@ import type {
   MemorySort,
   MemoryYearItem,
   OnThisDayData,
+  SearchResponseData,
+  SearchScope,
   SharedByOwnerData,
   SharedGroupsData,
 } from '@/features/memories/types'
@@ -451,6 +453,30 @@ export async function loadOnThisDay(date: string): Promise<OnThisDayLoadResult> 
   const res = await attempt(() =>
     client.api.GET('/api/v1/memories/on-this-day', {
       params: { query: { date } },
+    }),
+  )
+  if (res === null || res.data === undefined) {
+    if (res !== null) {
+      redirectOnAuthError(res.response.status, res.error)
+    }
+    return { status: 'error' }
+  }
+  return { status: 'ok', data: res.data }
+}
+
+export type SearchLoadResult = { status: 'ok'; data: SearchResponseData } | { status: 'error' }
+
+export async function loadMemoriesSearchData(
+  query: string,
+  scope: SearchScope,
+): Promise<SearchLoadResult> {
+  const client = await createApiClient()
+  if (client.status === 'unauthenticated') {
+    redirect(routes.authSignOut)
+  }
+  const res = await attempt(() =>
+    client.api.GET('/api/v1/search', {
+      params: { query: { q: query, scope, limit: 20 } },
     }),
   )
   if (res === null || res.data === undefined) {

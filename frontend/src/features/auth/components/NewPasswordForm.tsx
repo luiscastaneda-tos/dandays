@@ -15,10 +15,10 @@ import { SubmitButton } from '@/components/molecules/SubmitButton'
 import { fieldErrorOf } from '@/lib/action-result'
 import { routes } from '@/lib/routes'
 import { updatePasswordAction } from '@/features/auth/actions'
-import { PasswordRulesChecklist } from '@/features/auth/components/PasswordRulesChecklist'
+import { PasswordRulesChecklist } from '@/components/molecules/PasswordRulesChecklist'
 import { authCopy } from '@/features/auth/copy'
 import { useFormAction } from '@/hooks/useFormAction'
-import { usePasswordRules } from '@/features/auth/hooks/usePasswordRules'
+import { usePasswordRules } from '@/hooks/usePasswordRules'
 
 const { fields, newPassword, passwordSaved, passwordRules } = authCopy
 
@@ -74,7 +74,14 @@ export function NewPasswordForm() {
         onChange={(event) => setPassword(event.target.value)}
         error={fieldErrorOf(state, 'password')}
         hintId="new-password-rules"
-        hint={<PasswordRulesChecklist id="new-password-rules" rules={rules} />}
+        hint={
+          <PasswordRulesChecklist
+            id="new-password-rules"
+            rules={rules}
+            metLabel={passwordRules.met}
+            pendingLabel={passwordRules.pending}
+          />
+        }
       />
       <PasswordField
         id="new-password-confirmation"

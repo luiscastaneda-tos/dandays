@@ -3,8 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/atoms/Button'
 import { AlertIcon, FolderIcon, PlusIcon } from '@/components/atoms/icons'
-import { ButtonLink } from '@/components/atoms/Link'
-import { routes } from '@/lib/routes'
 import { memoriesCopy } from '@/features/memories/copy'
 
 export function MemoriesLoadingSkeleton() {
@@ -111,29 +109,6 @@ export function FolderEmptyState({
           </Button>
         ) : null}
       </div>
-    </div>
-  )
-}
-
-export function MemoriesNotFoundState({
-  title,
-  description,
-}: {
-  title: string
-  description: string
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-5 rounded-card border border-line-soft bg-surface px-6 py-14 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-canvas text-muted">
-        <AlertIcon size={22} />
-      </div>
-      <div className="flex max-w-md flex-col gap-1.5">
-        <h1 className="m-0 font-serif text-[28px] font-medium text-ink">{title}</h1>
-        <p className="m-0 text-sm text-muted">{description}</p>
-      </div>
-      <ButtonLink href={routes.memories} variant="secondary" size="sm">
-        {memoriesCopy.folderDetail.backToMemories}
-      </ButtonLink>
     </div>
   )
 }

@@ -1,8 +1,4 @@
-import { redirect } from 'next/navigation'
 import type { FieldErrors } from '@/lib/action-result'
-import { createApiClient } from '@/lib/api/client'
-import { readApiError } from '@/lib/api/errors'
-import { routes } from '@/lib/routes'
 import { personsCopy } from '@/features/persons/copy'
 
 const { validation } = personsCopy
@@ -24,22 +20,4 @@ export function toPersonFieldErrors(invalidFields: string[]): FieldErrors | unde
     }
   }
   return Object.keys(fieldErrors).length === 0 ? undefined : fieldErrors
-}
-
-export function redirectOnAuthError(status: number, errorBody: unknown): void {
-  const apiError = readApiError(errorBody)
-  if (status === 401 || apiError.code === 'UNAUTHORIZED') {
-    redirect(routes.authSignOut)
-  }
-  if (apiError.code === 'ONBOARDING_REQUIRED') {
-    redirect(routes.onboarding)
-  }
-}
-
-export async function requireAuthenticatedApi() {
-  const client = await createApiClient()
-  if (client.status === 'unauthenticated') {
-    redirect(routes.authSignOut)
-  }
-  return client.api
 }

@@ -93,3 +93,10 @@ export type OnThisDayData =
   paths['/api/v1/memories/on-this-day']['get']['responses'][200]['content']['application/json']
 
 export type OnThisDayItem = OnThisDayData['items'][number]
+
+export type SearchScope = 'all' | 'mine' | 'shared'
+export type SearchResponseData =
+  paths['/api/v1/search']['get']['responses'][200]['content']['application/json']
+export type SearchFolderItem = SearchResponseData['folders']['items'][number]
+export type SearchMemoryItem = SearchResponseData['memories']['items'][number]
+export type SearchMatch = NonNullable<SearchMemoryItem['match']>

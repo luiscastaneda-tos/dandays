@@ -5,7 +5,9 @@ import {
   avatarUploadSchema,
   meSchema,
   onboardingBodySchema,
+  privacySchema,
   updateMeBodySchema,
+  updatePrivacyBodySchema,
   usernameAvailabilitySchema,
   usernameParamsSchema,
 } from './me.schemas'
@@ -79,6 +81,36 @@ export function createMeRoutes(controller: MeController): RouteDefinition[] {
         schema: avatarUploadSchema,
       },
       handler: ({ auth, body }) => controller.createAvatarUpload(auth.userId, body),
+    }),
+    defineRoute({
+      method: 'get',
+      path: '/me/privacy',
+      summary: 'Get privacy settings of the signed-in user',
+      tags: ['me'],
+      auth: true,
+      response: {
+        status: 200,
+        description: 'Current privacy settings and pending incoming link requests count.',
+        schema: privacySchema,
+      },
+      errors: ['ONBOARDING_REQUIRED'],
+      handler: ({ auth }) => controller.getPrivacy(auth.userId),
+    }),
+    defineRoute({
+      method: 'patch',
+      path: '/me/privacy',
+      summary: 'Update privacy settings of the signed-in user',
+      description: 'Updates findableBy, linkRequests and/or showNetwork. Send at least one field.',
+      tags: ['me'],
+      auth: true,
+      request: { body: updatePrivacyBodySchema },
+      response: {
+        status: 200,
+        description: 'Updated privacy settings.',
+        schema: privacySchema,
+      },
+      errors: ['ONBOARDING_REQUIRED'],
+      handler: ({ auth, body }) => controller.updatePrivacy(auth.userId, body),
     }),
   ]
 }

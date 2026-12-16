@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { MemoryDetailView } from '@/features/memories/components/MemoryDetailView'
 import {
+  MemoriesErrorState,
   MemoriesLoadingSkeleton,
-  MemoriesNotFoundState,
 } from '@/features/memories/components/MemoriesStates'
 import { memoriesCopy } from '@/features/memories/copy'
 import { loadMemoryDetailData } from '@/features/memories/queries'
@@ -27,21 +28,11 @@ async function MemoryDetailContent({
   const loaded = await loadMemoryDetailData(memoryId)
 
   if (loaded.status === 'not_found') {
-    return (
-      <MemoriesNotFoundState
-        title={memoriesCopy.memoryDetail.notFoundTitle}
-        description={memoriesCopy.memoryDetail.notFoundDescription}
-      />
-    )
+    notFound()
   }
 
   if (loaded.status === 'error') {
-    return (
-      <MemoriesNotFoundState
-        title={memoriesCopy.root.loadError.title}
-        description={memoriesCopy.root.loadError.description}
-      />
-    )
+    return <MemoriesErrorState />
   }
 
   return (

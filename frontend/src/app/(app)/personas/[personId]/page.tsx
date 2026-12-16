@@ -1,12 +1,10 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { Spinner } from '@/components/atoms/Spinner'
 import { appCopy } from '@/lib/app-copy'
 import { PersonProfileView } from '@/features/persons/components/PersonProfileView'
-import {
-  PersonNotFoundState,
-  PersonsErrorState,
-} from '@/features/persons/components/PersonsGridStates'
+import { PersonsErrorState } from '@/features/persons/components/PersonsGridStates'
 import { personsCopy } from '@/features/persons/copy'
 import { loadPersonDetailData } from '@/features/persons/queries'
 
@@ -20,7 +18,7 @@ async function PersonDetailContent({ params }: { params: Promise<{ personId: str
 
   switch (loaded.status) {
     case 'not_found':
-      return <PersonNotFoundState />
+      notFound()
     case 'error':
       return <PersonsErrorState />
     case 'ok':

@@ -1,6 +1,13 @@
 import type { AvatarUploadRequest } from '../../shared/storage/avatar'
 import type { SignedUpload } from '../../shared/storage/file-storage'
-import type { Me, MeService, UpdateProfileInput, UsernameAvailability } from './me.service'
+import type {
+  Me,
+  MeService,
+  UpdatePrivacyInput,
+  UpdateProfileInput,
+  UsernameAvailability,
+  UserPrivacy,
+} from './me.service'
 
 export interface OnboardingBody {
   readonly username: string
@@ -40,4 +47,9 @@ export class MeController {
 
   createAvatarUpload = (userId: string, body: AvatarUploadRequest): Promise<SignedUpload> =>
     this.service.createAvatarUpload(userId, body)
+
+  getPrivacy = (userId: string): Promise<UserPrivacy> => this.service.getPrivacy(userId)
+
+  updatePrivacy = (userId: string, body: UpdatePrivacyInput): Promise<UserPrivacy> =>
+    this.service.updatePrivacy(userId, body)
 }

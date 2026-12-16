@@ -3,11 +3,10 @@ import { authCopy } from '@/features/auth/copy'
 import {
   emailOnlySchema,
   loginSchema,
-  meetsPasswordRules,
   newPasswordFormSchema,
-  passwordRules,
   signupSchema,
 } from '@/features/auth/schemas'
+import { meetsPasswordRules, passwordRules } from '@/lib/password-rules'
 
 describe('meetsPasswordRules and passwordRules', () => {
   it('fails all rules on empty string', () => {

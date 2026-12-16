@@ -1,9 +1,5 @@
-import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import type { FieldErrors } from '@/lib/action-result'
-import { createApiClient } from '@/lib/api/client'
-import { readApiError } from '@/lib/api/errors'
-import { routes } from '@/lib/routes'
 import { memoriesCopy } from '@/features/memories/copy'
 
 const { validation } = memoriesCopy
@@ -32,7 +28,7 @@ export function toMemoryFieldErrors(invalidFields: string[]): FieldErrors | unde
 const folderNotEmptyDetailsSchema = z.object({
   error: z.object({
     details: z.object({
-      childFolderCount: z.number(),
+      folderCount: z.number(),
       memoryCount: z.number(),
     }),
   }),
@@ -42,15 +38,21 @@ export function readFolderNotEmptyDetails(
   errorBody: unknown,
 ): { childFolderCount: number; memoryCount: number } | null {
   const parsed = folderNotEmptyDetailsSchema.safeParse(errorBody)
-  return parsed.success ? parsed.data.error.details : null
+  if (!parsed.success) {
+    return null
+  }
+  return {
+    childFolderCount: parsed.data.error.details.folderCount,
+    memoryCount: parsed.data.error.details.memoryCount,
+  }
 }
 
 const planLimitDetailsSchema = z.object({
   error: z.object({
     details: z.object({
-      usedBytes: z.number(),
-      limitBytes: z.number(),
-      requestedBytes: z.number().optional(),
+      limit: z.string(),
+      used: z.number().nonnegative(),
+      max: z.number().nonnegative(),
     }),
   }),
 })
@@ -63,25 +65,7 @@ export function readPlanLimitDetails(
     return null
   }
   return {
-    usedBytes: parsed.data.error.details.usedBytes,
-    limitBytes: parsed.data.error.details.limitBytes,
+    usedBytes: parsed.data.error.details.used,
+    limitBytes: parsed.data.error.details.max,
   }
-}
-
-export function redirectOnAuthError(status: number, errorBody: unknown): void {
-  const apiError = readApiError(errorBody)
-  if (status === 401 || apiError.code === 'UNAUTHORIZED') {
-    redirect(routes.authSignOut)
-  }
-  if (apiError.code === 'ONBOARDING_REQUIRED') {
-    redirect(routes.onboarding)
-  }
-}
-
-export async function requireAuthenticatedApi() {
-  const client = await createApiClient()
-  if (client.status === 'unauthenticated') {
-    redirect(routes.authSignOut)
-  }
-  return client.api
 }

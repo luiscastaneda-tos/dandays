@@ -23,13 +23,7 @@ export type MemoryMediaAddedEvent = Extract<NotificationEvent, { type: 'memory_m
 
 export type NotificationFilter = 'all' | 'unread' | 'requests'
 export type LinkRequestStatusValue = 'pending' | 'accepted' | 'declined' | 'canceled'
-export type NotificationKind =
-  | 'invitation_received'
-  | 'invitation_accepted'
-  | 'folder_shared'
-  | 'memory_shared'
-  | 'memory_collaboration_invited'
-  | 'memory_media_added'
+export type NotificationKind = NotificationEvent['type']
 
 export interface StoredNotificationActor {
   readonly userId: string

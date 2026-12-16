@@ -4,10 +4,10 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { failure, success, type ActionResult } from '@/lib/action-result'
 import { appCopy } from '@/lib/app-copy'
-import { readApiError } from '@/lib/api/errors'
+import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
+import { readApiError, type ApiErrorCode } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
-import { redirectOnAuthError, requireAuthenticatedApi } from '@/features/persons/action-helpers'
 import { personsCopy } from '@/features/persons/copy'
 import type {
   CreatedPersonWithLink,
@@ -17,31 +17,22 @@ import type {
 
 const emailSchema = z.string().trim().pipe(z.email(personsCopy.linkErrors.emailInvalid))
 
+const LINK_ERROR_MESSAGES: Partial<Record<ApiErrorCode, string>> = {
+  CANNOT_LINK_SELF: personsCopy.linkErrors.cannotLinkSelf,
+  PERSON_ALREADY_LINKED: personsCopy.linkErrors.personAlreadyLinked,
+  USER_ALREADY_IN_PERSONS: personsCopy.linkErrors.userAlreadyInPersons,
+  LINK_REQUEST_PENDING: personsCopy.linkErrors.linkRequestPending,
+  INCOMING_LINK_REQUEST_EXISTS: personsCopy.linkErrors.incomingExists,
+  LINK_REQUESTS_PAUSED: personsCopy.linkErrors.requestsPaused,
+  LINK_REQUEST_NOT_PENDING: personsCopy.linkErrors.notPending,
+  LINK_REQUEST_LIMIT_REACHED: personsCopy.linkErrors.linkLimitReached,
+  EMAIL_INVITATION_LIMIT_REACHED: personsCopy.linkErrors.emailLimitReached,
+  EMAIL_DELIVERY_FAILED: personsCopy.linkErrors.emailDeliveryFailed,
+}
+
 function mapLinkError(errorBody: unknown): ActionResult<never> {
-  const { linkErrors } = personsCopy
   const apiError = readApiError(errorBody)
-  switch (apiError.code) {
-    case 'CANNOT_LINK_SELF':
-      return failure(linkErrors.cannotLinkSelf)
-    case 'PERSON_ALREADY_LINKED':
-      return failure(linkErrors.personAlreadyLinked)
-    case 'USER_ALREADY_IN_PERSONS':
-      return failure(linkErrors.userAlreadyInPersons)
-    case 'LINK_REQUEST_PENDING':
-      return failure(linkErrors.linkRequestPending)
-    case 'INCOMING_LINK_REQUEST_EXISTS':
-      return failure(linkErrors.incomingExists)
-    case 'LINK_REQUEST_NOT_PENDING':
-      return failure(linkErrors.notPending)
-    case 'LINK_REQUEST_LIMIT_REACHED':
-      return failure(linkErrors.linkLimitReached)
-    case 'EMAIL_INVITATION_LIMIT_REACHED':
-      return failure(linkErrors.emailLimitReached)
-    case 'EMAIL_DELIVERY_FAILED':
-      return failure(linkErrors.emailDeliveryFailed)
-    default:
-      return failure(appCopy.errors.unexpected)
-  }
+  return failure(LINK_ERROR_MESSAGES[apiError.code] ?? appCopy.errors.unexpected)
 }
 
 export async function sendLinkRequestForPersonAction(

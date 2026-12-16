@@ -5,7 +5,7 @@ import { useEffect, useReducer } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
-import { CheckIcon } from '@/components/atoms/icons'
+import { CheckIcon, LockIcon } from '@/components/atoms/icons'
 import { Spinner } from '@/components/atoms/Spinner'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { Modal } from '@/components/molecules/Modal'
@@ -108,7 +108,7 @@ export function LinkPersonModal({
       linkRequestModal.openLinkRequest(hit.linkRequestId)
       return
     }
-    if (hit.relationStatus !== 'none') {
+    if (hit.relationStatus !== 'none' || !hit.acceptsRequests) {
       return
     }
     dispatch({ type: 'select_user', user: hit })
@@ -149,17 +149,22 @@ export function LinkPersonModal({
             {error}
           </p>
         ) : hits.length === 0 ? (
-          <p className="m-0 py-3 text-center text-sm text-muted">{userSearch.empty(trimmed)}</p>
+          <div className="flex flex-col items-center gap-1 py-4 text-center">
+            <p className="m-0 text-sm font-semibold text-ink">{userSearch.emptyTitle}</p>
+            <p className="m-0 max-w-[280px] text-xs text-muted">{userSearch.emptyHint}</p>
+          </div>
         ) : (
           <ul className="m-0 flex max-h-60 list-none flex-col gap-2 overflow-y-auto p-0">
             {hits.map((hit) => {
               const selected = state.selectedUser?.id === hit.id
-              const selectable = hit.relationStatus === 'none'
+              const selectable = hit.relationStatus === 'none' && hit.acceptsRequests
               return (
                 <li key={hit.id}>
                   <UnstyledButton
                     disabled={
-                      hit.relationStatus === 'linked' || hit.relationStatus === 'outgoing_pending'
+                      hit.relationStatus === 'linked' ||
+                      hit.relationStatus === 'outgoing_pending' ||
+                      (hit.relationStatus === 'none' && !hit.acceptsRequests)
                     }
                     onClick={() => handleSelectHit(hit)}
                     className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors ${
@@ -196,6 +201,11 @@ export function LinkPersonModal({
                     ) : hit.relationStatus === 'incoming_pending' ? (
                       <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold text-primary-strong">
                         {userSearch.reviewRequest}
+                      </span>
+                    ) : !hit.acceptsRequests ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-surface-hover px-2.5 py-1 text-[11px] font-medium text-muted">
+                        <LockIcon size={11} />
+                        {userSearch.notAcceptingRequests}
                       </span>
                     ) : selected ? (
                       <CheckIcon size={18} className="flex-none text-primary" />

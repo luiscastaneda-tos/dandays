@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
+import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
 import type { FoldersRepository } from './folders.repository'
 import { FoldersService } from './folders.service'
@@ -61,7 +62,7 @@ describe('FoldersService', () => {
       createFakeStorage('avatars'),
     )
 
-    await expect(service.getById(USER_ID, FOLDER_ID)).rejects.toMatchObject({
+    await expect(service.getById(USER_ID, ACCOUNT_ID, FOLDER_ID)).rejects.toMatchObject({
       code: 'NOT_FOUND',
       status: 404,
     })
@@ -102,20 +103,28 @@ describe('FoldersService', () => {
       createdAt: '2026-12-01T00:00:00.000Z',
       updatedAt: '2026-12-01T00:00:00.000Z',
     })
+    const identityResolver: ViewerIdentityResolver = {
+      findOverridesByAccount: vi
+        .fn()
+        .mockResolvedValue(new Map([['owner-1', { nickname: 'Dieguito', avatarPath: null }]])),
+      findOverridesByUser: vi.fn().mockResolvedValue(new Map()),
+    }
     const service = new FoldersService(
       repo,
       access,
       createFakeStorage('memories'),
       createFakeStorage('avatars'),
+      identityResolver,
     )
 
-    const detail = await service.getById(USER_ID, FOLDER_ID)
+    const detail = await service.getById(USER_ID, ACCOUNT_ID, FOLDER_ID)
 
     expect(detail.breadcrumbs).toEqual([
       { id: 'f-mid', name: 'Familia' },
       { id: FOLDER_ID, name: 'Navidades' },
     ])
-    expect(detail.owner).toEqual({ userId: 'owner-1', displayName: 'Diego Martínez' })
+    expect(detail.owner).toEqual({ userId: 'owner-1', displayName: 'Dieguito' })
+    expect(repo.findById).toHaveBeenCalledWith(FOLDER_ID, false, USER_ID)
     expect(detail.viewer).toEqual({ role: 'comment', canEdit: false, canShare: false })
     expect(detail.cover?.url).toBe('https://memories.test/accounts/a/m/1.jpg')
   })

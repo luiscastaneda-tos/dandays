@@ -47,7 +47,8 @@ export function createFoldersRoutes(controller: FoldersController): RouteDefinit
         schema: folderDetailSchema,
       },
       errors: ['NOT_FOUND'],
-      handler: ({ auth, params }) => controller.getById(auth.userId, params.folderId),
+      handler: ({ auth, accountId, params }) =>
+        controller.getById(auth.userId, accountId, params.folderId),
     }),
     defineRoute({
       method: 'post',

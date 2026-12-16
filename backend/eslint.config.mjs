@@ -19,12 +19,21 @@ const timerProperties = ['globalThis', 'global'].flatMap((object) =>
 
 const timerImportPaths = TIMER_MODULES.map((name) => ({ name, message: TIMER_MESSAGE }))
 
+const dbDriverPattern = {
+  regex: '^(?:@prisma/client|@prisma/adapter-pg|pg)(?:/.*)?$',
+  message:
+    'Only src/infra and src/modules/<module>/repositories/ may touch a database driver. Declare what you need in <module>.repository.ts (an interface), implement it in repositories/, and inject it through the constructor in <module>.module.ts.',
+}
+
+const supabasePattern = {
+  regex: '^@supabase/supabase-js(?:/.*)?$',
+  message:
+    'Only src/infra may import @supabase/supabase-js. Depend on an interface in src/shared/ (such as FileStorage or AuthVerifier) and inject it through the constructor.',
+}
+
 const layerPatterns = [
-  {
-    regex: '^(?:@prisma/client|@prisma/adapter-pg|pg)(?:/.*)?$',
-    message:
-      'Only src/infra and src/modules/<module>/repositories/ may touch a database driver. Declare what you need in <module>.repository.ts (an interface), implement it in repositories/, and inject it through the constructor in <module>.module.ts.',
-  },
+  dbDriverPattern,
+  supabasePattern,
   {
     regex: '(?:^|/)generated(?:/|$)',
     message:
@@ -124,21 +133,21 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
   {
-    files: ['src/modules/**'],
+    files: ['src/shared/**'],
+    ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: timerImportPaths, patterns: [moduleExpressPattern, manualValidationPattern] },
+        {
+          paths: [...timerImportPaths, expressRouterPath],
+          patterns: [...layerPatterns, manualValidationPattern],
+        },
       ],
     },
   },
   {
-    files: [
-      'src/modules/*/*.controller.ts',
-      'src/modules/*/*.repository.ts',
-      'src/modules/*/*.routes.ts',
-      'src/modules/*/*.schemas.ts',
-    ],
+    files: ['src/modules/**'],
+    ignores: ['src/modules/*/repositories/**', 'src/modules/*/*.module.ts', '**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -150,7 +159,41 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/modules/*/*.service.ts'],
+    files: ['src/modules/*/repositories/**'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: timerImportPaths,
+          patterns: [supabasePattern, moduleExpressPattern, manualValidationPattern],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/modules/*/*.module.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: timerImportPaths,
+          patterns: [
+            dbDriverPattern,
+            supabasePattern,
+            moduleExpressPattern,
+            manualValidationPattern,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/modules/*/*.service.ts',
+      'src/modules/*/*.presenter.ts',
+      'src/modules/*/*.types.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -167,7 +210,14 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/shared/http/**', 'src/app.ts'],
+    files: ['src/shared/http/**'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: timerImportPaths, patterns: [...layerPatterns] }],
+    },
+  },
+  {
+    files: ['src/app.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: timerImportPaths }],
     },
@@ -176,8 +226,14 @@ export default defineConfig(
     files: ['src/shared/time/**'],
     rules: {
       'no-restricted-globals': 'off',
-      'no-restricted-properties': 'off',
-      'no-restricted-imports': 'off',
+      'no-restricted-properties': ['error', openApiProperty],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [expressRouterPath],
+          patterns: [...layerPatterns, manualValidationPattern],
+        },
+      ],
     },
   },
   eslintConfigPrettier,

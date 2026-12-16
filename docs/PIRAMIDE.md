@@ -32,16 +32,12 @@ Se invierte el esfuerzo de abajo hacia arriba.
 
 ## Cómo lo aplicamos
 
-- **Reglas como linter**, por ejemplo:
-  - Prohibido cualquier comentario en el código.
-  - Máximo 3 `useState` por componente o hook en frontend (`local/max-use-state`: si hay más de 3 estados, usar `useReducer` o dividir la responsabilidad).
-  - Reducers siempre en su archivo dedicado `*.reducer.ts` (`local/reducer-in-dedicated-file`).
-  - Prohibido pasar objetos literales sin memoizar (`value={{ ... }}`) a un Context, `useEffect` sin arreglo de dependencias y render condicional con `&&` en JSX (`no-restricted-syntax`).
-  - Cero controles HTML interactivos crudos en `features/` y `app/` (`local/no-raw-controls`: obliga a pasar por `src/components/` — `Input`, `DateField`, `Select`, `SearchInput`, `Textarea`, `Button`, `IconButton`, `Chip`, `UnstyledButton` — permitiendo solo `<input type="hidden|file">` y `<a target="_blank"|download>`).
-  - Un módulo no importa los internos de otro.
-  - Los services no importan Prisma ni Express.
+- **Reglas como linter, tipos y tests de invariantes**, por ejemplo:
+  - Prohibido cualquier comentario en el código (`local/no-comments`, `noInlineConfig: true`).
+  - **Backend (`backend/eslint.config.mjs`):** un módulo no importa internos de otro (`local/module-boundaries`); Prisma, `@prisma/*`, `src/generated/`, `src/infra/` y `@supabase/supabase-js` quedan aislados a infraestructura/repositorios en todos los archivos de `src/modules/**` y `src/shared/**`; services, presenters y types no importan Express ni `*.schemas.ts`; `setTimeout`/`setInterval` solo en `src/shared/time/**` (manteniendo el resto de restricciones activas).
+  - **Tests de invariantes en backend:** `prisma-rls.test.ts` verifica offline que toda tabla en `schema.prisma` tenga `ENABLE ROW LEVEL SECURITY` y ninguna migración contenga `CREATE POLICY` ni `DISABLE ROW LEVEL SECURITY`; `openapi-sync.test.ts` verifica que `backend/openapi.json` coincida exactamente con `openApiDocument` generado en memoria.
+  - **Frontend (`frontend/eslint.config.mjs`):** máximo 3 `useState` por componente o hook (`local/max-use-state`); reducers en `*.reducer.ts` (`local/reducer-in-dedicated-file`); cero controles HTML interactivos crudos fuera de `src/components/` (`local/no-raw-controls`); `src/components/` protegido por allowlist (`hooks/useDismissibleLayer` y `lib/initials`); fronteras de SDK (`openapi-fetch` solo en `src/lib/api/`, `@supabase/*` solo en `src/lib/supabase/`, cliente browser solo en `src/lib/supabase/` y `AuthStateListener`); `import 'server-only'` en clientes de servidor y queries; códigos de error tipados desde OpenAPI (`ApiErrorCode` en `lib/api/errors.ts`); sin `value={{ ... }}` sin memoizar en contextos, `useEffect` sin dependencias ni `&&` condicional en JSX (`no-restricted-syntax`); `@typescript-eslint/no-unused-vars` y `no-unused-expressions` como error.
   - Prohibido `any`, promesas sin `await` (`no-floating-promises`) y `switch` incompletos (`switch-exhaustiveness-check`) tanto en backend como en frontend.
-  - `setTimeout`/`setInterval` solo en ubicaciones permitidas (en serverless un timer puede morir al terminar la respuesta).
   - Formato con Prettier.
 - **Revisores** (`.claude/agents/`), ambos solo de lectura; el usuario aprueba cada recomendación:
   1. `code-reviewer` revisa con criterio: SOLID, responsabilidad única, reglas del dominio. Marca los hallazgos que se repiten.

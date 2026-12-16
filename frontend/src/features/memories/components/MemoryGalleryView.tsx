@@ -339,7 +339,7 @@ export function MemoryGalleryView({ memory, initialMedia, activePhotoId }: Memor
         activeMediaId={selecting ? null : activePhotoId}
         memoryId={memory.id}
         folderId={memory.folder.id}
-        folderName={memory.breadcrumbs.at(-1)?.name ?? memory.folder.name}
+        folderName={memory.breadcrumbs.at(-1)?.name ?? memory.folder.name ?? ''}
         isOwner={isOwner}
         onSelect={openLightbox}
         onClose={closeLightbox}

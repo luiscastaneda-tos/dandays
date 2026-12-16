@@ -3,9 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { failure, success, type ActionResult } from '@/lib/action-result'
 import { appCopy } from '@/lib/app-copy'
+import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
-import { redirectOnAuthError, requireAuthenticatedApi } from '@/features/memories/action-helpers'
 import { memoriesCopy } from '@/features/memories/copy'
 import type {
   CommentItem,
@@ -15,6 +15,8 @@ import type {
   LikesListData,
   MemoriesListData,
   MemoryAccessData,
+  SearchResponseData,
+  SearchScope,
   ShareCandidate,
   SharedByOwnerData,
   SharedGroupsData,
@@ -362,6 +364,33 @@ export async function listTimelinePageAction(input: {
       redirectOnAuthError(result.response.status, result.error)
     }
     return failure(memoriesCopy.toasts.loadMoreFailed)
+  }
+  return success(result.data)
+}
+
+export async function searchMemoriesAction(input: {
+  query: string
+  scope: SearchScope
+  cursor?: string
+}): Promise<ActionResult<SearchResponseData>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.GET('/api/v1/search', {
+      params: {
+        query: {
+          q: input.query,
+          scope: input.scope,
+          limit: 20,
+          ...(input.cursor !== undefined ? { cursor: input.cursor } : {}),
+        },
+      },
+    }),
+  )
+  if (result === null || result.data === undefined) {
+    if (result !== null) {
+      redirectOnAuthError(result.response.status, result.error)
+    }
+    return failure(memoriesCopy.search.errorDescription)
   }
   return success(result.data)
 }

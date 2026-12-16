@@ -150,3 +150,119 @@ export function walkInheritedFolderPeople<T extends FolderInheritanceNode>(
   }
   return { people, firstMatchingFolder }
 }
+
+export type OwnFolderAccessMode = 'private' | 'shared' | 'inherited'
+
+export interface OwnFolderAccessSummary {
+  readonly mode: OwnFolderAccessMode
+  readonly inheritsAccess: boolean
+  readonly peopleCount: number
+  readonly preview: readonly StoredGrantPreviewPerson[]
+}
+
+export function summarizeOwnFolderAccess<T extends FolderInheritanceNode>(
+  folderIds: readonly string[],
+  folderById: ReadonlyMap<string, T>,
+  grantsByFolder: ReadonlyMap<string, ReadonlyMap<string, StoredGrantPreviewPerson>>,
+): Map<string, OwnFolderAccessSummary> {
+  const result = new Map<string, OwnFolderAccessSummary>()
+  for (const folderId of folderIds) {
+    const folder = folderById.get(folderId)
+    if (folder === undefined) {
+      continue
+    }
+    const directPeople = grantsByFolder.get(folderId)
+    const combined = new Map<string, StoredGrantPreviewPerson>(directPeople ?? [])
+    const hasDirect = (directPeople?.size ?? 0) > 0
+    let hasInherited = false
+    if (folder.inheritsAccess) {
+      const inherited = walkInheritedFolderPeople(
+        folder.parentId,
+        folderById,
+        grantsByFolder,
+        new Set([folderId]),
+      )
+      if (inherited.people.size > 0) {
+        hasInherited = true
+        for (const [personId, preview] of inherited.people) {
+          if (!combined.has(personId)) {
+            combined.set(personId, preview)
+          }
+        }
+      }
+    }
+    const mode: OwnFolderAccessMode = hasDirect ? 'shared' : hasInherited ? 'inherited' : 'private'
+    const allPeople = [...combined.values()]
+    result.set(folderId, {
+      mode,
+      inheritsAccess: folder.inheritsAccess,
+      peopleCount: allPeople.length,
+      preview: allPeople.slice(0, 3),
+    })
+  }
+  return result
+}
+
+export type OwnMemoryAccessMode = 'private' | 'shared' | 'inherited' | 'collab'
+
+export interface OwnMemoryAccessSummary {
+  readonly mode: OwnMemoryAccessMode
+  readonly peopleCount: number
+  readonly preview: readonly StoredGrantPreviewPerson[]
+}
+
+export function summarizeOwnMemoryAccess<T extends FolderInheritanceNode>(
+  memories: readonly { readonly id: string; readonly folderId: string }[],
+  folderById: ReadonlyMap<string, T>,
+  folderPeople: ReadonlyMap<string, ReadonlyMap<string, StoredGrantPreviewPerson>>,
+  memoryGrants: readonly (GrantWithPeople & {
+    readonly memoryId: string | null
+    readonly level: 'comment' | 'contribute'
+  })[],
+): Map<string, OwnMemoryAccessSummary> {
+  const grantsByMemory = new Map<string, (typeof memoryGrants)[number][]>()
+  for (const grant of memoryGrants) {
+    if (grant.memoryId === null) {
+      continue
+    }
+    const bucket = grantsByMemory.get(grant.memoryId) ?? []
+    bucket.push(grant)
+    grantsByMemory.set(grant.memoryId, bucket)
+  }
+  const result = new Map<string, OwnMemoryAccessSummary>()
+  for (const memory of memories) {
+    const combined = new Map<string, StoredGrantPreviewPerson>()
+    let hasCollab = false
+    let hasDirect = false
+    for (const grant of grantsByMemory.get(memory.id) ?? []) {
+      hasDirect = true
+      if (grant.level === 'contribute') {
+        hasCollab = true
+      }
+      for (const entry of extractGrantPeople(grant)) {
+        combined.set(entry.id, entry.preview)
+      }
+    }
+    const inherited = walkInheritedFolderPeople(memory.folderId, folderById, folderPeople)
+    const hasInherited = inherited.people.size > 0
+    for (const [personId, preview] of inherited.people) {
+      if (!combined.has(personId)) {
+        combined.set(personId, preview)
+      }
+    }
+    const mode: OwnMemoryAccessMode = hasCollab
+      ? 'collab'
+      : hasDirect
+        ? 'shared'
+        : hasInherited
+          ? 'inherited'
+          : 'private'
+    const values = [...combined.values()]
+    result.set(memory.id, {
+      mode,
+      peopleCount: values.length,
+      preview: values.slice(0, 3),
+    })
+  }
+  return result
+}

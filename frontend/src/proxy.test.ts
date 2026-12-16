@@ -52,6 +52,22 @@ describe('proxy route protection', () => {
     },
   )
 
+  it('honors a safe ?next= destination when an authenticated user visits /entrar', async () => {
+    refreshSessionMock.mockResolvedValueOnce({
+      response: NextResponse.next(),
+      isAuthenticated: true,
+    })
+    const safeRedirect = await proxy(requestFor('/entrar?next=%2Frecuerdos%2F123'))
+    expect(safeRedirect.headers.get('location')).toBe('http://localhost:3000/recuerdos/123')
+
+    refreshSessionMock.mockResolvedValueOnce({
+      response: NextResponse.next(),
+      isAuthenticated: true,
+    })
+    const unsafeRedirect = await proxy(requestFor('/entrar?next=%2F%2Fevil.test'))
+    expect(unsafeRedirect.headers.get('location')).toBe('http://localhost:3000/')
+  })
+
   it('redirects anonymous visitors of /nueva-contrasena to /enlace-vencido', async () => {
     refreshSessionMock.mockResolvedValueOnce({
       response: NextResponse.next(),
@@ -65,15 +81,30 @@ describe('proxy route protection', () => {
     expect(await proxy(requestFor(routes.newPassword))).toBe(authedResponse)
   })
 
-  it.each(['/', '/bienvenida', '/carpetas/123', '/auth'])(
-    'protects route %s by redirecting anonymous users to login',
+  it('redirects anonymous visitors of home to plain login without next', async () => {
+    refreshSessionMock.mockResolvedValueOnce({
+      response: NextResponse.next(),
+      isAuthenticated: false,
+    })
+    const anon = await proxy(requestFor('/'))
+    expect(anon.headers.get('location')).toBe('http://localhost:3000/entrar')
+
+    const authedResponse = NextResponse.next()
+    refreshSessionMock.mockResolvedValueOnce({ response: authedResponse, isAuthenticated: true })
+    expect(await proxy(requestFor('/'))).toBe(authedResponse)
+  })
+
+  it.each(['/bienvenida', '/recuerdos/123?foto=abc', '/auth'])(
+    'protects route %s by redirecting anonymous users to login with ?next=',
     async (path) => {
       refreshSessionMock.mockResolvedValueOnce({
         response: NextResponse.next(),
         isAuthenticated: false,
       })
       const anon = await proxy(requestFor(path))
-      expect(anon.headers.get('location')).toBe('http://localhost:3000/entrar')
+      expect(anon.headers.get('location')).toBe(
+        `http://localhost:3000/entrar?next=${encodeURIComponent(path)}`,
+      )
 
       const authedResponse = NextResponse.next()
       refreshSessionMock.mockResolvedValueOnce({ response: authedResponse, isAuthenticated: true })

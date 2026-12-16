@@ -79,76 +79,81 @@ function parseRow(row: {
 }): ParsedNotificationRow | null {
   const createdAt = row.createdAt.toISOString()
   const readAt = row.readAt === null ? null : row.readAt.toISOString()
-  if (row.type === 'invitation_received') {
-    const parsed = invitationReceivedPayloadSchema.safeParse(row.payload)
-    if (!parsed.success) {
-      return null
+  switch (row.type) {
+    case 'invitation_received': {
+      const parsed = invitationReceivedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'invitation_received',
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        linkRequestId: parsed.data.linkRequestId,
+      }
     }
-    return {
-      id: row.id,
-      type: 'invitation_received',
-      createdAt,
-      readAt,
-      actorUserId: parsed.data.actorUserId,
-      linkRequestId: parsed.data.linkRequestId,
+    case 'invitation_accepted': {
+      const parsed = invitationAcceptedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'invitation_accepted',
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        personId: parsed.data.personId,
+      }
     }
-  }
-  if (row.type === 'invitation_accepted') {
-    const parsed = invitationAcceptedPayloadSchema.safeParse(row.payload)
-    if (!parsed.success) {
-      return null
+    case 'folder_shared': {
+      const parsed = folderSharedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'folder_shared',
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        folderId: parsed.data.folderId,
+      }
     }
-    return {
-      id: row.id,
-      type: 'invitation_accepted',
-      createdAt,
-      readAt,
-      actorUserId: parsed.data.actorUserId,
-      personId: parsed.data.personId,
+    case 'memory_media_added': {
+      const parsed = memoryMediaAddedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'memory_media_added',
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        memoryId: parsed.data.memoryId,
+        photos: parsed.data.photos,
+        videos: parsed.data.videos,
+        audios: parsed.data.audios,
+      }
     }
-  }
-  if (row.type === 'folder_shared') {
-    const parsed = folderSharedPayloadSchema.safeParse(row.payload)
-    if (!parsed.success) {
-      return null
+    case 'memory_shared':
+    case 'memory_collaboration_invited': {
+      const parsed = memorySharedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: row.type,
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        memoryId: parsed.data.memoryId,
+      }
     }
-    return {
-      id: row.id,
-      type: 'folder_shared',
-      createdAt,
-      readAt,
-      actorUserId: parsed.data.actorUserId,
-      folderId: parsed.data.folderId,
-    }
-  }
-  if (row.type === 'memory_media_added') {
-    const parsed = memoryMediaAddedPayloadSchema.safeParse(row.payload)
-    if (!parsed.success) {
-      return null
-    }
-    return {
-      id: row.id,
-      type: 'memory_media_added',
-      createdAt,
-      readAt,
-      actorUserId: parsed.data.actorUserId,
-      memoryId: parsed.data.memoryId,
-      photos: parsed.data.photos,
-      videos: parsed.data.videos,
-      audios: parsed.data.audios,
-    }
-  }
-  const parsed = memorySharedPayloadSchema.safeParse(row.payload)
-  if (!parsed.success) {
-    return null
-  }
-  return {
-    id: row.id,
-    type: row.type,
-    createdAt,
-    readAt,
-    actorUserId: parsed.data.actorUserId,
-    memoryId: parsed.data.memoryId,
   }
 }
 
@@ -393,55 +398,59 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     foldersById: ReadonlyMap<string, string>,
     memoriesById: ReadonlyMap<string, string>,
   ): StoredNotificationTarget {
-    if (row.type === 'invitation_received') {
-      const request = requestsById.get(row.linkRequestId)
-      if (request === undefined) {
+    switch (row.type) {
+      case 'invitation_received': {
+        const request = requestsById.get(row.linkRequestId)
+        if (request === undefined) {
+          return {
+            kind: 'link_request',
+            linkRequestId: row.linkRequestId,
+            status: 'canceled',
+            personRelationship: null,
+            personNickname: null,
+          }
+        }
         return {
           kind: 'link_request',
           linkRequestId: row.linkRequestId,
-          status: 'canceled',
-          personRelationship: null,
-          personNickname: null,
+          status: request.status,
+          personRelationship: request.person.relationship,
+          personNickname: request.person.nickname,
         }
       }
-      return {
-        kind: 'link_request',
-        linkRequestId: row.linkRequestId,
-        status: request.status,
-        personRelationship: request.person.relationship,
-        personNickname: request.person.nickname,
+      case 'invitation_accepted': {
+        const person = personsById.get(row.personId)
+        return {
+          kind: 'person',
+          personId: row.personId,
+          personDisplayName:
+            person === undefined
+              ? null
+              : (person.nickname ?? person.linkedUser?.displayName ?? null),
+        }
       }
-    }
-    if (row.type === 'invitation_accepted') {
-      const person = personsById.get(row.personId)
-      return {
-        kind: 'person',
-        personId: row.personId,
-        personDisplayName:
-          person === undefined ? null : (person.nickname ?? person.linkedUser?.displayName ?? null),
-      }
-    }
-    if (row.type === 'folder_shared') {
-      return {
-        kind: 'folder',
-        folderId: row.folderId,
-        folderName: foldersById.get(row.folderId) ?? null,
-      }
-    }
-    if (row.type === 'memory_media_added') {
-      return {
-        kind: 'memory_media',
-        memoryId: row.memoryId,
-        memoryTitle: memoriesById.get(row.memoryId) ?? null,
-        photos: row.photos,
-        videos: row.videos,
-        audios: row.audios,
-      }
-    }
-    return {
-      kind: 'memory',
-      memoryId: row.memoryId,
-      memoryTitle: memoriesById.get(row.memoryId) ?? null,
+      case 'folder_shared':
+        return {
+          kind: 'folder',
+          folderId: row.folderId,
+          folderName: foldersById.get(row.folderId) ?? null,
+        }
+      case 'memory_media_added':
+        return {
+          kind: 'memory_media',
+          memoryId: row.memoryId,
+          memoryTitle: memoriesById.get(row.memoryId) ?? null,
+          photos: row.photos,
+          videos: row.videos,
+          audios: row.audios,
+        }
+      case 'memory_shared':
+      case 'memory_collaboration_invited':
+        return {
+          kind: 'memory',
+          memoryId: row.memoryId,
+          memoryTitle: memoriesById.get(row.memoryId) ?? null,
+        }
     }
   }
 }

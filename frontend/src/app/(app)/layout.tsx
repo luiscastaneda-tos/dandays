@@ -15,6 +15,7 @@ import { GlobalAcceptLinkRequestDialog } from '@/features/persons/components/Glo
 import { ProfileGate } from '@/features/profile/components/ProfileGate'
 import { LinkRequestModalProvider } from '@/providers/LinkRequestModalProvider'
 import { NotificationsProvider } from '@/providers/NotificationsProvider'
+import { TimezoneSync } from '@/providers/TimezoneSync'
 
 async function ProtectedShell({ children }: { children: ReactNode }) {
   const cookieStore = await cookies()
@@ -33,6 +34,7 @@ async function ProtectedShell({ children }: { children: ReactNode }) {
             {children}
           </AppNavigationShell>
           <GlobalAcceptLinkRequestDialog />
+          <TimezoneSync />
         </LinkRequestModalProvider>
       </NotificationsProvider>
     </ProfileGate>

@@ -7,6 +7,8 @@ import {
   listPersonsQuerySchema,
   personParamsSchema,
   personSchema,
+  personsGraphQuerySchema,
+  personsGraphSchema,
   personsListSchema,
   updatePersonBodySchema,
   upcomingBirthdaysQuerySchema,
@@ -65,6 +67,24 @@ export function createPersonsRoutes(controller: PersonsController): RouteDefinit
         schema: upcomingBirthdaysSchema,
       },
       handler: ({ accountId, query }) => controller.upcomingBirthdays(accountId, query),
+    }),
+    defineRoute({
+      method: 'get',
+      path: '/persons/graph',
+      summary: 'Get one-layer network graph of persons in the active account',
+      description:
+        'Returns up to 150 persons and mutual links between linked persons who both allow showing their network. Never exposes people outside the active account.',
+      tags: ['persons'],
+      auth: true,
+      account: true,
+      request: { query: personsGraphQuerySchema },
+      response: {
+        status: 200,
+        description: 'Network graph of persons.',
+        schema: personsGraphSchema,
+      },
+      errors: ['NOT_FOUND'],
+      handler: ({ auth, accountId, query }) => controller.getGraph(auth.userId, accountId, query),
     }),
     defineRoute({
       method: 'get',

@@ -4,6 +4,8 @@ import type {
   ListPersonsQuery,
   ListPersonsResult,
   Person,
+  PersonsGraph,
+  PersonsGraphQuery,
   PersonsService,
   UpcomingBirthdayItem,
   UpcomingBirthdaysQuery,
@@ -29,6 +31,12 @@ export class PersonsController {
     query: UpcomingBirthdaysQuery,
   ): Promise<{ readonly items: readonly UpcomingBirthdayItem[] }> =>
     this.service.upcomingBirthdays(accountId, query)
+
+  getGraph = (
+    callerUserId: string,
+    accountId: string,
+    query: PersonsGraphQuery,
+  ): Promise<PersonsGraph> => this.service.getGraph(callerUserId, accountId, query)
 
   getById = (accountId: string, personId: string): Promise<Person> =>
     this.service.getById(accountId, personId)

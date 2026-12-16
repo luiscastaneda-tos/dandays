@@ -51,7 +51,11 @@ export interface StoredListCoverOptionsResult {
 
 export interface FoldersRepository {
   listChildren(params: ListFolderChildrenParams): Promise<readonly StoredFolderItem[]>
-  findById(folderId: string, includeOwnerAccess: boolean): Promise<StoredFolderItem | null>
+  findById(
+    folderId: string,
+    includeOwnerAccess: boolean,
+    viewerUserId?: string,
+  ): Promise<StoredFolderItem | null>
   findAccountOwner(accountId: string): Promise<FolderOwnerSummary | null>
   create(params: CreateFolderParams): Promise<CreateFolderOutcome>
   update(params: UpdateFolderParams): Promise<UpdateFolderOutcome>

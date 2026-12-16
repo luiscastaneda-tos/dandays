@@ -21,28 +21,33 @@ type NotificationRowProps = {
 
 function buildBodyText(item: NotificationItem): string {
   const { items } = notificationsCopy
-  if (item.target.kind === 'link_request') {
-    return item.target.theirLabel !== null
-      ? items.invitationReceivedWithLabel(item.target.theirLabel)
-      : items.invitationReceivedPlain
+  switch (item.target.kind) {
+    case 'link_request':
+      return item.target.theirLabel !== null
+        ? items.invitationReceivedWithLabel(item.target.theirLabel)
+        : items.invitationReceivedPlain
+    case 'person':
+      return item.target.personDisplayName !== null
+        ? items.invitationAcceptedWithName(item.target.personDisplayName)
+        : items.invitationAcceptedPlain
+    case 'folder':
+      return items.folderSharedWithName(item.target.folderName)
+    case 'memory':
+      switch (item.type) {
+        case 'memory_collaboration_invited':
+          return items.memoryCollabWithTitle(item.target.memoryTitle)
+        case 'memory_shared':
+        case 'invitation_received':
+        case 'invitation_accepted':
+        case 'folder_shared':
+        case 'memory_media_added':
+          return items.memorySharedWithTitle(item.target.memoryTitle)
+      }
+    case 'memory_media':
+      return items.mediaAddedWithTitle(describeAddedMedia(item.target), item.target.memoryTitle)
+    case 'unavailable':
+      return items.targetUnavailable
   }
-  if (item.target.kind === 'person') {
-    return item.target.personDisplayName !== null
-      ? items.invitationAcceptedWithName(item.target.personDisplayName)
-      : items.invitationAcceptedPlain
-  }
-  if (item.target.kind === 'folder') {
-    return items.folderSharedWithName(item.target.folderName)
-  }
-  if (item.target.kind === 'memory') {
-    return item.type === 'memory_collaboration_invited'
-      ? items.memoryCollabWithTitle(item.target.memoryTitle)
-      : items.memorySharedWithTitle(item.target.memoryTitle)
-  }
-  if (item.target.kind === 'memory_media') {
-    return items.mediaAddedWithTitle(describeAddedMedia(item.target), item.target.memoryTitle)
-  }
-  return items.targetUnavailable
 }
 
 function resolvedStatusLabel(status: 'accepted' | 'declined' | 'canceled'): string {

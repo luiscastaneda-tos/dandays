@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
+import { LockIcon } from '@/components/atoms/icons'
 import { Spinner } from '@/components/atoms/Spinner'
 import { SearchInput } from '@/components/molecules/SearchInput'
 import { appCopy } from '@/lib/app-copy'
@@ -172,7 +173,10 @@ export function UserSearchPanel({ onNavigate }: { onNavigate: () => void }) {
           {error}
         </p>
       ) : hits.length === 0 ? (
-        <p className="m-0 py-4 text-center text-sm text-muted">{userSearch.empty(trimmed)}</p>
+        <div className="flex flex-col items-center gap-1 py-5 text-center">
+          <p className="m-0 text-sm font-semibold text-ink">{userSearch.emptyTitle}</p>
+          <p className="m-0 max-w-[280px] text-xs text-muted">{userSearch.emptyHint}</p>
+        </div>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
           {hits.map((hit) => {
@@ -233,6 +237,11 @@ export function UserSearchPanel({ onNavigate }: { onNavigate: () => void }) {
                   >
                     {userSearch.incomingPending} · {userSearch.reviewRequest}
                   </Button>
+                ) : !hit.acceptsRequests ? (
+                  <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-surface-hover px-3 py-1.5 text-xs font-medium text-muted">
+                    <LockIcon size={12} />
+                    {userSearch.notAcceptingRequests}
+                  </span>
                 ) : (
                   <Button
                     variant="secondary"

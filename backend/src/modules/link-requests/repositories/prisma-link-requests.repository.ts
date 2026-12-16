@@ -49,7 +49,7 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
           }),
           tx.user.findUnique({
             where: { id: params.targetUserId },
-            select: { id: true, username: true, displayName: true },
+            select: { id: true, username: true, displayName: true, acceptsLinkRequests: true },
           }),
         ])
         if (person === null) {
@@ -67,6 +67,7 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
           params.accountId,
           params.targetUserId,
           params.personId,
+          targetUser.acceptsLinkRequests,
           params.since,
           params.dailyPairLimit,
         )
@@ -94,7 +95,11 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
           status: 'created',
           pendingLink: {
             linkRequestId: created.id,
-            toUser: targetUser,
+            toUser: {
+              id: targetUser.id,
+              username: targetUser.username,
+              displayName: targetUser.displayName,
+            },
             sentAt: created.createdAt.toISOString(),
           },
         }
@@ -117,7 +122,7 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
       return await this.prisma.$transaction(async (tx): Promise<CreatePersonAndLinkOutcome> => {
         const targetUser = await tx.user.findUnique({
           where: { id: params.targetUserId },
-          select: { id: true, username: true, displayName: true },
+          select: { id: true, username: true, displayName: true, acceptsLinkRequests: true },
         })
         if (targetUser === null) {
           return { status: 'target_user_not_found' }
@@ -136,6 +141,7 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
           params.accountId,
           params.targetUserId,
           null,
+          targetUser.acceptsLinkRequests,
           params.since,
           params.dailyPairLimit,
         )
@@ -185,7 +191,11 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
             displayName: resolvedNickname,
             pendingLink: {
               linkRequestId: created.id,
-              toUser: targetUser,
+              toUser: {
+                id: targetUser.id,
+                username: targetUser.username,
+                displayName: targetUser.displayName,
+              },
               sentAt: created.createdAt.toISOString(),
             },
           },
@@ -433,12 +443,14 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
     accountId: string,
     targetUserId: string,
     personId: string | null,
+    targetAcceptsRequests: boolean,
     since: Date,
     dailyPairLimit: number,
   ): Promise<
     | { readonly status: 'user_already_in_persons' }
     | { readonly status: 'incoming_exists'; readonly linkRequestId: string }
     | { readonly status: 'link_request_pending' }
+    | { readonly status: 'requests_paused' }
     | { readonly status: 'daily_limit_reached' }
     | null
   > {
@@ -478,6 +490,9 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
     }
     if (outgoingByAccount !== null || outgoingByPerson !== null) {
       return { status: 'link_request_pending' }
+    }
+    if (!targetAcceptsRequests) {
+      return { status: 'requests_paused' }
     }
     if (recentCount >= dailyPairLimit) {
       return { status: 'daily_limit_reached' }

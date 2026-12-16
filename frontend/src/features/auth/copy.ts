@@ -36,6 +36,7 @@ export const authCopy = {
     noAccount: '¿Aún no tienes cuenta?',
     signupLink: 'Regístrate',
     oauthFailed: 'No pudimos entrar con esa cuenta. Intenta de nuevo o usa tu correo.',
+    redirectNotice: 'Inicia sesión para ver el enlace que abriste. Al entrar te llevamos ahí.',
     showcase: {
       christmasTitle: 'Navidad en casa de la abuela',
       christmasMeta: 'Familia · 24 dic 2023',

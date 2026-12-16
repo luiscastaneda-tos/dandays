@@ -1,8 +1,34 @@
+export type MemoriesSearchScopeParam = 'mios' | 'compartidos'
+
 export const routes = {
   home: '/',
   persons: '/personas',
+  personsWithTag: (tagId?: string) => {
+    if (tagId === undefined || tagId === '') {
+      return '/personas'
+    }
+    const params = new URLSearchParams({ tag: tagId })
+    return `/personas?${params.toString()}`
+  },
+  personsNetwork: (tagId?: string, personId?: string) => {
+    const params = new URLSearchParams({ vista: 'red' })
+    if (tagId !== undefined && tagId !== '') {
+      params.set('tag', tagId)
+    }
+    if (personId !== undefined && personId !== '') {
+      params.set('persona', personId)
+    }
+    return `/personas?${params.toString()}`
+  },
   personDetail: (personId: string) => `/personas/${personId}`,
   memories: '/recuerdos',
+  memoriesSearch: (q: string, en?: MemoriesSearchScopeParam) => {
+    const params = new URLSearchParams({ q })
+    if (en !== undefined) {
+      params.set('en', en)
+    }
+    return `/recuerdos?${params.toString()}`
+  },
   sharedMemories: '/recuerdos/compartidos',
   sharedByOwner: (userId: string) => `/recuerdos/compartidos/${userId}`,
   folderDetail: (folderId: string) => `/recuerdos/ramas/${folderId}`,
@@ -16,6 +42,7 @@ export const routes = {
   accountHelp: '/cuenta/ayuda',
   accountFeedback: '/cuenta/comentarios',
   login: '/entrar',
+  loginWithNext: (next: string) => `/entrar?next=${encodeURIComponent(next)}`,
   signup: '/crear-cuenta',
   resetRequest: '/restaurar-contrasena',
   newPassword: '/nueva-contrasena',
@@ -32,6 +59,12 @@ export const publicRoutes: readonly string[] = [routes.linkExpired]
 
 export const publicRoutePrefixes: readonly string[] = ['/auth/']
 
+const BLOCKED_REDIRECT_PATHS: readonly string[] = [
+  routes.authSignOut,
+  routes.linkExpired,
+  ...guestOnlyRoutes,
+]
+
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 const LOCAL_ORIGIN = 'http://local'
 
@@ -44,11 +77,26 @@ export function toSafeRedirectPath(candidate: string | null, fallback: string = 
   }
   try {
     const resolved = new URL(candidate, LOCAL_ORIGIN)
-    if (resolved.origin !== LOCAL_ORIGIN || resolved.pathname === routes.authSignOut) {
+    const isBlockedPrefix = publicRoutePrefixes.some((prefix) =>
+      resolved.pathname.startsWith(prefix),
+    )
+    if (
+      resolved.origin !== LOCAL_ORIGIN ||
+      isBlockedPrefix ||
+      BLOCKED_REDIRECT_PATHS.includes(resolved.pathname)
+    ) {
       return fallback
     }
     return `${resolved.pathname}${resolved.search}${resolved.hash}`
   } catch {
     return fallback
   }
+}
+
+export function extractSafeNextPath(candidate: string | null): string | null {
+  const safe = toSafeRedirectPath(candidate, '')
+  if (safe === '' || safe === routes.home || safe === routes.newPassword) {
+    return null
+  }
+  return safe
 }

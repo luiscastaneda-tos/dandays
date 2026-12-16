@@ -3,6 +3,7 @@ import {
   expandInheritingFolders,
   type FolderInheritanceNode,
 } from '../../../infra/prisma-access-summary'
+import { findFolderAutoCovers } from '../../../infra/prisma-folder-covers'
 import { summarizeMemoryMedia } from '../../../shared/storage/media-rules'
 import type { SharedRepository } from '../shared.repository'
 import type {
@@ -27,6 +28,7 @@ interface ComputedAccountShare {
     readonly sortMs: number
   }[]
   readonly folderSortMs: ReadonlyMap<string, number>
+  readonly visibleChildCounts: ReadonlyMap<string, number>
 }
 
 function formatDateOnly(date: Date | null): string | null {
@@ -273,6 +275,15 @@ export class PrismaSharedRepository implements SharedRepository {
       const accountFolders = foldersByAccount.get(person.accountId) ?? []
       const folderById = new Map(accountFolders.map((folder) => [folder.id, folder]))
       const allAccessibleFolders = expandInheritingFolders(grantedFolderIds, accountFolders)
+      const visibleChildCounts = new Map<string, number>()
+      for (const folderId of allAccessibleFolders) {
+        const node = folderById.get(folderId)
+        if (node?.parentId !== null && node?.parentId !== undefined) {
+          if (allAccessibleFolders.has(node.parentId)) {
+            visibleChildCounts.set(node.parentId, (visibleChildCounts.get(node.parentId) ?? 0) + 1)
+          }
+        }
+      }
 
       const topFolderIds: string[] = []
       for (const folderId of grantedFolderIds) {
@@ -319,6 +330,7 @@ export class PrismaSharedRepository implements SharedRepository {
         topFolderIds,
         directMemories,
         folderSortMs,
+        visibleChildCounts,
       })
     }
 
@@ -390,19 +402,7 @@ export class PrismaSharedRepository implements SharedRepository {
               id: true,
               name: true,
               coverMedia: { select: { id: true, storageKey: true, status: true, kind: true } },
-              _count: { select: { memories: true, children: true } },
-              memories: {
-                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-                take: 1,
-                select: {
-                  media: {
-                    where: { status: 'ready', kind: 'photo' },
-                    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-                    take: 1,
-                    select: { id: true, storageKey: true },
-                  },
-                },
-              },
+              _count: { select: { memories: true } },
             },
           }),
       memoryIds.length === 0
@@ -418,7 +418,6 @@ export class PrismaSharedRepository implements SharedRepository {
               place: true,
               coverMediaId: true,
               createdAt: true,
-              folder: { select: { name: true } },
               media: {
                 where: { status: 'ready' },
                 orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -435,6 +434,13 @@ export class PrismaSharedRepository implements SharedRepository {
             _count: { _all: true },
           }),
     ])
+
+    const needingAutoCover = folders
+      .filter(
+        (folder) => folder.coverMedia?.kind !== 'photo' || folder.coverMedia.status !== 'ready',
+      )
+      .map((folder) => folder.id)
+    const autoCovers = await findFolderAutoCovers(this.prisma, needingAutoCover)
 
     const foldersById = new Map(folders.map((folder) => [folder.id, folder]))
     const memoriesById = new Map(memories.map((memory) => [memory.id, memory]))
@@ -457,11 +463,6 @@ export class PrismaSharedRepository implements SharedRepository {
                 isAuto: false,
               }
             : null
-        const fallbackPhoto = folder.memories[0]?.media[0]
-        const autoCover: StoredSharedCover | null =
-          fallbackPhoto === undefined
-            ? null
-            : { mediaId: fallbackPhoto.id, storageKey: fallbackPhoto.storageKey, isAuto: true }
         items.push({
           id: item.cursorKey,
           type: 'folder',
@@ -469,8 +470,8 @@ export class PrismaSharedRepository implements SharedRepository {
             id: folder.id,
             name: folder.name,
             memoryCount: folder._count.memories,
-            folderCount: folder._count.children,
-            cover: explicitCover ?? autoCover,
+            folderCount: entry.visibleChildCounts.get(folder.id) ?? 0,
+            cover: explicitCover ?? autoCovers.get(folder.id) ?? null,
           },
           myLevel: 'comment',
         })
@@ -489,7 +490,7 @@ export class PrismaSharedRepository implements SharedRepository {
             description: memory.description,
             happenedAt: formatDateOnly(memory.happenedAt),
             place: memory.place,
-            folder: { id: memory.folderId, path: memory.folder.name },
+            folder: { id: memory.folderId, path: null },
             cover: summary.cover,
             counts: {
               photos: summary.photos,

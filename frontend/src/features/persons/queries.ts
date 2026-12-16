@@ -1,14 +1,16 @@
+import 'server-only'
 import { redirect } from 'next/navigation'
+import { redirectOnAuthError } from '@/lib/api/auth-guard'
 import { createApiClient } from '@/lib/api/client'
 import { readApiError } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
-import { redirectOnAuthError } from '@/features/persons/action-helpers'
 import { accountFilterToApiParam } from '@/features/persons/schemas'
 import type {
   PersonItem,
   PersonMemoriesData,
   PersonsFilters,
+  PersonsGraphData,
   PersonsListData,
   TagItem,
   UpcomingBirthdaysData,
@@ -22,6 +24,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 export type PersonsPageLoadResult =
   { status: 'ok'; persons: PersonsListData; tags: TagItem[] } | { status: 'error' }
+
+export type PersonsGraphLoadResult =
+  | { status: 'ok'; graph: PersonsGraphData; tags: TagItem[]; activeTagId: string }
+  | { status: 'error' }
 
 export type PersonDetailLoadResult =
   | { status: 'ok'; person: PersonItem; tags: TagItem[]; memories: PersonMemoriesData }
@@ -71,6 +77,62 @@ export async function loadPersonsPageData(filters: PersonsFilters): Promise<Pers
     status: 'ok',
     persons: personsRes.data,
     tags: tagsRes.data.items,
+  }
+}
+
+export async function loadPersonsGraphData(rawTagId: string): Promise<PersonsGraphLoadResult> {
+  const client = await createApiClient()
+  if (client.status === 'unauthenticated') {
+    redirect(routes.authSignOut)
+  }
+
+  const validTagId = UUID_PATTERN.test(rawTagId) ? rawTagId : undefined
+  const loaded = await attempt(() =>
+    Promise.all([
+      client.api.GET('/api/v1/persons/graph', {
+        params: {
+          query: validTagId === undefined ? {} : { tagId: validTagId },
+        },
+      }),
+      client.api.GET('/api/v1/tags'),
+    ]),
+  )
+  if (loaded === null) {
+    return { status: 'error' }
+  }
+
+  const [graphRes, tagsRes] = loaded
+  if (tagsRes.data === undefined) {
+    redirectOnAuthError(tagsRes.response.status, tagsRes.error)
+    return { status: 'error' }
+  }
+
+  if (graphRes.data === undefined) {
+    redirectOnAuthError(graphRes.response.status, graphRes.error)
+    if (
+      validTagId !== undefined &&
+      (graphRes.response.status === 404 || readApiError(graphRes.error).code === 'NOT_FOUND')
+    ) {
+      const fallbackRes = await attempt(() =>
+        client.api.GET('/api/v1/persons/graph', { params: { query: {} } }),
+      )
+      if (fallbackRes !== null && fallbackRes.data !== undefined) {
+        return {
+          status: 'ok',
+          graph: fallbackRes.data,
+          tags: tagsRes.data.items,
+          activeTagId: '',
+        }
+      }
+    }
+    return { status: 'error' }
+  }
+
+  return {
+    status: 'ok',
+    graph: graphRes.data,
+    tags: tagsRes.data.items,
+    activeTagId: validTagId ?? '',
   }
 }
 

@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { Button } from '@/components/atoms/Button'
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { Modal } from '@/components/molecules/Modal'
-import { deleteFolderAction } from '@/features/memories/actions'
+import { isNextNavigationError } from '@/lib/action-result'
+import { appCopy } from '@/lib/app-copy'
+import { deleteFolderAction, type DeleteFolderActionResult } from '@/features/memories/actions'
 import { memoriesCopy } from '@/features/memories/copy'
 import { useToast } from '@/providers/ToastProvider'
 
@@ -37,7 +39,18 @@ export function FolderDeleteDialog({ folder, onClose, onDeleted }: FolderDeleteD
       return
     }
     setPending(true)
-    const res = await deleteFolderAction(folder.id, folder.parentId)
+    let res: DeleteFolderActionResult
+    try {
+      res = await deleteFolderAction(folder.id, folder.parentId)
+    } catch (error: unknown) {
+      setPending(false)
+      if (isNextNavigationError(error)) {
+        throw error
+      }
+      toast.error(appCopy.errors.unexpected)
+      handleClose()
+      return
+    }
     setPending(false)
     if (res.ok) {
       toast.success(toasts.folderDeleted)

@@ -100,6 +100,26 @@ describe('LinkRequestsService', () => {
     ).rejects.toMatchObject({ code: 'LINK_REQUEST_LIMIT_REACHED', status: 429 })
   })
 
+  it('maps paused link requests to LINK_REQUESTS_PAUSED (403) on both endpoints', async () => {
+    const repo = createRepoMock()
+    repo.createForPerson.mockResolvedValue({ status: 'requests_paused' })
+    repo.createPersonAndLink.mockResolvedValue({ status: 'requests_paused' })
+    const service = new LinkRequestsService(repo, createFakeStorage())
+
+    await expect(
+      service.createForPerson(CALLER_ID, ACCOUNT_ID, PERSON_ID, TARGET_ID),
+    ).rejects.toMatchObject({ code: 'LINK_REQUESTS_PAUSED', status: 403 })
+
+    await expect(
+      service.createPersonAndLink(CALLER_ID, ACCOUNT_ID, {
+        userId: TARGET_ID,
+        nickname: 'Ana',
+        relationship: 'Amiga',
+        tagIds: [],
+      }),
+    ).rejects.toMatchObject({ code: 'LINK_REQUESTS_PAUSED', status: 403 })
+  })
+
   it('ranks matching unlinked candidates first and signs avatars on getDetail', async () => {
     const repo = createRepoMock()
     const detail: StoredLinkRequestDetail = {

@@ -43,3 +43,10 @@ export type UpcomingBirthdaysData =
   paths['/api/v1/persons/birthdays']['get']['responses'][200]['content']['application/json']
 
 export type UpcomingBirthdayItem = UpcomingBirthdaysData['items'][number]
+
+export type PersonsGraphData =
+  paths['/api/v1/persons/graph']['get']['responses'][200]['content']['application/json']
+
+export type PersonsGraphNode = PersonsGraphData['nodes'][number]
+
+export type PersonsGraphEdge = PersonsGraphData['edges'][number]

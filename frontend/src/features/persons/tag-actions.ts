@@ -3,14 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { failure, success, type ActionResult } from '@/lib/action-result'
 import { appCopy } from '@/lib/app-copy'
+import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
 import { readApiError } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
-import {
-  redirectOnAuthError,
-  requireAuthenticatedApi,
-  toPersonFieldErrors,
-} from '@/features/persons/action-helpers'
+import { toPersonFieldErrors } from '@/features/persons/action-helpers'
 import { personsCopy } from '@/features/persons/copy'
 import { tagNameSchema } from '@/features/persons/schemas'
 import type { TagItem } from '@/features/persons/types'

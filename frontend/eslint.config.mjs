@@ -67,6 +67,38 @@ const restrictedSyntaxRules = [
   },
 ]
 
+const openapiFetchPattern = {
+  regex: '^openapi-fetch(?:/.*)?$',
+  message:
+    'Only src/lib/api/ may import openapi-fetch. Use createApiClient or requireAuthenticatedApi instead.',
+}
+
+const supabaseSsrPattern = {
+  regex: '^@supabase/ssr(?:/.*)?$',
+  message:
+    'Only src/lib/supabase/ may import @supabase/ssr. Use the helpers in src/lib/supabase/ instead.',
+}
+
+const supabaseJsPattern = {
+  regex: '^@supabase/supabase-js(?:/.*)?$',
+  allowTypeImports: true,
+  message:
+    'Only src/lib/supabase/ may import @supabase/supabase-js values. Use the helpers in src/lib/supabase/ instead.',
+}
+
+const supabaseBrowserClientPattern = {
+  regex: '(?:^@/|/)lib/supabase/client$',
+  message:
+    'Only src/lib/supabase/ and AuthStateListener may import the browser Supabase client. Run auth operations in Server Actions instead.',
+}
+
+const sdkBoundaryPatterns = [
+  openapiFetchPattern,
+  supabaseSsrPattern,
+  supabaseJsPattern,
+  supabaseBrowserClientPattern,
+]
+
 const componentPatterns = [
   {
     regex: '(?:^@/|/)(?:features|providers)(?:/|$)',
@@ -74,9 +106,14 @@ const componentPatterns = [
       'src/components is domain-neutral: it cannot import from features or providers. Receive data and callbacks through props instead.',
   },
   {
-    regex: '(?:^@/|/)lib/supabase(?:/|$)',
+    regex: '(?:^@/|/)hooks/(?!useDismissibleLayer(?:/|$))',
     message:
-      'src/components is domain-neutral: it cannot talk to Supabase. Do it in a feature and pass the result through props.',
+      'src/components is domain-neutral: only hooks/useDismissibleLayer is allowed here. Receive state and callbacks through props instead.',
+  },
+  {
+    regex: '(?:^@/|/)lib/(?!initials(?:/|$))',
+    message:
+      'src/components is domain-neutral: only lib/initials is allowed here. Receive copy, routes, and formatted data through props instead.',
   },
 ]
 
@@ -114,14 +151,68 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+      '@typescript-eslint/no-unused-expressions': 'error',
     },
   },
   {
-    files: ['src/components/**'],
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: reactLegacyApiPaths, patterns: componentPatterns },
+        { paths: reactLegacyApiPaths, patterns: sdkBoundaryPatterns },
+      ],
+    },
+  },
+  {
+    files: ['src/lib/api/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: reactLegacyApiPaths,
+          patterns: [supabaseSsrPattern, supabaseJsPattern, supabaseBrowserClientPattern],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/lib/supabase/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: reactLegacyApiPaths, patterns: [openapiFetchPattern] },
+      ],
+    },
+  },
+  {
+    files: ['src/providers/AuthStateListener.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: reactLegacyApiPaths,
+          patterns: [openapiFetchPattern, supabaseSsrPattern, supabaseJsPattern],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: reactLegacyApiPaths,
+          patterns: [...sdkBoundaryPatterns, ...componentPatterns],
+        },
       ],
     },
   },

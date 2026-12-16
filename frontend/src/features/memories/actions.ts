@@ -4,14 +4,13 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { failure, success, type ActionResult } from '@/lib/action-result'
 import { appCopy } from '@/lib/app-copy'
+import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
 import { readApiError } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
 import {
   readFolderNotEmptyDetails,
   readPlanLimitDetails,
-  redirectOnAuthError,
-  requireAuthenticatedApi,
   toMemoryFieldErrors,
 } from '@/features/memories/action-helpers'
 import { memoriesCopy } from '@/features/memories/copy'

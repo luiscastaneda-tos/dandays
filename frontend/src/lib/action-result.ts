@@ -44,3 +44,28 @@ export function fieldErrorOf<T>(state: FormActionState<T>, field: string): strin
   }
   return state.error.fieldErrors?.[field]?.[0]
 }
+
+export function isNextNavigationError(error: unknown): boolean {
+  if (!(error instanceof Error) || !('digest' in error)) {
+    return false
+  }
+  const digest = (error as { digest?: unknown }).digest
+  return (
+    typeof digest === 'string' &&
+    (digest.startsWith('NEXT_REDIRECT') || digest.startsWith('NEXT_NOT_FOUND'))
+  )
+}
+
+export async function callServerAction<T>(
+  invoke: () => Promise<ActionResult<T>>,
+  fallbackMessage: string = appCopy.errors.unexpected,
+): Promise<ActionResult<T>> {
+  try {
+    return await invoke()
+  } catch (error: unknown) {
+    if (isNextNavigationError(error)) {
+      throw error
+    }
+    return failure(fallbackMessage)
+  }
+}

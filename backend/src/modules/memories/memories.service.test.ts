@@ -133,6 +133,7 @@ describe('MemoriesService', () => {
     expect(detail.storageBytes).toBeNull()
     expect(detail.access).toBeNull()
     expect(detail.breadcrumbs).toEqual([])
+    expect(detail.folder).toEqual({ id: FOLDER_ID, name: null })
     expect(detail.viewer.canUpload).toBe(true)
     expect(detail.viewer.canEdit).toBe(false)
     expect(detail.viewer.canDeleteMedia).toBe(false)
@@ -214,7 +215,7 @@ describe('MemoriesService', () => {
 
     const result = await service.onThisDay(USER_ID, ACCOUNT_ID, { date: '2026-12-15' })
 
-    expect(repo.findCardsWithOwner).toHaveBeenCalledWith([MEMORY_ID, sharedMemoryId])
+    expect(repo.findCardsWithOwner).toHaveBeenCalledWith([MEMORY_ID, sharedMemoryId], ACCOUNT_ID)
     expect(result.match).toBe('day')
     expect(result.emptyReason).toBeNull()
     expect(result.items.map((item) => [item.card.id, item.yearsAgo, item.isMine])).toEqual([

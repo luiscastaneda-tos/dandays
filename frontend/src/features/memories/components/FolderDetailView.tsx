@@ -10,6 +10,7 @@ import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/molecules/Breadcrumbs'
 import { DropdownMenu, type DropdownMenuItem } from '@/components/molecules/DropdownMenu'
 import { Modal } from '@/components/molecules/Modal'
+import { callServerAction } from '@/lib/action-result'
 import { formatAddedDate } from '@/lib/format-date'
 import { routes } from '@/lib/routes'
 import { listFolderMemoriesPageAction } from '@/features/memories/actions'
@@ -145,7 +146,9 @@ export function FolderDetailView({
       dispatchPaged({ type: 'reset', seedKey, nextCursor: initialMemories.nextCursor })
     }
     dispatchPaged({ type: 'load_start' })
-    const res = await listFolderMemoriesPageAction(folder.id, sort, syncedCursor)
+    const res = await callServerAction(() =>
+      listFolderMemoriesPageAction(folder.id, sort, syncedCursor),
+    )
     if (!res.ok) {
       dispatchPaged({ type: 'load_error' })
       toast.error(res.error.message)

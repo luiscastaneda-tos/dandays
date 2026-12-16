@@ -17,8 +17,8 @@ export class FoldersController {
     items: await this.service.list(userId, accountId, parentId),
   })
 
-  getById = (userId: string, folderId: string): Promise<FolderDetail> =>
-    this.service.getById(userId, folderId)
+  getById = (userId: string, viewerAccountId: string, folderId: string): Promise<FolderDetail> =>
+    this.service.getById(userId, viewerAccountId, folderId)
 
   create = (
     accountId: string,

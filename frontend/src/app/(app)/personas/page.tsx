@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { PersonsLoadingSkeleton } from '@/features/persons/components/PersonsGridStates'
+import { PersonsNetworkView } from '@/features/persons/components/PersonsNetworkView'
 import { PersonsView } from '@/features/persons/components/PersonsView'
 import { personsCopy } from '@/features/persons/copy'
-import { loadPersonsPageData } from '@/features/persons/queries'
+import { loadPersonsGraphData, loadPersonsPageData } from '@/features/persons/queries'
 import { readPersonsFilters } from '@/features/persons/schemas'
 
 export const metadata: Metadata = {
@@ -12,8 +13,35 @@ export const metadata: Metadata = {
 
 type SearchParamsRecord = Record<string, string | string[] | undefined>
 
+function readParam(value: string | string[] | undefined): string | null {
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    return trimmed === '' ? null : trimmed
+  }
+  if (Array.isArray(value) && typeof value[0] === 'string') {
+    const trimmed = value[0].trim()
+    return trimmed === '' ? null : trimmed
+  }
+  return null
+}
+
 async function PersonsContent({ searchParams }: { searchParams: Promise<SearchParamsRecord> }) {
-  const filters = readPersonsFilters(await searchParams)
+  const params = await searchParams
+  const filters = readPersonsFilters(params)
+
+  if (readParam(params.vista) === 'red') {
+    const loaded = await loadPersonsGraphData(filters.tagId)
+    return (
+      <PersonsNetworkView
+        initialStatus={loaded.status}
+        initialGraph={loaded.status === 'ok' ? loaded.graph : null}
+        initialTags={loaded.status === 'ok' ? loaded.tags : []}
+        activeTagId={loaded.status === 'ok' ? loaded.activeTagId : filters.tagId}
+        initialSelectedPersonId={readParam(params.persona)}
+      />
+    )
+  }
+
   const loaded = await loadPersonsPageData(filters)
 
   return (

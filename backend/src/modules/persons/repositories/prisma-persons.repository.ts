@@ -1,10 +1,13 @@
-import type { Prisma, PrismaClient } from '../../../generated/prisma/client'
+import { Prisma, type PrismaClient } from '../../../generated/prisma/client'
 import type { PersonsRepository } from '../persons.repository'
 import type {
   CreatePersonInput,
   CreatePersonResult,
   ListPersonsQuery,
+  LoadGraphResult,
+  PersonsGraphEdge,
   RemovePersonResult,
+  StoredGraphNode,
   StoredListPersonsResult,
   StoredPerson,
   UpdatePersonInput,
@@ -141,6 +144,116 @@ export class PrismaPersonsRepository implements PersonsRepository {
       select: PERSON_SELECT,
     })
     return rows.map(mapPerson)
+  }
+
+  async loadGraph(
+    callerUserId: string,
+    accountId: string,
+    tagId: string | undefined,
+    maxNodes: number,
+  ): Promise<LoadGraphResult> {
+    if (tagId !== undefined) {
+      const tag = await this.prisma.tag.findUnique({
+        where: { id_accountId: { id: tagId, accountId } },
+        select: { id: true },
+      })
+      if (tag === null) {
+        return { status: 'tag_not_found' }
+      }
+    }
+    const [meRow, personRows] = await Promise.all([
+      this.prisma.user.findUniqueOrThrow({
+        where: { id: callerUserId },
+        select: { displayName: true, avatarPath: true },
+      }),
+      this.prisma.person.findMany({
+        where: {
+          accountId,
+          ...(tagId === undefined ? {} : { tags: { some: { tagId } } }),
+        },
+        select: {
+          id: true,
+          nickname: true,
+          relationship: true,
+          avatarPath: true,
+          linkedUserId: true,
+          linkedUser: {
+            select: {
+              username: true,
+              displayName: true,
+              avatarPath: true,
+            },
+          },
+        },
+      }),
+    ])
+    const allNodes: StoredGraphNode[] = personRows.map((row) => ({
+      personId: row.id,
+      displayName: row.nickname ?? row.linkedUser?.displayName ?? '',
+      relationship: row.relationship,
+      username: row.linkedUser?.username ?? null,
+      avatarPath: row.avatarPath ?? row.linkedUser?.avatarPath ?? null,
+      linked: row.linkedUserId !== null,
+    }))
+    const truncated = allNodes.length > maxNodes
+    const selectedNodes = truncated
+      ? [...allNodes]
+          .sort((left, right) => {
+            if (left.linked !== right.linked) {
+              return left.linked ? -1 : 1
+            }
+            const byName = left.displayName.localeCompare(right.displayName, 'es', {
+              sensitivity: 'base',
+            })
+            return byName !== 0 ? byName : left.personId.localeCompare(right.personId)
+          })
+          .slice(0, maxNodes)
+      : allNodes
+    const linkedPersonIds = selectedNodes.filter((node) => node.linked).map((node) => node.personId)
+    const edges =
+      linkedPersonIds.length < 2
+        ? []
+        : await this.prisma.$queryRaw<PersonsGraphEdge[]>(Prisma.sql`
+            SELECT DISTINCT
+              p1.id::text AS "fromPersonId",
+              p2.id::text AS "toPersonId"
+            FROM persons p1
+            JOIN persons p2
+              ON p2.account_id = p1.account_id
+             AND p1.id < p2.id
+            JOIN users u1
+              ON u1.id = p1.linked_user_id
+             AND u1.show_network = true
+            JOIN users u2
+              ON u2.id = p2.linked_user_id
+             AND u2.show_network = true
+             AND u1.id <> u2.id
+            WHERE p1.account_id = ${accountId}::uuid
+              AND p1.id = ANY(${linkedPersonIds}::uuid[])
+              AND p2.id = ANY(${linkedPersonIds}::uuid[])
+              AND EXISTS (
+                SELECT 1
+                FROM account_members am1
+                JOIN persons pa ON pa.account_id = am1.account_id
+                WHERE am1.user_id = u1.id
+                  AND pa.linked_user_id = u2.id
+              )
+              AND EXISTS (
+                SELECT 1
+                FROM account_members am2
+                JOIN persons pb ON pb.account_id = am2.account_id
+                WHERE am2.user_id = u2.id
+                  AND pb.linked_user_id = u1.id
+              )
+            ORDER BY "fromPersonId" ASC, "toPersonId" ASC
+          `)
+    return {
+      status: 'ok',
+      me: { displayName: meRow.displayName, avatarPath: meRow.avatarPath },
+      nodes: selectedNodes,
+      edges,
+      truncated,
+    }
   }
 
   async findById(accountId: string, personId: string): Promise<StoredPerson | null> {

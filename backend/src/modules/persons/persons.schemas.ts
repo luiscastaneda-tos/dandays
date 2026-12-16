@@ -115,6 +115,36 @@ export const upcomingBirthdaysSchema = z
   })
   .meta({ description: 'Birthdays of persons in the active account, soonest first.' })
 
+export const personsGraphQuerySchema = z.object({
+  tagId: z.uuid().optional(),
+})
+
+export const personsGraphNodeSchema = z.object({
+  personId: z.uuid(),
+  displayName: z.string().meta({ example: 'Diego' }),
+  relationship: z.string().nullable().meta({ example: 'Hermano' }),
+  username: z.string().nullable().meta({ example: 'diegomtz' }),
+  avatarUrl: z.url().nullable(),
+  linked: z.boolean(),
+})
+
+export const personsGraphEdgeSchema = z.object({
+  fromPersonId: z.uuid(),
+  toPersonId: z.uuid(),
+})
+
+export const personsGraphSchema = z
+  .object({
+    me: z.object({
+      displayName: z.string().meta({ example: 'Ana Ruiz' }),
+      avatarUrl: z.url().nullable(),
+    }),
+    nodes: z.array(personsGraphNodeSchema),
+    edges: z.array(personsGraphEdgeSchema),
+    truncated: z.boolean(),
+  })
+  .meta({ description: 'One-layer network graph of persons in the active account.' })
+
 export const personParamsSchema = z.object({
   personId: z.uuid(),
 })

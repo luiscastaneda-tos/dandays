@@ -1,6 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { redirectKeepingSession, refreshSession } from '@/lib/supabase/proxy'
-import { guestOnlyRoutes, publicRoutePrefixes, publicRoutes, routes } from '@/lib/routes'
+import {
+  guestOnlyRoutes,
+  publicRoutePrefixes,
+  publicRoutes,
+  routes,
+  toSafeRedirectPath,
+} from '@/lib/routes'
 
 function isPublic(pathname: string): boolean {
   return (
@@ -19,9 +25,14 @@ export async function proxy(request: NextRequest) {
   const { response, isAuthenticated } = await refreshSession(request)
 
   if (guestOnlyRoutes.includes(pathname)) {
-    return isAuthenticated
-      ? redirectKeepingSession(new URL(routes.home, request.url), response)
-      : response
+    if (!isAuthenticated) {
+      return response
+    }
+    const destination =
+      pathname === routes.login
+        ? toSafeRedirectPath(request.nextUrl.searchParams.get('next'), routes.home)
+        : routes.home
+    return redirectKeepingSession(new URL(destination, request.url), response)
   }
 
   if (pathname === routes.newPassword) {
@@ -30,9 +41,14 @@ export async function proxy(request: NextRequest) {
       : redirectKeepingSession(new URL(routes.linkExpired, request.url), response)
   }
 
-  return isAuthenticated
-    ? response
-    : redirectKeepingSession(new URL(routes.login, request.url), response)
+  if (isAuthenticated) {
+    return response
+  }
+
+  const requestedPath = `${pathname}${request.nextUrl.search}`
+  const loginDestination =
+    requestedPath === routes.home ? routes.login : routes.loginWithNext(requestedPath)
+  return redirectKeepingSession(new URL(loginDestination, request.url), response)
 }
 
 export const config = {

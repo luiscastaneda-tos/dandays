@@ -14,10 +14,10 @@ import { signupAction } from '@/features/auth/actions'
 import { AuthFormLayout } from '@/features/auth/components/AuthFormLayout'
 import { ConfirmEmailStatus } from '@/features/auth/components/ConfirmEmailStatus'
 import { EmailTakenStatus } from '@/features/auth/components/EmailTakenStatus'
-import { PasswordRulesChecklist } from '@/features/auth/components/PasswordRulesChecklist'
+import { PasswordRulesChecklist } from '@/components/molecules/PasswordRulesChecklist'
 import { authCopy } from '@/features/auth/copy'
 import { useFormAction } from '@/hooks/useFormAction'
-import { usePasswordRules } from '@/features/auth/hooks/usePasswordRules'
+import { usePasswordRules } from '@/hooks/usePasswordRules'
 
 const { fields, signup } = authCopy
 
@@ -86,7 +86,14 @@ function SignupAttempt({ onRestart }: { onRestart: () => void }) {
           onChange={(event) => setPassword(event.target.value)}
           error={fieldErrorOf(state, 'password')}
           hintId="signup-password-rules"
-          hint={<PasswordRulesChecklist id="signup-password-rules" rules={rules} />}
+          hint={
+            <PasswordRulesChecklist
+              id="signup-password-rules"
+              rules={rules}
+              metLabel={authCopy.passwordRules.met}
+              pendingLabel={authCopy.passwordRules.pending}
+            />
+          }
         />
         <div className="flex flex-col gap-1.5">
           <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-soft">

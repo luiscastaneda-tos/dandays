@@ -20,6 +20,7 @@ import { AvatarStack } from '@/components/molecules/AvatarStack'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/molecules/Breadcrumbs'
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { DropdownMenu, type DropdownMenuItem } from '@/components/molecules/DropdownMenu'
+import { callServerAction } from '@/lib/action-result'
 import { formatAddedDate, formatCalendarDateShort } from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
@@ -107,7 +108,7 @@ export function MemoryDetailView({
 
   async function handleDeleteMemory() {
     setDeleting(true)
-    const res = await deleteMemoryAction(memory.id, memory.folder.id)
+    const res = await callServerAction(() => deleteMemoryAction(memory.id, memory.folder.id))
     setDeleting(false)
     if (!res.ok) {
       toast.error(res.error.message)

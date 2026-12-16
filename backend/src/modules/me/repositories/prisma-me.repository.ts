@@ -3,7 +3,9 @@ import type { MeRepository } from '../me.repository'
 import type {
   CreateProfileResult,
   NewProfile,
+  StoredPrivacy,
   StoredProfile,
+  UpdatePrivacyChanges,
   UpdateProfileChanges,
   UpdateProfileResult,
 } from '../me.service'
@@ -183,6 +185,71 @@ export class PrismaMeRepository implements MeRepository {
       where: { id: userId },
       data: { emailHash },
     })
+  }
+
+  async findPrivacy(userId: string): Promise<StoredPrivacy | null> {
+    const [user, pendingIncomingRequests] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          discoverableBy: true,
+          acceptsLinkRequests: true,
+          showNetwork: true,
+        },
+      }),
+      this.prisma.personLinkRequest.count({
+        where: { toUserId: userId, status: 'pending' },
+      }),
+    ])
+    if (user === null) {
+      return null
+    }
+    return {
+      discoverableBy: user.discoverableBy,
+      acceptsLinkRequests: user.acceptsLinkRequests,
+      showNetwork: user.showNetwork,
+      pendingIncomingRequests,
+    }
+  }
+
+  async updatePrivacy(
+    userId: string,
+    changes: UpdatePrivacyChanges,
+  ): Promise<StoredPrivacy | null> {
+    const data: Prisma.UserUpdateInput = {
+      ...(changes.discoverableBy !== undefined ? { discoverableBy: changes.discoverableBy } : {}),
+      ...(changes.acceptsLinkRequests !== undefined
+        ? { acceptsLinkRequests: changes.acceptsLinkRequests }
+        : {}),
+      ...(changes.showNetwork !== undefined ? { showNetwork: changes.showNetwork } : {}),
+    }
+    try {
+      const [user, pendingIncomingRequests] = await Promise.all([
+        this.prisma.user.update({
+          where: { id: userId },
+          data,
+          select: {
+            discoverableBy: true,
+            acceptsLinkRequests: true,
+            showNetwork: true,
+          },
+        }),
+        this.prisma.personLinkRequest.count({
+          where: { toUserId: userId, status: 'pending' },
+        }),
+      ])
+      return {
+        discoverableBy: user.discoverableBy,
+        acceptsLinkRequests: user.acceptsLinkRequests,
+        showNetwork: user.showNetwork,
+        pendingIncomingRequests,
+      }
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        return null
+      }
+      throw error
+    }
   }
 
   private async conflictOf(profile: NewProfile): Promise<CreateProfileResult | null> {

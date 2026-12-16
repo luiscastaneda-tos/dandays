@@ -1,13 +1,28 @@
 import type { ReactNode } from 'react'
 import { AlertIcon } from '@/components/atoms/icons'
 
-export function InlineAlert({ children }: { children: ReactNode }) {
+type InlineAlertTone = 'danger' | 'brand'
+
+const toneStyles: Record<InlineAlertTone, string> = {
+  danger: 'bg-danger-soft text-danger',
+  brand: 'bg-primary-soft text-primary',
+}
+
+export function InlineAlert({
+  tone = 'danger',
+  icon,
+  children,
+}: {
+  tone?: InlineAlertTone
+  icon?: ReactNode
+  children: ReactNode
+}) {
   return (
     <div
-      role="alert"
-      className="flex items-start gap-2.5 rounded-field bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+      role={tone === 'danger' ? 'alert' : 'status'}
+      className={`flex items-start gap-2.5 rounded-field px-4 py-3 text-sm font-medium ${toneStyles[tone]}`}
     >
-      <AlertIcon size={18} className="mt-px flex-none" />
+      {icon ?? <AlertIcon size={18} className="mt-px flex-none" />}
       <span>{children}</span>
     </div>
   )

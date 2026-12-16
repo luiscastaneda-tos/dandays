@@ -8,8 +8,11 @@ import {
   type CreatePersonInput,
   type CreatePersonResult,
   type ListPersonsQuery,
+  type LoadGraphResult,
+  type PersonsGraphEdge,
   PersonsService,
   type RemovePersonResult,
+  type StoredGraphNode,
   type StoredListPersonsResult,
   type StoredPerson,
   type UpdatePersonInput,
@@ -75,6 +78,11 @@ class FakePersonsRepository implements PersonsRepository {
     ],
     [ACCOUNT_B, new Map([[TAG_FOREIGN, 'trabajo']])],
   ])
+  graphMe: { displayName: string; avatarPath: string | null } = {
+    displayName: 'Ana Ruiz',
+    avatarPath: null,
+  }
+  graphEdges: readonly PersonsGraphEdge[] = []
   private sequence = 0
 
   seed(accountId: string, person: StoredPerson): void {
@@ -125,6 +133,46 @@ class FakePersonsRepository implements PersonsRepository {
         .filter((entry) => entry.accountId === accountId && entry.person.birthday !== null)
         .map((entry) => entry.person),
     )
+  }
+
+  loadGraph(
+    _callerUserId: string,
+    accountId: string,
+    tagId: string | undefined,
+    maxNodes: number,
+  ): Promise<LoadGraphResult> {
+    if (tagId !== undefined) {
+      const ownedTags = this.tagsByAccount.get(accountId)
+      if (ownedTags?.has(tagId) !== true) {
+        return Promise.resolve({ status: 'tag_not_found' })
+      }
+    }
+    const owned = [...this.rows.values()]
+      .filter((entry) => entry.accountId === accountId)
+      .map((entry) => entry.person)
+      .filter(
+        (person) => tagId === undefined || person.tags.some((personTag) => personTag.id === tagId),
+      )
+    const nodes: StoredGraphNode[] = owned.map((person) => ({
+      personId: person.id,
+      displayName: person.nickname ?? person.linkedUser?.displayName ?? '',
+      relationship: person.relationship,
+      username: person.linkedUser?.username ?? null,
+      avatarPath: person.avatarPath ?? person.linkedUser?.avatarPath ?? null,
+      linked: person.linkedUser !== null,
+    }))
+    const truncated = nodes.length > maxNodes
+    const selected = truncated ? nodes.slice(0, maxNodes) : nodes
+    const selectedIds = new Set(selected.map((node) => node.personId))
+    return Promise.resolve({
+      status: 'ok',
+      me: this.graphMe,
+      nodes: selected,
+      edges: this.graphEdges.filter(
+        (edge) => selectedIds.has(edge.fromPersonId) && selectedIds.has(edge.toPersonId),
+      ),
+      truncated,
+    })
   }
 
   findById(accountId: string, personId: string): Promise<StoredPerson | null> {
@@ -483,5 +531,65 @@ describe('PersonsService', () => {
       [mama.id, 1, 61],
       [diego.id, 13, 34],
     ])
+  })
+
+  it('builds the network graph with sorted nodes, batch-signed avatars, and mutual edges', async () => {
+    const meAvatarPath = `users/me/${AVATAR_FILE_1}`
+    const diegoAvatarPath = `users/diego/${AVATAR_FILE_2}`
+    repository.graphMe = { displayName: 'Ana Ruiz', avatarPath: meAvatarPath }
+    repository.seed(ACCOUNT_A, {
+      id: 'person-pau',
+      nickname: 'Pau',
+      relationship: 'Prima',
+      birthday: null,
+      avatarPath: null,
+      linkedUser: {
+        id: 'user-pau',
+        username: 'pau.ruiz',
+        displayName: 'Paula Ruiz',
+        avatarPath: null,
+      },
+      pendingLink: null,
+      tags: [{ id: TAG_FAMILIA, name: 'familia' }],
+      createdAt: '2026-12-11T19:00:00.000Z',
+      updatedAt: '2026-12-11T19:00:00.000Z',
+    })
+    repository.seed(ACCOUNT_A, {
+      id: 'person-diego',
+      nickname: 'Diego',
+      relationship: 'Hermano',
+      birthday: null,
+      avatarPath: null,
+      linkedUser: {
+        id: 'user-diego',
+        username: 'diegomtz',
+        displayName: 'Diego Martínez',
+        avatarPath: diegoAvatarPath,
+      },
+      pendingLink: null,
+      tags: [{ id: TAG_FAMILIA, name: 'familia' }],
+      createdAt: '2026-12-11T19:00:00.000Z',
+      updatedAt: '2026-12-11T19:00:00.000Z',
+    })
+    repository.graphEdges = [{ fromPersonId: 'person-diego', toPersonId: 'person-pau' }]
+
+    storage.signedBatches.length = 0
+    const graph = await service.getGraph('user-me', ACCOUNT_A, { tagId: TAG_FAMILIA })
+
+    expect(storage.signedBatches).toEqual([[meAvatarPath, diegoAvatarPath]])
+    expect(graph.me.displayName).toBe('Ana Ruiz')
+    expect(graph.me.avatarUrl).toContain(meAvatarPath)
+    expect(graph.nodes.map((node) => node.displayName)).toEqual(['Diego', 'Pau'])
+    expect(graph.nodes[0]?.username).toBe('diegomtz')
+    expect(graph.nodes[0]?.linked).toBe(true)
+    expect(graph.edges).toEqual([{ fromPersonId: 'person-diego', toPersonId: 'person-pau' }])
+    expect(graph.truncated).toBe(false)
+  })
+
+  it('throws NOT_FOUND when requesting graph with a tag from another account', async () => {
+    await expectAppError(
+      service.getGraph('user-me', ACCOUNT_A, { tagId: TAG_FOREIGN }),
+      'NOT_FOUND',
+    )
   })
 })

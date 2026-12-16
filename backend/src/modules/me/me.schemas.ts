@@ -72,4 +72,31 @@ export const usernameAvailabilitySchema = z
     description: 'Whether nobody uses this username yet, with up to 3 free suggestions when taken.',
   })
 
+export const findableBySchema = z.enum(['name_or_username', 'username_only'])
+
+export const linkRequestsPolicySchema = z.enum(['anyone', 'nobody'])
+
+export const privacySchema = z
+  .object({
+    findableBy: findableBySchema,
+    linkRequests: linkRequestsPolicySchema,
+    showNetwork: z.boolean(),
+    pendingIncomingRequests: z.number().int().nonnegative(),
+  })
+  .meta({ description: 'Privacy settings of the signed-in user.' })
+
+export const updatePrivacyBodySchema = z
+  .object({
+    findableBy: findableBySchema.optional(),
+    linkRequests: linkRequestsPolicySchema.optional(),
+    showNetwork: z.boolean().optional(),
+  })
+  .refine(
+    (body) =>
+      body.findableBy !== undefined ||
+      body.linkRequests !== undefined ||
+      body.showNetwork !== undefined,
+    'Send at least one field to update.',
+  )
+
 export { avatarUploadBodySchema, avatarUploadSchema }

@@ -49,7 +49,7 @@ Cada carpeta tiene su propio `package.json` y se despliega por separado.
   "error": {
     "code": "PLAN_LIMIT_REACHED",
     "message": "You used the 1 GB of storage in your plan. Upgrade your plan or delete files to continue.",
-    "details": { "limit": "storage_bytes", "max": 1073741824 },
+    "details": { "limit": "storage_bytes", "used": 1073741824, "max": 1073741824 },
     "requestId": "..."
   }
 }
@@ -74,7 +74,7 @@ backend/
     ├── config/              variables de entorno validadas con Zod y nombres de buckets (storage.ts)
     ├── types/               extensiones de tipos (req.auth, req.requestId)
     ├── generated/           cliente de Prisma generado (no se edita ni se sube a git)
-    ├── infra/               clientes y adaptadores concretos (prisma, prisma-access-resolver, prisma-access-summary, prisma-account-resolver, prisma-entitlements-provider, prisma-viewer-identity-resolver, supabase-file-storage, resend-email-sender)
+    ├── infra/               clientes y adaptadores concretos (prisma, prisma-access-resolver, prisma-access-summary, prisma-account-resolver, prisma-entitlements-provider, prisma-folder-covers, prisma-viewer-identity-resolver, supabase-file-storage, resend-email-sender)
     ├── shared/              piezas transversales reutilizables
     │   ├── access/          AccessResolver y reglas compartidas de permisos heredados (access-policy.ts, access-resolver.ts)
     │   ├── auth/            verificación JWT con JWKS y contexto de cuenta (extractBearerToken, verifyAccessToken, requireAuth, getAuth, AccountResolver, createRequireAccount, getAccountId)
@@ -93,13 +93,13 @@ backend/
     │   └── cache/           contrato de caché (sin implementar todavía)
     └── modules/
         ├── health/          estado del servicio
-        ├── me/              perfil del usuario autenticado, onboarding, email_hash, disponibilidad de username y subida de avatar
+        ├── me/              perfil del usuario autenticado, onboarding, email_hash, privacidad (`GET/PATCH /me/privacy`), disponibilidad de username y subida de avatar
         ├── tags/            etiquetas de la cuenta (en minúsculas, con conteo de personas)
-        ├── persons/         personas de la cuenta (CRUD, filtros, cumpleaños opcional, próximos cumpleaños `GET /persons/birthdays`, avatar y estado de vinculación)
-        ├── link-requests/   solicitudes de vínculo (enviar, atómico agregar+vincular, cancelar, detalle, aceptar y rechazar)
+        ├── persons/         personas de la cuenta (CRUD, filtros, cumpleaños opcional, próximos cumpleaños `GET /persons/birthdays`, vista de red `GET /persons/graph`, avatar y estado de vinculación)
+        ├── link-requests/   solicitudes de vínculo (enviar con respeto a `LINK_REQUESTS_PAUSED`, atómico agregar+vincular, cancelar, detalle, aceptar y rechazar)
         ├── email-invitations/ invitaciones neutras por correo vía Resend con anti-spam por hash
         ├── notifications/   buzón global de avisos por usuario, conteo de no leídos y lectura
-        ├── users/           búsqueda de usuarios de Dandays (@usuario por prefijo desde 2 letras, nombre desde 3, relación en 4 estados)
+        ├── users/           búsqueda de usuarios de Dandays respetando `discoverable_by` (nombre/prefijo o usuario exacto, con excepción para vínculos/pendientes) y exponiendo `acceptsRequests`
         ├── folders/         ramas jerárquicas (hasta 10 niveles), portadas manuales/automáticas, mover y borrado con validación de vacío
         ├── memories/        recuerdos con fecha, lugar, menciones de personas, portada, aportaciones, años de línea de tiempo, recuerdos por persona y «Un día como hoy» (`GET /memories/on-this-day`)
         ├── media/           subida directa por lotes al bucket `memories` con validación de cuota `storage_bytes`, `complete` verificando `stat` y borrado
@@ -107,6 +107,7 @@ backend/
         ├── reactions/       me gusta idempotente en recuerdos y fotos y listado paginado de quién dio me gusta
         ├── access/          permisos compartidos en ramas y recuerdos (`GET/PUT .../access`), herencia y emisión de avisos al guardar
         ├── shared/          compartidos conmigo agrupados por dueño (`GET /shared`, `GET /shared/:ownerUserId`)
+        ├── search/          búsqueda unificada de ramas y recuerdos propios y compartidos (`GET /search`) sin acentos/mayúsculas y menciones solo en propios
         └── <modulo>/
             ├── <modulo>.module.ts        arma las dependencias del módulo
             ├── <modulo>.routes.ts        endpoints declarados con defineRoute
@@ -219,7 +220,7 @@ Prisma se conecta directo a Postgres con el usuario dueño, que no está sujeto 
 await this.plan.assertWithin(memory.accountId, 'storage_bytes', file.sizeBytes)
 ```
 
-  `assertWithin` compara uso actual + cantidad nueva contra el máximo del plan y lanza `PLAN_LIMIT_REACHED`. Para almacenamiento, el uso cuenta los archivos `ready` y `pending`.
+  `assertWithin` compara uso actual + cantidad nueva contra el máximo del plan y lanza `PLAN_LIMIT_REACHED` (con `details: { limit, used, max }`). Para almacenamiento, `PrismaEntitlementsProvider` suma los archivos `ready` y `pending` de todas las cuentas cubiertas por la misma suscripción (bolsa compartida en el plan Familiar).
 - **Funcionalidades**: pueden revisarse como guard, que resuelve la cuenta del usuario autenticado:
 
 ```ts

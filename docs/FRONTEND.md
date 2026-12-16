@@ -30,16 +30,17 @@ src/
     auth/callback/route.ts canjea el código de Google o Apple
     auth/signout/route.ts limpia sesión local ante 401 del backend y manda a /entrar
     error.tsx             pantalla de error global con reintento
+    not-found.tsx         404 público (o botones de app si hay sesión), más (app)/not-found.tsx dentro del shell
   components/
     atoms/                Avatar, avatar-tone, BrandLogo, Button, Checkbox, Chip, DateInput, IconButton, Input, Label, Link, Radio, Select, Spinner, Switch, Textarea, UnstyledButton, icons
-    molecules/            FormField, TextField, DateField, SelectField, SearchInput, PasswordField, SubmitButton, AvatarPicker, AvatarStack, Breadcrumbs, Checklist, ConfirmDialog, DashboardCard, DropdownMenu, FieldError, InlineAlert, Modal, RetryPanel, StatusPanel, StatusTitle, TextDivider, Toast, UnderConstruction
+    molecules/            FormField, TextField, DateField, SelectField, SearchInput, PasswordField, PasswordRulesChecklist, SubmitButton, AvatarPicker, AvatarStack, Breadcrumbs, Checklist, ConfirmDialog, DashboardCard, DropdownMenu, FieldError, InlineAlert, Modal, RetryPanel, StatusPanel, StatusTitle, TextDivider, Toast, UnderConstruction
     organisms/            AppShell, CardScreen, CardWithAsideScreen, SplitScreen, ToastViewport
-  features/<dominio>/     auth, memories, navigation, notifications, persons, profile (components, hooks, actions, queries, schemas, copy)
-  hooks/                  hooks compartidos entre features (useFormAction, useDismissibleLayer)
-  providers/              ToastProvider, ProfileProvider, NotificationsProvider, LinkRequestModalProvider, AuthStateListener y AppProviders
-  lib/api/                client.ts (openapi-fetch con el token), errors.ts, me.ts, schema.d.ts (generado)
+  features/<dominio>/     account, auth, memories, navigation, notifications, persons, profile (components, hooks, actions, queries, schemas, copy)
+  hooks/                  hooks compartidos entre features (useFormAction, useDismissibleLayer, usePasswordRules)
+  providers/              ToastProvider, ProfileProvider, NotificationsProvider, LinkRequestModalProvider, AuthStateListener, TimezoneSync y AppProviders
+  lib/api/                client.ts (openapi-fetch con el token, server-only), auth-guard.ts (requireAuthenticatedApi / redirectOnAuthError), errors.ts (ApiErrorCode tipado desde OpenAPI), me.ts, schema.d.ts (generado)
   lib/supabase/           server.ts, client.ts, proxy.ts, session.ts, storage.ts
-  lib/                    env.ts, routes.ts, action-result.ts, app-copy.ts, app-today.ts, attempt.ts, avatar-upload.ts, brand.ts, format-bytes.ts, format-date.ts, initials.ts, mask-email.ts, today.ts
+  lib/                    env.ts, routes.ts, action-result.ts, app-copy.ts, app-today.ts, attempt.ts, avatar-upload.ts, brand.ts, format-bytes.ts, format-date.ts, initials.ts, mask-email.ts, password-rules.ts, today.ts
   test/                   env.ts, setup-dom.ts, next-redirect.ts
   proxy.ts
 eslint-rules/             no-comments, feature-boundaries, max-use-state (máx. 3 useState por componente/hook), no-raw-controls (prohíbe controles HTML crudos fuera de src/components/) y reducer-in-dedicated-file (obliga a extraer reducers a *.reducer.ts)
@@ -72,7 +73,7 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - **`Input`** (`components/atoms/Input.tsx`), **`TextField`** y **`PasswordField`** (`components/molecules/`): `Input` acepta solo `type: 'text' | 'email' | 'password' | 'tel' | 'url' | 'number'` (TypeScript bloquea `date`/`search`/`radio`/`checkbox`), `size: 'md' | 'sm'`, `variant: 'default' | 'plain'` y `padding: 'default' | 'trailing-action'`.
 - **`DateInput`** (`components/atoms/DateInput.tsx`) y **`DateField`** (`components/molecules/DateField.tsx`): selector de fecha centralizado con contrato agnóstico al proveedor (`value: string` ISO `YYYY-MM-DD`, `onValueChange: (value: string) => void`, `size: 'md' | 'sm'`). Permite cambiar el picker nativo por shadcn/ui Calendar tocando únicamente `DateInput.tsx`.
 - **`Select`** (`components/atoms/Select.tsx`) y **`SelectField`** (`components/molecules/SelectField.tsx`): selectores con `size: 'md' | 'sm'` y `shape: 'field' | 'pill'`.
-- **`SearchInput`** (`components/molecules/SearchInput.tsx`): buscador con `SearchIcon` integrado (`size: 'md' | 'sm'`, `shape: 'field' | 'pill'`).
+- **`SearchInput`** (`components/molecules/SearchInput.tsx`): buscador con `SearchIcon` integrado (`size: 'md' | 'sm'`, `shape: 'field' | 'pill'`, botón opcional de limpiar `onClear`/`clearLabel` y `loading?: boolean`).
 - **`Textarea`** (`components/atoms/Textarea.tsx`): área de texto con `variant: 'default' | 'plain'`.
 - **`Checkbox`** (`components/atoms/Checkbox.tsx`), **`Radio`** (`components/atoms/Radio.tsx`) y **`Switch`** (`components/atoms/Switch.tsx`): controles horizontales independientes (no van dentro de `FormField`). `Switch` usa `role="switch"` con `aria-checked`.
 - **`Avatar`** (`components/atoms/Avatar.tsx`, `'use client'`): círculo de foto de perfil con fallback a iniciales (`size: 'xs' | 'sm' | 'md' | 'lg'`, `tone: 'lilac' | 'peach' | 'sky' | 'sand' | 'mint' | 'rose'`; el helper `avatarToneFor(seed)` vive en `components/atoms/avatar-tone.ts` para usarse tanto en Server como en Client Components). Usa `<Image fill unoptimized />` para renderizar URLs firmadas sin depender del optimizador de Next y cae automáticamente a iniciales mediante `onError` si la URL vence o falla (reintentando solo si cambia `src`).
@@ -85,26 +86,29 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - **`Toast`** (`components/molecules/Toast.tsx`): recibe `variant: 'success' | 'error' | 'info'`. Se dispara siempre desde `useToast()` (`toast.success`, `toast.error`, `toast.info`).
 - **`StatusPanel`** (`components/molecules/StatusPanel.tsx`, Server Component) + **`StatusTitle`** (`StatusTitle.tsx`, `'use client'` con foco automático al montar): pantallas de confirmación, error o enlace vencido. `StatusIcon` acepta `tone: 'brand' | 'success' | 'warning'`.
 - **`RetryPanel`** (`components/molecules/RetryPanel.tsx`): tarjeta de error recuperable con botón de reintento para secciones cargadas en cliente o Server Components.
-- **`UnderConstruction`** (`components/molecules/UnderConstruction.tsx`): pantalla neutra de sección en construcción basada en `StatusPanel`, reutilizada por `/cuenta/{seguridad,privacidad,membresia,ayuda,comentarios}`.
-- **`InlineAlert`** (`components/molecules/InlineAlert.tsx`): aviso fijo dentro de una pantalla (p. ej. `?error=oauth` en login).
+- **`UnderConstruction`** (`components/molecules/UnderConstruction.tsx`): pantalla neutra de sección en construcción basada en `StatusPanel`, reutilizada por `/cuenta/{membresia,ayuda,comentarios}`.
+- **`InlineAlert`** (`components/molecules/InlineAlert.tsx`): aviso fijo dentro de una pantalla (`tone: 'danger' | 'brand'` e ícono opcional, p. ej. `?error=oauth` o `?next=` en login).
 
 ## Helpers y hooks compartidos
 
 - **`useFormAction(action, { successMessage? })`** (`hooks/useFormAction.ts`): maneja `useActionState`, envío con `onSubmit` + `startTransition` (preserva lo escrito si falla), bloqueo de doble envío mientras `pending`, foco automático al primer `[aria-invalid="true"]` cuando hay `fieldErrors`, toast en errores generales y captura de fallos de red (dejando pasar redirects de Next).
 - **`useDismissibleLayer(ref, enabled, onDismiss)`** (`hooks/useDismissibleLayer.ts`): cierre unificado por clic fuera (`pointerdown`) y tecla `Escape` (notificando `'escape' | 'outside'` para restaurar foco al trigger), reutilizado por `DropdownMenu`, `AppNavigationShell` y `NotificationsBellPopover`.
-- **`parseFormData(formData, schema)`**, **`success`**, **`failure`**, **`fieldErrorOf`** (`lib/action-result.ts`): contrato estándar de todas las Server Actions.
+- **`parseFormData(formData, schema)`**, **`success`**, **`failure`**, **`fieldErrorOf`**, **`isNextNavigationError`** y **`callServerAction(invoke, fallbackMessage?)`** (`lib/action-result.ts`): contrato estándar de todas las Server Actions; `callServerAction` envuelve llamadas imperativas en cliente para atrapar fallos de red/runtime dejando pasar `NEXT_REDIRECT` y `NEXT_NOT_FOUND`.
+- **`requireAuthenticatedApi()` y `redirectOnAuthError(status, errorBody)`** (`lib/api/auth-guard.ts`, `server-only`): guardia centralizada para Server Actions y queries del servidor; redirige a `/auth/signout` en 401/`UNAUTHORIZED` y a `/bienvenida` en `ONBOARDING_REQUIRED`.
 - **`routes`** y **`toSafeRedirectPath(candidate, fallback)`** (`lib/routes.ts`): mapa único de rutas y sanitización contra open redirect (bloquea dominios externos, backslashes, caracteres de control y `/auth/signout`).
 - **`appCopy`** (`lib/app-copy.ts`): nombre de la app y mensajes genéricos compartidos (`checkFields`, `unexpected`, pantalla de error).
-- **`formatStorageBytes`** (`lib/format-bytes.ts`), **`maskEmail`** (`lib/mask-email.ts`), **`calendarTodayIn` / `getAppToday`** (`lib/today.ts`, `lib/app-today.ts`) y **`formatBirthdayShort`, `formatBirthdayFull`, `formatAddedDate`, `formatMemberSince`** (`lib/format-date.ts`): formatos y fechas de calendario en español sin desplazamiento por zona horaria; el correo se enmascara siempre en el servidor.
+- **`formatStorageBytes`** (`lib/format-bytes.ts`), **`maskEmail`** (`lib/mask-email.ts`), **`calendarTodayIn` / `resolveTimeZone` / `getAppToday`** (`lib/today.ts`, `lib/app-today.ts`, lee cookie `dandays_tz` sincronizada por `TimezoneSync` con fallback `America/Mexico_City`) y **`formatBirthdayShort`, `formatBirthdayFull`, `formatAddedDate`, `formatMemberSince`** (`lib/format-date.ts`): formatos y fechas de calendario en español sin desplazamiento por zona horaria; el correo se enmascara siempre en el servidor.
 - **`uploadPreparedAvatar`, `resizeAvatarIfNeeded`, `createAvatarUploadSchema`, `hasSelectedFile`** (`lib/avatar-upload.ts`): flujo compartido de avatares para `/bienvenida` y `/personas`. Reduce imágenes mayores a 512×512 en el navegador (WebP/JPEG), valida tipo y peso (máx. 5 MB), pide el ticket al endpoint correspondiente y sube con `uploadFileToSignedUrl`.
 - **`uploadFileToSignedUrl(bucket, path, token, file)`** (`lib/supabase/storage.ts`): sube archivos desde el navegador a Supabase Storage con URL firmada sin acoplar las features al SDK.
-- **`createSupabaseServerClient()`** (`lib/supabase/server.ts`): llama `await io()` de `next/cache` antes de leer `cookies()` para ser compatible con `cacheComponents` + `partialPrefetching` en Next 16.5.
+- **`createSupabaseServerClient()`** y **`createEphemeralSupabaseClient()`** (`lib/supabase/server.ts`): el primero llama `await io()` de `next/cache` antes de leer `cookies()` para ser compatible con `cacheComponents` + `partialPrefetching` en Next 16.5; el segundo verifica credenciales sin persistir cookies (cambio de contraseña).
+- **`password-rules.ts` (`lib/`)**, **`usePasswordRules` (`hooks/`)** y **`PasswordRulesChecklist` (`components/molecules/`)**: reglas y checklist de contraseña compartidos entre `features/auth/` y `features/account/`.
 
 ## Reglas
 
 - **Server Components por defecto.** `'use client'` solo en las hojas que necesitan interacción.
 - **`app/` solo declara rutas.** La página compone componentes de `features/`; no lleva lógica.
-- **`components/` es neutral al dominio.** Sin textos, tipos ni rutas de negocio. No importa de `features/` ni de `providers/`.
+- **`components/` es neutral al dominio.** Sin textos, tipos ni rutas de negocio. Protegido por **allowlist** en ESLint: no importa de `features/` ni `providers/`, solo permite `hooks/useDismissibleLayer` de `hooks/` y `lib/initials` de `lib/`.
+- **Fronteras de servidor y SDK:** `lib/api/{client,auth-guard,me}.ts`, `lib/supabase/{server,session}.ts` y los `queries.ts` llevan `import 'server-only'`. ESLint restringe `openapi-fetch` a `src/lib/api/`, `@supabase/*` a `src/lib/supabase/` y el cliente browser a `src/lib/supabase/` + `AuthStateListener`.
 - **Un `features/` no importa de otro `features/`.**
 - **Sin `useEffect` para derivar estado.** Se deriva en el render, se reinicia con `key` o se maneja en el evento. `useEffect` solo sincroniza sistemas externos (suscripción de Supabase, limpieza de timers o `ObjectURL`, debounce remoto).
 - **`useRef` solo para el DOM o handles externos** (timers, `<input>`, `<form>`). Nada de `prevRef` ni `didInitRef`.
@@ -113,7 +117,7 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - **Sin barrel files** (`index.ts` que reexporta). Se importa directo del archivo.
 - **Render condicional con ternario**, no con `&&`.
 - **Sin comentarios en el código**, igual que en el backend.
-- **ESLint vigila las reglas:** sin comentarios (`no-comments`), límites de `components/` y entre `features/` (`feature-boundaries`), máximo 3 `useState` por componente o hook (`max-use-state` → usar `useReducer`), reducers en archivo dedicado `*.reducer.ts` (`reducer-in-dedicated-file`), cero controles HTML crudos en `features/` y `app/` (`no-raw-controls`), sin `value={{ ... }}` sin memoizar en contextos, sin `useEffect` sin arreglo de dependencias, sin `&&` condicional en JSX, sin reexportaciones, sin `useContext` ni `forwardRef`, y reglas con chequeo de tipos (`@typescript-eslint/switch-exhaustiveness-check` y `@typescript-eslint/no-floating-promises`).
+- **ESLint vigila las reglas:** sin comentarios (`no-comments`), límites de `components/` por allowlist, fronteras de SDK (`openapi-fetch` / `@supabase/*`) y entre `features/` (`feature-boundaries`), máximo 3 `useState` por componente o hook (`max-use-state` → usar `useReducer`), reducers en archivo dedicado `*.reducer.ts` (`reducer-in-dedicated-file`), cero controles HTML crudos en `features/` y `app/` (`no-raw-controls`), sin `value={{ ... }}` sin memoizar en contextos, sin `useEffect` sin arreglo de dependencias, sin `&&` condicional en JSX, sin reexportaciones, sin `useContext` ni `forwardRef`, `no-unused-vars` / `no-unused-expressions` como error, y reglas con chequeo de tipos (`@typescript-eslint/switch-exhaustiveness-check` y `@typescript-eslint/no-floating-promises`).
 
 ## Errores
 
@@ -138,7 +142,7 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - Si la API responde `ONBOARDING_REQUIRED`, el layout manda a `/bienvenida`. Quien ya tiene perfil y entra a `/bienvenida` vuelve a `/`.
 - En `/bienvenida`, primero se validan `username` y `displayName`; solo si pasan se procesa y sube la foto con `uploadPreparedAvatar` (`POST /me/avatar-upload` + `uploadFileToSignedUrl`), y luego `POST /me` crea el perfil con `avatarPath`.
 - La disponibilidad del nombre de usuario se revisa con un debounce en `useUsernameAvailability` (con manejo de fallo de red).
-- Los errores de la API se leen por `code` (`lib/api/errors.ts`) y se traducen en la feature; nunca se muestra el `message` del backend.
+- Los errores de la API se leen por `code` tipado desde OpenAPI (`ApiErrorCode` en `lib/api/errors.ts`) y se traducen en la feature; nunca se muestra el `message` del backend.
 
 ## Variables de entorno
 

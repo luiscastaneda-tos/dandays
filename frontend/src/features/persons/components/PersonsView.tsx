@@ -1,7 +1,7 @@
 'use client'
 
+import NextLink from 'next/link'
 import { Button } from '@/components/atoms/Button'
-import { Chip } from '@/components/atoms/Chip'
 import { PlusIcon } from '@/components/atoms/icons'
 import { ManageTagsModal } from '@/features/persons/components/ManageTagsModal'
 import { PersonCard } from '@/features/persons/components/PersonCard'
@@ -15,6 +15,7 @@ import {
 import { personsCopy } from '@/features/persons/copy'
 import { usePersonsList } from '@/features/persons/hooks/usePersonsList'
 import type { PersonsFilters, PersonsListData, TagItem } from '@/features/persons/types'
+import { routes } from '@/lib/routes'
 
 type PersonsViewProps = {
   initialStatus: 'ok' | 'error'
@@ -68,9 +69,12 @@ export function PersonsView({
             <span className="rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-on-primary">
               {header.gridView}
             </span>
-            <Chip variant="subtle" disabled title={header.networkSoon}>
+            <NextLink
+              href={routes.personsNetwork(filters.tagId || undefined)}
+              className="rounded-full px-3.5 py-1.5 text-xs font-medium text-muted no-underline transition-colors hover:text-ink"
+            >
               {header.networkView}
-            </Chip>
+            </NextLink>
           </div>
           <Button size="sm" onClick={() => setActiveModal('add')}>
             <PlusIcon size={16} />

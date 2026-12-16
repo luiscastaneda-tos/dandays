@@ -66,7 +66,7 @@ export const ERROR_CATALOG = {
   }),
   PLAN_LIMIT_REACHED: defineError({
     status: 403,
-    message: (params: { limit: LimitKey; max: number }) =>
+    message: (params: { limit: LimitKey; used: number; max: number }) =>
       PLAN_LIMIT_MESSAGES[params.limit](params.max),
     details: (params) => params,
   }),
@@ -138,6 +138,10 @@ export const ERROR_CATALOG = {
   LINK_REQUEST_NOT_PENDING: defineError({
     status: 409,
     message: () => 'This link request is no longer pending.',
+  }),
+  LINK_REQUESTS_PAUSED: defineError({
+    status: 403,
+    message: () => 'This user is not accepting link requests right now.',
   }),
   LINK_REQUEST_LIMIT_REACHED: defineError({
     status: 429,

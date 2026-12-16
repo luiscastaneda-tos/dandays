@@ -14,4 +14,14 @@ export const appCopy = {
     retry: 'Intentar de nuevo',
     backHome: 'Ir al inicio',
   },
+  notFound: {
+    metaTitle: 'Página no encontrada',
+    title: 'No encontramos esta página',
+    text: 'Es posible que el enlace esté roto, que el recuerdo se haya borrado o que ya no tengas acceso.',
+    appNote: 'Si alguien te compartió el enlace, pídele que lo revise.',
+    backHome: 'Volver a Hoy',
+    goMemories: 'Ir a Recuerdos',
+    goLogin: 'Ir a iniciar sesión',
+    goSignup: 'Crear cuenta',
+  },
 } as const

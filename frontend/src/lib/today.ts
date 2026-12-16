@@ -1,4 +1,17 @@
 export const APP_TIME_ZONE = 'America/Mexico_City'
+export const TIMEZONE_COOKIE_NAME = 'dandays_tz'
+
+export function resolveTimeZone(candidate: string | undefined): string {
+  if (candidate === undefined || candidate.trim() === '') {
+    return APP_TIME_ZONE
+  }
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: candidate })
+    return candidate
+  } catch {
+    return APP_TIME_ZONE
+  }
+}
 
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'] as const
 

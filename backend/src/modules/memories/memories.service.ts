@@ -145,6 +145,7 @@ export class MemoriesService {
     }
     const hydrated = await this.repository.findCardsWithOwner(
       selection.picks.map((pick) => pick.id),
+      accountId,
     )
     const found = selection.picks.flatMap((pick) => {
       const entry = hydrated.get(pick.id)

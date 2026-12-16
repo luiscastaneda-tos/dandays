@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { memoriesCopy } from '@/features/memories/copy'
-import type { MemorySort } from '@/features/memories/types'
+import type { MemorySort, SearchScope } from '@/features/memories/types'
 
 const { validation } = memoriesCopy
 
@@ -19,7 +19,7 @@ export const createMemoryInputSchema = z.object({
     .string()
     .trim()
     .min(1, validation.memoryTitleRequired)
-    .max(160, validation.memoryTitleTooLong),
+    .max(120, validation.memoryTitleTooLong),
   description: z
     .string()
     .trim()
@@ -44,7 +44,7 @@ export const updateMemoryInputSchema = z.object({
     .string()
     .trim()
     .min(1, validation.memoryTitleRequired)
-    .max(160, validation.memoryTitleTooLong),
+    .max(120, validation.memoryTitleTooLong),
   description: z
     .string()
     .trim()
@@ -96,6 +96,18 @@ export function readMemoriesViewParams(params: RawSearchParams): {
     ...(year !== undefined ? { year } : {}),
     ...(folderId !== undefined ? { folderId } : {}),
   }
+}
+
+export function readMemoriesSearchParams(params: RawSearchParams): {
+  query: string
+  scope: SearchScope
+} {
+  const rawQuery = readFirst(params.q).trim()
+  const query = rawQuery.length >= 2 ? rawQuery.slice(0, 80) : ''
+  const rawScope = readFirst(params.en).trim()
+  const scope: SearchScope =
+    rawScope === 'mios' ? 'mine' : rawScope === 'compartidos' ? 'shared' : 'all'
+  return { query, scope }
 }
 
 export function isUuid(value: string): boolean {

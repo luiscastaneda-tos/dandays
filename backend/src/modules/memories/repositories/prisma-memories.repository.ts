@@ -4,6 +4,7 @@ import {
   extractGrantPeople,
   GRANT_PEOPLE_SELECT,
   indexFolderGrantPeople,
+  summarizeOwnMemoryAccess,
   walkInheritedFolderPeople,
   type FolderInheritanceNode,
 } from '../../../infra/prisma-access-summary'
@@ -16,7 +17,6 @@ import type {
 } from '../memories.repository'
 import type {
   CreateMemoryOutcome,
-  MemoryAccessMode,
   MemoryYearCount,
   PersonMemoriesFilter,
   RemoveMemoryOutcome,
@@ -164,16 +164,19 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
     })
 
     let themRows: { id: string; happenedAt: Date | null; createdAt: Date }[] = []
+    let themAccessibleFolderIds = new Set<string>()
     if (person.linkedUserId !== null) {
       const theirMembership = await this.prisma.accountMember.findFirst({
         where: { userId: person.linkedUserId, role: 'owner' },
         select: { accountId: true },
       })
       if (theirMembership !== null && theirMembership.accountId !== params.accountId) {
-        themRows = await this.findAccessibleMemoriesInAccount(
+        const accessible = await this.findAccessibleMemoriesInAccount(
           theirMembership.accountId,
           params.viewerUserId,
         )
+        themRows = accessible.rows
+        themAccessibleFolderIds = accessible.accessibleFolderIds
       }
     }
 
@@ -230,7 +233,11 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
     }
 
     const memoryIds = pageEntries.map((entry) => entry.id)
-    const hydrated = await this.hydratePersonMemories(memoryIds)
+    const hydrated = await this.hydratePersonMemories(
+      memoryIds,
+      params.accountId,
+      themAccessibleFolderIds,
+    )
     const items: StoredPersonMemoryItem[] = []
     for (const entry of pageEntries) {
       const found = hydrated.get(entry.id)
@@ -386,14 +393,19 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
 
   findCardsWithOwner(
     memoryIds: readonly string[],
+    viewerAccountId?: string,
   ): Promise<ReadonlyMap<string, StoredMemoryWithOwner>> {
-    return this.hydratePersonMemories(memoryIds)
+    return this.hydratePersonMemories(memoryIds, viewerAccountId)
   }
 
   private async findAccessibleMemoriesInAccount(
     ownerAccountId: string,
     viewerUserId: string,
-  ): Promise<{ id: string; happenedAt: Date | null; createdAt: Date }[]> {
+  ): Promise<{
+    rows: { id: string; happenedAt: Date | null; createdAt: Date }[]
+    accessibleFolderIds: Set<string>
+  }> {
+    const empty = { rows: [], accessibleFolderIds: new Set<string>() }
     const viewerPerson = await this.prisma.person.findFirst({
       where: { accountId: ownerAccountId, linkedUserId: viewerUserId },
       select: {
@@ -402,7 +414,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       },
     })
     if (viewerPerson === null) {
-      return []
+      return empty
     }
     const tagIds = viewerPerson.tags.map((entry) => entry.tagId)
     const grants = await this.prisma.accessGrant.findMany({
@@ -416,7 +428,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       select: { folderId: true, memoryId: true },
     })
     if (grants.length === 0) {
-      return []
+      return empty
     }
     const directMemoryIds = new Set<string>()
     const grantedFolderIds = new Set<string>()
@@ -446,15 +458,20 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       orFilters.push({ folderId: { in: [...accessibleFolderIds] } })
     }
     if (orFilters.length === 0) {
-      return []
+      return empty
     }
-    return await this.prisma.memory.findMany({
+    const rows = await this.prisma.memory.findMany({
       where: { accountId: ownerAccountId, OR: orFilters },
       select: { id: true, happenedAt: true, createdAt: true },
     })
+    return { rows, accessibleFolderIds }
   }
 
-  private async hydratePersonMemories(memoryIds: readonly string[]): Promise<
+  private async hydratePersonMemories(
+    memoryIds: readonly string[],
+    viewerAccountId?: string,
+    accessibleFolderIds?: ReadonlySet<string>,
+  ): Promise<
     Map<
       string,
       {
@@ -522,6 +539,10 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
     for (const row of rows) {
       const summary = summarizeMemoryMedia(row.media, row.coverMediaId)
       const ownerUser = row.account.members[0]?.user
+      const canSeeFolderName =
+        viewerAccountId === undefined ||
+        row.accountId === viewerAccountId ||
+        accessibleFolderIds?.has(row.folderId) === true
       result.set(row.id, {
         card: {
           id: row.id,
@@ -529,7 +550,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           description: row.description,
           happenedAt: formatDateOnly(row.happenedAt),
           place: row.place,
-          folder: { id: row.folderId, path: row.folder.name },
+          folder: { id: row.folderId, path: canSeeFolderName ? row.folder.name : null },
           cover: summary.cover,
           counts: {
             photos: summary.photos,
@@ -1072,51 +1093,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
     >['memoryGrants'],
   ): ReadonlyMap<string, StoredMemoryCardAccess> {
     const folderPeople = indexFolderGrantPeople(folderGrants)
-    const grantsByMemory = new Map<string, (typeof memoryGrants)[number][]>()
-    for (const grant of memoryGrants) {
-      if (grant.memoryId === null) {
-        continue
-      }
-      const list = grantsByMemory.get(grant.memoryId) ?? []
-      list.push(grant)
-      grantsByMemory.set(grant.memoryId, list)
-    }
-    const result = new Map<string, StoredMemoryCardAccess>()
-    for (const memory of memories) {
-      const combined = new Map<string, StoredPreviewPerson>()
-      let hasCollab = false
-      let hasDirect = false
-      for (const grant of grantsByMemory.get(memory.id) ?? []) {
-        hasDirect = true
-        if (grant.level === 'contribute') {
-          hasCollab = true
-        }
-        for (const entry of extractGrantPeople(grant)) {
-          combined.set(entry.id, entry.preview)
-        }
-      }
-      const inherited = walkInheritedFolderPeople(memory.folderId, folderById, folderPeople)
-      const hasInherited = inherited.people.size > 0
-      for (const [personId, preview] of inherited.people) {
-        if (!combined.has(personId)) {
-          combined.set(personId, preview)
-        }
-      }
-      const mode: MemoryAccessMode = hasCollab
-        ? 'collab'
-        : hasDirect
-          ? 'shared'
-          : hasInherited
-            ? 'inherited'
-            : 'private'
-      const values = [...combined.values()]
-      result.set(memory.id, {
-        mode,
-        peopleCount: values.length,
-        preview: values.slice(0, 3),
-      })
-    }
-    return result
+    return summarizeOwnMemoryAccess(memories, folderById, folderPeople, memoryGrants)
   }
 
   private async computeDetailAccess(

@@ -36,6 +36,7 @@ export const userSearchHitSchema = z.object({
   personId: z.uuid().nullable(),
   relationStatus: z.enum(['none', 'linked', 'outgoing_pending', 'incoming_pending']),
   linkRequestId: z.uuid().nullable(),
+  acceptsRequests: z.boolean(),
 })
 
 export const userSearchResponseSchema = z

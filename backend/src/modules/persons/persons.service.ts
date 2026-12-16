@@ -16,6 +16,7 @@ export const PERSON_RELATIONSHIP_MAX_LENGTH = 50
 export const PERSON_TAGS_MAX_COUNT = 20
 export const PERSONS_DEFAULT_LIMIT = 50
 export const PERSONS_MAX_LIMIT = 100
+export const PERSONS_GRAPH_MAX_NODES = 150
 
 export interface PersonTagSummary {
   readonly id: string
@@ -146,6 +147,58 @@ export type UpdatePersonResult =
 export type RemovePersonResult =
   | { readonly status: 'deleted'; readonly avatarPath: string | null }
   | { readonly status: 'not_found' }
+
+export interface PersonsGraphQuery {
+  readonly tagId?: string | undefined
+}
+
+export interface StoredGraphMe {
+  readonly displayName: string
+  readonly avatarPath: string | null
+}
+
+export interface StoredGraphNode {
+  readonly personId: string
+  readonly displayName: string
+  readonly relationship: string | null
+  readonly username: string | null
+  readonly avatarPath: string | null
+  readonly linked: boolean
+}
+
+export interface PersonsGraphEdge {
+  readonly fromPersonId: string
+  readonly toPersonId: string
+}
+
+export type LoadGraphResult =
+  | {
+      readonly status: 'ok'
+      readonly me: StoredGraphMe
+      readonly nodes: readonly StoredGraphNode[]
+      readonly edges: readonly PersonsGraphEdge[]
+      readonly truncated: boolean
+    }
+  | { readonly status: 'tag_not_found' }
+
+export interface PersonsGraphNode {
+  readonly personId: string
+  readonly displayName: string
+  readonly relationship: string | null
+  readonly username: string | null
+  readonly avatarUrl: string | null
+  readonly linked: boolean
+}
+
+export interface PersonsGraph {
+  readonly me: {
+    readonly displayName: string
+    readonly avatarUrl: string | null
+  }
+  readonly nodes: readonly PersonsGraphNode[]
+  readonly edges: readonly PersonsGraphEdge[]
+  readonly truncated: boolean
+}
 
 function uniqueIds(ids: readonly string[]): string[] {
   return [...new Set(ids)]
@@ -352,6 +405,58 @@ export class PersonsService {
     return await this.avatars.createSignedUploadUrl(
       buildAvatarPath(personAvatarPrefix(accountId), request.contentType),
     )
+  }
+
+  async getGraph(
+    callerUserId: string,
+    accountId: string,
+    query: PersonsGraphQuery,
+  ): Promise<PersonsGraph> {
+    const result = await this.repository.loadGraph(
+      callerUserId,
+      accountId,
+      query.tagId,
+      PERSONS_GRAPH_MAX_NODES,
+    )
+    if (result.status === 'tag_not_found') {
+      throw new AppError('NOT_FOUND', { resource: 'tag' })
+    }
+    const avatarPaths: string[] = []
+    if (result.me.avatarPath !== null) {
+      avatarPaths.push(result.me.avatarPath)
+    }
+    for (const node of result.nodes) {
+      if (node.avatarPath !== null) {
+        avatarPaths.push(node.avatarPath)
+      }
+    }
+    const signedUrls = await this.avatars.createSignedReadUrls(
+      avatarPaths,
+      AVATAR_READ_URL_TTL_SECONDS,
+    )
+    const sortedNodes = [...result.nodes].sort((left, right) => {
+      const byName = left.displayName.localeCompare(right.displayName, 'es', {
+        sensitivity: 'base',
+      })
+      return byName !== 0 ? byName : left.personId.localeCompare(right.personId)
+    })
+    return {
+      me: {
+        displayName: result.me.displayName,
+        avatarUrl:
+          result.me.avatarPath === null ? null : (signedUrls.get(result.me.avatarPath) ?? null),
+      },
+      nodes: sortedNodes.map((node) => ({
+        personId: node.personId,
+        displayName: node.displayName,
+        relationship: node.relationship,
+        username: node.username,
+        avatarUrl: node.avatarPath === null ? null : (signedUrls.get(node.avatarPath) ?? null),
+        linked: node.linked,
+      })),
+      edges: result.edges,
+      truncated: result.truncated,
+    }
   }
 
   private async present(person: StoredPerson): Promise<Person> {

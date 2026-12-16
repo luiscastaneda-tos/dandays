@@ -214,7 +214,7 @@ export const memoryDetailSchema = z.object({
   description: z.string().nullable(),
   happenedAt: z.iso.date().nullable(),
   place: z.string().nullable(),
-  folder: z.object({ id: z.uuid(), name: z.string() }),
+  folder: z.object({ id: z.uuid(), name: z.string().nullable() }),
   breadcrumbs: z.array(z.object({ id: z.uuid(), name: z.string() })),
   owner: z.object({
     userId: z.uuid(),

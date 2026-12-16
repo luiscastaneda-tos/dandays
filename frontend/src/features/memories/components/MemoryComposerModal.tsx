@@ -300,7 +300,7 @@ export function MemoryComposerModal({
           <Input
             variant="plain"
             value={state.title}
-            maxLength={160}
+            maxLength={120}
             autoFocus
             aria-label={composer.titleAriaLabel}
             placeholder={composer.titlePlaceholder}

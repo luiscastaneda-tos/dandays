@@ -411,6 +411,71 @@ export function UploadIcon(props: IconProps) {
   )
 }
 
+export function CompassIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={24} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8" />
+    </StrokeIcon>
+  )
+}
+
+export function LinkIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={18} {...props}>
+      <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.2 4.7" />
+      <path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.6-1.6" />
+    </StrokeIcon>
+  )
+}
+
+export function KeyIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={18} {...props}>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="m10.7 12.3 8.8-8.8M16 7l2.5 2.5M18.5 4.5 21 7" />
+    </StrokeIcon>
+  )
+}
+
+export function MonitorIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={18} {...props}>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </StrokeIcon>
+  )
+}
+
+export function BanIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={18} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m5.6 5.6 12.8 12.8" />
+    </StrokeIcon>
+  )
+}
+
+export function TagIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={18} {...props}>
+      <path d="M12.6 2.6H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7.8 7.8a2 2 0 0 0 2.8 0l6.2-6.2a2 2 0 0 0 0-2.8l-7.8-7.8a2 2 0 0 0-1.4-.6Z" />
+      <circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none" />
+    </StrokeIcon>
+  )
+}
+
+export function NetworkIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={18} {...props}>
+      <circle cx="12" cy="5" r="2.5" />
+      <circle cx="5.5" cy="18" r="2.5" />
+      <circle cx="18.5" cy="18" r="2.5" />
+      <path d="m10.8 7.2-4.1 8.6M13.2 7.2l4.1 8.6M8 18h8" />
+    </StrokeIcon>
+  )
+}
+
 export function GoogleLogo({ size = 18, ...props }: IconProps) {
   return (
     <svg

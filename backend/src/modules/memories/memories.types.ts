@@ -265,7 +265,7 @@ export interface MemoryDetail {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
-  readonly folder: { readonly id: string; readonly name: string }
+  readonly folder: { readonly id: string; readonly name: string | null }
   readonly breadcrumbs: readonly { readonly id: string; readonly name: string }[]
   readonly owner: {
     readonly userId: string

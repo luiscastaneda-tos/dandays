@@ -93,6 +93,36 @@ describe('loginAction', () => {
       password: 'Password1',
     })
   })
+
+  it('redirects to a safe next path when provided and ignores unsafe next values', async () => {
+    supabaseAuth.signInWithPassword.mockResolvedValue({ error: null })
+
+    await expectRedirect(
+      () =>
+        loginAction(
+          null,
+          formDataFrom({
+            email: 'ana@correo.com',
+            password: 'Password1',
+            next: '/recuerdos/123?foto=9',
+          }),
+        ),
+      '/recuerdos/123?foto=9',
+    )
+
+    await expectRedirect(
+      () =>
+        loginAction(
+          null,
+          formDataFrom({
+            email: 'ana@correo.com',
+            password: 'Password1',
+            next: 'https://evil.com',
+          }),
+        ),
+      routes.home,
+    )
+  })
 })
 
 describe('signupAction', () => {

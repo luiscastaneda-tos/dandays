@@ -1,6 +1,7 @@
 import type { PrismaClient } from '../../generated/prisma/client'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import type { RouteDefinition } from '../../shared/http/contract/define-route'
+import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { FoldersController } from './folders.controller'
 import { createFoldersRoutes } from './folders.routes'
@@ -12,6 +13,7 @@ export interface FoldersModuleDeps {
   readonly accessResolver: AccessResolver
   readonly memoriesStorage: FileStorage
   readonly avatarsStorage: FileStorage
+  readonly identityResolver: ViewerIdentityResolver
 }
 
 export interface FoldersModule {
@@ -26,6 +28,7 @@ export function createFoldersModule(deps: FoldersModuleDeps): FoldersModule {
     deps.accessResolver,
     deps.memoriesStorage,
     deps.avatarsStorage,
+    deps.identityResolver,
   )
   const controller = new FoldersController(service)
   return { routes: createFoldersRoutes(controller), service }

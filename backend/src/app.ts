@@ -21,6 +21,7 @@ import { createMemoriesModule } from './modules/memories/memories.module'
 import { createNotificationsModule } from './modules/notifications/notifications.module'
 import { createPersonsModule } from './modules/persons/persons.module'
 import { createReactionsModule } from './modules/reactions/reactions.module'
+import { createSearchModule } from './modules/search/search.module'
 import { createSharedModule } from './modules/shared/shared.module'
 import { createTagsModule } from './modules/tags/tags.module'
 import { createUsersModule } from './modules/users/users.module'
@@ -72,6 +73,7 @@ const folders = createFoldersModule({
   accessResolver,
   memoriesStorage,
   avatarsStorage: avatars,
+  identityResolver,
 })
 const memories = createMemoriesModule({
   prisma,
@@ -114,6 +116,12 @@ const shared = createSharedModule({
   avatarsStorage: avatars,
   identityResolver,
 })
+const search = createSearchModule({
+  prisma,
+  memoriesStorage,
+  avatarsStorage: avatars,
+  identityResolver,
+})
 
 const apiRoutes: readonly RouteDefinition[] = [
   ...health.routes,
@@ -131,6 +139,7 @@ const apiRoutes: readonly RouteDefinition[] = [
   ...reactions.routes,
   ...access.routes,
   ...shared.routes,
+  ...search.routes,
 ]
 
 export const openApiDocument = buildOpenApiDocument(apiRoutes, API_BASE_PATH)

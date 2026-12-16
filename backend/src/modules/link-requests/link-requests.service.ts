@@ -43,6 +43,7 @@ export type CreateLinkRequestOutcome =
   | { readonly status: 'user_already_in_persons' }
   | { readonly status: 'link_request_pending' }
   | { readonly status: 'incoming_exists'; readonly linkRequestId: string }
+  | { readonly status: 'requests_paused' }
   | { readonly status: 'daily_limit_reached' }
 
 export type CreatePersonAndLinkOutcome =
@@ -52,6 +53,7 @@ export type CreatePersonAndLinkOutcome =
   | { readonly status: 'user_already_in_persons' }
   | { readonly status: 'link_request_pending' }
   | { readonly status: 'incoming_exists'; readonly linkRequestId: string }
+  | { readonly status: 'requests_paused' }
   | { readonly status: 'daily_limit_reached' }
 
 export type CancelLinkRequestOutcome =
@@ -203,6 +205,8 @@ export class LinkRequestsService {
         throw new AppError('INCOMING_LINK_REQUEST_EXISTS', {
           linkRequestId: outcome.linkRequestId,
         })
+      case 'requests_paused':
+        throw new AppError('LINK_REQUESTS_PAUSED')
       case 'daily_limit_reached':
         throw new AppError('LINK_REQUEST_LIMIT_REACHED')
     }
@@ -249,6 +253,8 @@ export class LinkRequestsService {
         throw new AppError('INCOMING_LINK_REQUEST_EXISTS', {
           linkRequestId: outcome.linkRequestId,
         })
+      case 'requests_paused':
+        throw new AppError('LINK_REQUESTS_PAUSED')
       case 'daily_limit_reached':
         throw new AppError('LINK_REQUEST_LIMIT_REACHED')
     }

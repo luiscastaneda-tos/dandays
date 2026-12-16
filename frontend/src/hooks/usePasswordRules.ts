@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { authCopy } from '@/features/auth/copy'
-import { passwordRules, type PasswordRuleId } from '@/features/auth/schemas'
+import { passwordRules, passwordRulesCopy, type PasswordRuleId } from '@/lib/password-rules'
 
 export type PasswordRuleStatus = {
   id: PasswordRuleId
@@ -10,11 +9,11 @@ export type PasswordRuleStatus = {
   met: boolean
 }
 
-export function usePasswordRules() {
-  const [password, setPassword] = useState('')
+export function usePasswordRules(initialValue = '') {
+  const [password, setPassword] = useState(initialValue)
   const rules: PasswordRuleStatus[] = passwordRules.map((rule) => ({
     id: rule.id,
-    label: authCopy.passwordRules[rule.id],
+    label: passwordRulesCopy[rule.id],
     met: rule.test(password),
   }))
   return { password, setPassword, rules }

@@ -62,6 +62,7 @@ description: Cómo está modelada y cómo se modifica la base de datos de Danday
 3. Insertar las filas en `plan_limits` para **cada** plan, con una migración de datos. No hay "ilimitado": un plan sin fila tiene límite 0.
 4. Implementar cómo se mide el uso de ese límite, **por cuenta**, en `getUsage(accountId, limit)` del proveedor de entitlements.
 5. En el service que consume el recurso, llamar `plan.assertWithin(cuentaDueña, '<clave>', cantidadNueva)` antes de crear o reservar. No es un guard: solo el service sabe cuál es la cuenta dueña y cuánto se va a consumir.
+6. Mostrarlo en Membresía (`/cuenta/membresia`, tableros `Membresia*` del lienzo Design): una fila más en «Lo que incluye tu plan» y en el comparador de planes, con su texto y su formato (GB, minutos, cuentas). Si el límite se comparte en el plan Familiar, su uso se suma entre todas las cuentas de la suscripción, como el espacio.
 
 ## Receta: agregar un nuevo tipo de notificación (ejemplo: `memory_shared`)
 

@@ -64,6 +64,8 @@ Toda la lógica de Personas y Etiquetas vive en `features/persons/` (`actions.ts
 
 ## 5. Vista de red (`/personas?vista=red`) — al final, después de Avisos y Vínculos
 
+Guía completa en `docs/pantallas/RED.md`.
+
 - Espera a `GET /persons/graph` (conexiones calculadas por **intersección**: ambos usuarios se tienen vinculados).
 - SVG propio sin librería de grafos, avatares HTML encima del SVG, selección en URL (`?vista=red&persona=<id>`), `InlineAlert` si `truncated: true` (>150 personas) y panel derecho con las conexiones dentro de tu lista.
 

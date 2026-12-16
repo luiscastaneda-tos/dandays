@@ -1,4 +1,52 @@
 import { z } from 'zod'
+import type { components } from '@/lib/api/schema'
+
+export type KnownApiErrorCode = components['schemas']['ErrorResponse']['error']['code']
+export type ApiErrorCode = KnownApiErrorCode | 'UNKNOWN'
+
+const KNOWN_API_ERROR_CODES: Record<KnownApiErrorCode, true> = {
+  BAD_REQUEST: true,
+  VALIDATION_ERROR: true,
+  INVALID_JSON: true,
+  UNSUPPORTED_ENCODING: true,
+  UNAUTHORIZED: true,
+  FORBIDDEN: true,
+  PLAN_LIMIT_REACHED: true,
+  FEATURE_NOT_IN_PLAN: true,
+  NOT_FOUND: true,
+  ONBOARDING_REQUIRED: true,
+  ROUTE_NOT_FOUND: true,
+  CONFLICT: true,
+  USERNAME_TAKEN: true,
+  ALREADY_ONBOARDED: true,
+  TAG_ALREADY_EXISTS: true,
+  CANNOT_LINK_SELF: true,
+  PERSON_ALREADY_LINKED: true,
+  USER_ALREADY_IN_PERSONS: true,
+  LINK_REQUEST_PENDING: true,
+  INCOMING_LINK_REQUEST_EXISTS: true,
+  LINK_REQUEST_NOT_PENDING: true,
+  LINK_REQUESTS_PAUSED: true,
+  LINK_REQUEST_LIMIT_REACHED: true,
+  EMAIL_INVITATION_LIMIT_REACHED: true,
+  FOLDER_NOT_EMPTY: true,
+  INVALID_FOLDER_MOVE: true,
+  FOLDER_TOO_DEEP: true,
+  INVALID_COVER: true,
+  TOO_MANY_FILES: true,
+  MEDIA_TYPE_NOT_ALLOWED: true,
+  FILE_TOO_LARGE: true,
+  MEDIA_NOT_UPLOADED: true,
+  PAYLOAD_TOO_LARGE: true,
+  EMAIL_DELIVERY_FAILED: true,
+  INTERNAL_ERROR: true,
+}
+
+function toApiErrorCode(code: string): ApiErrorCode {
+  return Object.prototype.hasOwnProperty.call(KNOWN_API_ERROR_CODES, code)
+    ? (code as KnownApiErrorCode)
+    : 'UNKNOWN'
+}
 
 const fieldIssueSchema = z.object({
   field: z.string(),
@@ -19,7 +67,7 @@ const validationDetailsSchema = z.object({
 })
 
 export type ApiError = {
-  code: string
+  code: ApiErrorCode
   invalidFields: string[]
 }
 
@@ -30,7 +78,7 @@ export function readApiError(body: unknown): ApiError {
   }
   const details = validationDetailsSchema.safeParse(parsed.data.error.details)
   return {
-    code: parsed.data.error.code,
+    code: toApiErrorCode(parsed.data.error.code),
     invalidFields: details.success
       ? details.data.fields.map((issue) => issue.field.split('.').at(-1) ?? issue.field)
       : [],

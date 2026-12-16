@@ -21,9 +21,58 @@ export const personsCopy = {
     subtitle: 'Las personas de tus recuerdos, tengan o no Dandays.',
     gridView: 'Cuadrícula',
     networkView: 'Red',
-    networkSoon: 'Red (próximamente)',
     addPerson: 'Agregar persona',
     addShort: 'Agregar',
+  },
+  network: {
+    subtitle: 'Tu red: tú al centro, tu gente alrededor y cómo se conectan entre ellos.',
+    canvasAriaLabel: 'Red de tus personas',
+    youLabel: 'Tú',
+    legendLinked: 'Tu relación, con cuenta',
+    legendUnlinked: 'Sin cuenta',
+    legendConnected: 'Conectados entre ellos',
+    panelEmptyTitle: 'Toca a alguien en la red',
+    panelEmptyText:
+      'Aquí verás con quién de tu gente está conectado y un enlace directo a su perfil.',
+    connectedCount: (count: number) => {
+      if (count === 0) {
+        return 'Sin conexiones visibles con tu otra gente'
+      }
+      if (count === 1) {
+        return 'Conectado con 1 de tus personas'
+      }
+      return `Conectado con ${String(count)} de tus personas`
+    },
+    unlinkedPanelHint:
+      'Todavía no tiene cuenta vinculada. Cuando la vincules, verás sus conexiones con tu gente aquí.',
+    viewProfileOf: (name: string) => `Ver perfil de ${name}`,
+    privacyFootnote:
+      'Solo ves conexiones entre personas que ya están en tu lista. Nunca aparece gente que tú no tengas.',
+    truncatedNotice:
+      'Mostrando tus primeras 150 personas en la red. Filtra por etiqueta para ver un grupo específico.',
+    emptyTagTitle: (tagName: string) => `No hay personas en ${tagName}`,
+    emptyTagText: 'Prueba con otra etiqueta o vuelve a ver toda tu red.',
+    emptyTagAction: 'Ver toda tu red',
+    errorTitle: 'No pudimos cargar tu red',
+    errorText: 'Revisa tu conexión e inténtalo de nuevo.',
+    mobileOnlyTitle: 'La vista de red está disponible en computadora',
+    mobileOnlyText:
+      'Por ahora puedes explorar cómo se conecta tu gente desde una pantalla más grande. En celular sigue usando la cuadrícula.',
+    mobileOnlyAction: 'Ver en cuadrícula',
+    nodeAriaLabel: (name: string, relationship: string | null, linked: boolean) => {
+      const parts = [name]
+      if (relationship !== null && relationship.trim() !== '') {
+        parts.push(relationship)
+      }
+      parts.push(linked ? 'vinculada' : 'sin cuenta')
+      return parts.join(', ')
+    },
+    announcementSelected: (name: string, count: number) =>
+      count === 0
+        ? `${name} seleccionada, sin conexiones visibles.`
+        : count === 1
+          ? `${name} seleccionada, conectada con 1 de tus personas.`
+          : `${name} seleccionada, conectada con ${String(count)} de tus personas.`,
   },
   filters: {
     searchPlaceholder: 'Busca por apodo, nombre o @usuario',
@@ -106,9 +155,11 @@ export const personsCopy = {
     label: 'Buscar en Dandays',
     hint: 'Escribe al menos 2 letras de un @usuario o 3 letras del nombre.',
     searching: 'Buscando…',
-    empty: (query: string) => `No encontramos a nadie con «${query}».`,
+    emptyTitle: 'Nadie con ese nombre',
+    emptyHint: 'Si conoces a esa persona, pídele su usuario o invítala por correo.',
     alreadyAdded: 'Ya está en tus personas',
     addAndLink: 'Agregar y vincular',
+    notAcceptingRequests: 'No recibe solicitudes',
     outgoingPending: 'Solicitud pendiente',
     cancelRequest: 'Cancelar',
     incomingPending: 'Te envió solicitud',
@@ -231,6 +282,7 @@ export const personsCopy = {
     userAlreadyInPersons: 'Otra persona de tu lista ya está vinculada a ese usuario.',
     linkRequestPending: 'Ya existe una solicitud pendiente para esta persona o usuario.',
     incomingExists: 'Esta persona ya te envió una solicitud pendiente. Revísala en tus avisos.',
+    requestsPaused: 'Esta persona no está recibiendo solicitudes por ahora.',
     notPending: 'Esta solicitud ya no está disponible.',
     linkLimitReached: 'Alcanzaste el límite de 3 solicitudes al mismo usuario en 24 horas.',
     emailInvalid: 'Escribe un correo válido.',

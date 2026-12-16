@@ -3,8 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/atoms/Button'
 import { AlertIcon, PlusIcon, SearchIcon, UsersIcon } from '@/components/atoms/icons'
-import { ButtonLink } from '@/components/atoms/Link'
-import { routes } from '@/lib/routes'
 import { personsCopy } from '@/features/persons/copy'
 
 export function PersonsLoadingSkeleton() {
@@ -93,25 +91,6 @@ export function PersonsErrorState({ onRetry }: { onRetry?: () => void }) {
       <Button size="sm" onClick={onRetry ?? (() => router.refresh())}>
         {personsCopy.states.retry}
       </Button>
-    </div>
-  )
-}
-
-export function PersonNotFoundState() {
-  return (
-    <div className="flex flex-col items-center justify-center gap-4 rounded-card border border-line-soft bg-surface px-6 py-16 text-center">
-      <div className="flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-        <UsersIcon size={26} />
-      </div>
-      <div className="flex max-w-sm flex-col gap-1.5">
-        <h1 className="m-0 font-serif text-2xl font-medium text-ink">
-          {personsCopy.states.notFoundTitle}
-        </h1>
-        <p className="m-0 text-sm text-muted">{personsCopy.states.notFoundText}</p>
-      </div>
-      <ButtonLink href={routes.persons} variant="secondary" size="sm">
-        {personsCopy.states.backToPersons}
-      </ButtonLink>
     </div>
   )
 }

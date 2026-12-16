@@ -75,14 +75,24 @@ enum NotificationType {
   @@map("notification_type")
 }
 
+enum UserDiscoverability {
+  name_or_username
+  username_only
+
+  @@map("user_discoverability")
+}
+
 model User {
-  id          String   @id @db.Uuid
-  username    String   @unique
-  displayName String   @map("display_name")
-  avatarPath  String?  @map("avatar_path")
-  emailHash   String?  @map("email_hash")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String              @id @db.Uuid
+  username            String              @unique
+  displayName         String              @map("display_name")
+  avatarPath          String?             @map("avatar_path")
+  emailHash           String?             @map("email_hash")
+  discoverableBy      UserDiscoverability @default(name_or_username) @map("discoverable_by")
+  acceptsLinkRequests Boolean             @default(true) @map("accepts_link_requests")
+  showNetwork         Boolean             @default(true) @map("show_network")
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships          AccountMember[]
   createdMemories      Memory[]            @relation("MemoryCreatedBy")

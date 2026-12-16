@@ -6,18 +6,36 @@ export class PrismaUsersRepository implements UsersRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async searchByCriteria(criteria: UserSearchCriteria): Promise<readonly StoredUserSearchHit[]> {
-    const matchConditions: Prisma.UserWhereInput[] = [
+    const openMatchConditions: Prisma.UserWhereInput[] = [
       { username: { startsWith: criteria.usernamePrefix, mode: 'insensitive' } },
     ]
     if (criteria.displayNameQuery !== null) {
-      matchConditions.push({
+      openMatchConditions.push({
         displayName: { contains: criteria.displayNameQuery, mode: 'insensitive' },
       })
     }
+    const existingRelationConditions: Prisma.UserWhereInput[] = [
+      { linkedPersons: { some: { accountId: criteria.accountId } } },
+      { receivedLinkRequests: { some: { fromAccountId: criteria.accountId, status: 'pending' } } },
+      { sentLinkRequests: { some: { toUserId: criteria.excludeUserId, status: 'pending' } } },
+    ]
     const rows = await this.prisma.user.findMany({
       where: {
         id: { not: criteria.excludeUserId },
-        OR: matchConditions,
+        OR: [
+          {
+            discoverableBy: 'name_or_username',
+            OR: openMatchConditions,
+          },
+          {
+            discoverableBy: 'username_only',
+            username: { equals: criteria.usernamePrefix },
+          },
+          {
+            discoverableBy: 'username_only',
+            AND: [{ OR: openMatchConditions }, { OR: existingRelationConditions }],
+          },
+        ],
       },
       orderBy: [{ username: 'asc' }, { id: 'asc' }],
       take: criteria.limit,
@@ -26,6 +44,7 @@ export class PrismaUsersRepository implements UsersRepository {
         username: true,
         displayName: true,
         avatarPath: true,
+        acceptsLinkRequests: true,
         linkedPersons: {
           where: { accountId: criteria.accountId },
           select: { id: true },
@@ -54,6 +73,7 @@ export class PrismaUsersRepository implements UsersRepository {
           personId: linkedPerson.id,
           relationStatus: 'linked',
           linkRequestId: null,
+          acceptsRequests: row.acceptsLinkRequests,
         }
       }
       const outgoing = row.receivedLinkRequests[0]
@@ -66,6 +86,7 @@ export class PrismaUsersRepository implements UsersRepository {
           personId: outgoing.personId,
           relationStatus: 'outgoing_pending',
           linkRequestId: outgoing.id,
+          acceptsRequests: row.acceptsLinkRequests,
         }
       }
       const incoming = row.sentLinkRequests[0]
@@ -78,6 +99,7 @@ export class PrismaUsersRepository implements UsersRepository {
           personId: null,
           relationStatus: 'incoming_pending',
           linkRequestId: incoming.id,
+          acceptsRequests: row.acceptsLinkRequests,
         }
       }
       return {
@@ -88,6 +110,7 @@ export class PrismaUsersRepository implements UsersRepository {
         personId: null,
         relationStatus: 'none',
         linkRequestId: null,
+        acceptsRequests: row.acceptsLinkRequests,
       }
     })
   }

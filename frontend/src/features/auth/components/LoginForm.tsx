@@ -13,11 +13,12 @@ import { useFormAction } from '@/hooks/useFormAction'
 
 const { fields, login } = authCopy
 
-export function LoginForm() {
+export function LoginForm({ nextPath = null }: { nextPath?: string | null }) {
   const { state, pending, submit } = useFormAction(loginAction)
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4 lg:gap-5" aria-busy={pending}>
+      {nextPath !== null ? <input type="hidden" name="next" value={nextPath} /> : null}
       <TextField
         id="login-email"
         name="email"

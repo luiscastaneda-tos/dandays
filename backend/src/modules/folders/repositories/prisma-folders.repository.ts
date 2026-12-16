@@ -2,8 +2,9 @@ import { Prisma, type PrismaClient } from '../../../generated/prisma/client'
 import {
   GRANT_PEOPLE_SELECT,
   indexFolderGrantPeople,
-  walkInheritedFolderPeople,
+  summarizeOwnFolderAccess,
 } from '../../../infra/prisma-access-summary'
+import { findFolderAutoCovers } from '../../../infra/prisma-folder-covers'
 import type {
   CreateFolderParams,
   FoldersRepository,
@@ -15,22 +16,13 @@ import type {
 } from '../folders.repository'
 import type {
   CreateFolderOutcome,
-  FolderAccessMode,
   FolderOwnerSummary,
   RemoveFolderOutcome,
   SetFolderCoverOutcome,
-  StoredAccessPreviewPerson,
-  StoredCoverMedia,
   StoredFolderAccessSummary,
   StoredFolderItem,
   UpdateFolderOutcome,
 } from '../folders.service'
-
-interface AutoCoverRow {
-  readonly root_id: string
-  readonly media_id: string
-  readonly storage_key: string
-}
 
 interface FolderNodeLite {
   readonly id: string
@@ -168,10 +160,20 @@ export class PrismaFoldersRepository implements FoldersRepository {
     const sorted = [...visibleRows].sort((left, right) =>
       left.name.localeCompare(right.name, 'es', { sensitivity: 'base' }),
     )
-    return this.hydrateFolders(params.accountId, sorted, params.includeOwnerAccess)
+    return this.hydrateFolders(
+      params.accountId,
+      sorted,
+      params.includeOwnerAccess,
+      this.prisma,
+      params.includeOwnerAccess ? undefined : params.viewerUserId,
+    )
   }
 
-  async findById(folderId: string, includeOwnerAccess: boolean): Promise<StoredFolderItem | null> {
+  async findById(
+    folderId: string,
+    includeOwnerAccess: boolean,
+    viewerUserId?: string,
+  ): Promise<StoredFolderItem | null> {
     const row = await this.prisma.folder.findUnique({
       where: { id: folderId },
       select: {
@@ -197,7 +199,13 @@ export class PrismaFoldersRepository implements FoldersRepository {
     if (row === null) {
       return null
     }
-    const [hydrated] = await this.hydrateFolders(row.accountId, [row], includeOwnerAccess)
+    const [hydrated] = await this.hydrateFolders(
+      row.accountId,
+      [row],
+      includeOwnerAccess,
+      this.prisma,
+      includeOwnerAccess ? undefined : viewerUserId,
+    )
     return hydrated ?? null
   }
 
@@ -401,7 +409,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
         where: { id_accountId: { id: params.folderId, accountId: params.accountId } },
         data: { coverMediaId: null },
       })
-      const autoCovers = await this.findAutoCovers([params.folderId], tx)
+      const autoCovers = await findFolderAutoCovers(tx, [params.folderId])
       return { status: 'updated', cover: autoCovers.get(params.folderId) ?? null }
     })
   }
@@ -461,22 +469,23 @@ export class PrismaFoldersRepository implements FoldersRepository {
     }[],
     includeOwnerAccess: boolean,
     db: PrismaClient | Prisma.TransactionClient = this.prisma,
+    viewerUserId?: string,
   ): Promise<readonly StoredFolderItem[]> {
     if (rows.length === 0) {
       return []
     }
+    const rowIds = rows.map((row) => row.id)
     const foldersNeedingAutoCover = rows
       .filter((row) => row.coverMedia?.kind !== 'photo' || row.coverMedia.status !== 'ready')
       .map((row) => row.id)
-    const [autoCovers, accessByFolderId] = await Promise.all([
-      this.findAutoCovers(foldersNeedingAutoCover, db),
+    const [autoCovers, accessByFolderId, visibleChildCounts] = await Promise.all([
+      findFolderAutoCovers(db, foldersNeedingAutoCover),
       includeOwnerAccess
-        ? this.computeOwnerAccessSummaries(
-            accountId,
-            rows.map((row) => row.id),
-            db,
-          )
+        ? this.computeOwnerAccessSummaries(accountId, rowIds, db)
         : Promise.resolve(new Map<string, StoredFolderAccessSummary>()),
+      !includeOwnerAccess && viewerUserId !== undefined
+        ? this.countVisibleChildrenForViewer(accountId, rowIds, viewerUserId, db)
+        : Promise.resolve(null),
     ])
     return rows.map((row): StoredFolderItem => {
       const explicitCover =
@@ -488,7 +497,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
         name: row.name,
         parentId: row.parentId,
         memoryCount: row._count.memories,
-        folderCount: row._count.children,
+        folderCount: visibleChildCounts?.get(row.id) ?? row._count.children,
         cover: explicitCover ?? autoCovers.get(row.id) ?? null,
         access: includeOwnerAccess ? (accessByFolderId.get(row.id) ?? null) : null,
         createdAt: row.createdAt.toISOString(),
@@ -497,40 +506,51 @@ export class PrismaFoldersRepository implements FoldersRepository {
     })
   }
 
-  private async findAutoCovers(
-    folderIds: readonly string[],
-    db: PrismaClient | Prisma.TransactionClient = this.prisma,
-  ): Promise<ReadonlyMap<string, StoredCoverMedia>> {
-    if (folderIds.length === 0) {
-      return new Map()
+  private async countVisibleChildrenForViewer(
+    accountId: string,
+    parentIds: readonly string[],
+    viewerUserId: string,
+    db: PrismaClient | Prisma.TransactionClient,
+  ): Promise<ReadonlyMap<string, number>> {
+    const [children, person] = await Promise.all([
+      db.folder.findMany({
+        where: { accountId, parentId: { in: [...parentIds] } },
+        select: { id: true, parentId: true, inheritsAccess: true },
+      }),
+      db.person.findFirst({
+        where: { accountId, linkedUserId: viewerUserId },
+        select: { id: true, tags: { select: { tagId: true } } },
+      }),
+    ])
+    const nonInheritingIds = children
+      .filter((child) => !child.inheritsAccess)
+      .map((child) => child.id)
+    const tagIds = person?.tags.map((entry) => entry.tagId) ?? []
+    const directGrantedIds =
+      person === null || nonInheritingIds.length === 0
+        ? new Set<string>()
+        : new Set(
+            (
+              await db.accessGrant.findMany({
+                where: {
+                  accountId,
+                  folderId: { in: nonInheritingIds },
+                  OR: [
+                    { personId: person.id },
+                    ...(tagIds.length > 0 ? [{ tagId: { in: tagIds } }] : []),
+                  ],
+                },
+                select: { folderId: true },
+              })
+            ).flatMap((grant) => (grant.folderId === null ? [] : [grant.folderId])),
+          )
+    const counts = new Map<string, number>(parentIds.map((id) => [id, 0]))
+    for (const child of children) {
+      if (child.parentId !== null && (child.inheritsAccess || directGrantedIds.has(child.id))) {
+        counts.set(child.parentId, (counts.get(child.parentId) ?? 0) + 1)
+      }
     }
-    const rows = await db.$queryRaw<AutoCoverRow[]>`
-      WITH RECURSIVE subtree AS (
-        SELECT id AS root_id, id AS folder_id, 0 AS depth
-        FROM folders
-        WHERE id IN (${Prisma.join(folderIds.map((id) => Prisma.sql`${id}::uuid`))})
-        UNION ALL
-        SELECT s.root_id, f.id AS folder_id, s.depth + 1
-        FROM folders f
-        INNER JOIN subtree s ON f.parent_id = s.folder_id
-        WHERE f.inherits_access = true AND s.depth < 20
-      )
-      SELECT DISTINCT ON (s.root_id)
-        s.root_id,
-        m.id AS media_id,
-        m.storage_key
-      FROM subtree s
-      INNER JOIN memories mem ON mem.folder_id = s.folder_id
-      INNER JOIN media m ON m.memory_id = mem.id
-      WHERE m.kind = 'photo' AND m.status = 'ready'
-      ORDER BY s.root_id, m.created_at DESC, m.id DESC
-    `
-    return new Map(
-      rows.map((row) => [
-        row.root_id,
-        { mediaId: row.media_id, storageKey: row.storage_key, isAuto: true },
-      ]),
-    )
+    return counts
   }
 
   private async computeOwnerAccessSummaries(
@@ -553,41 +573,6 @@ export class PrismaFoldersRepository implements FoldersRepository {
     ])
     const folderById = new Map(allFolders.map((folder) => [folder.id, folder]))
     const grantsByFolder = indexFolderGrantPeople(grants)
-    const result = new Map<string, StoredFolderAccessSummary>()
-    for (const folderId of folderIds) {
-      const folder = folderById.get(folderId)
-      if (folder === undefined) {
-        continue
-      }
-      const directPeople = grantsByFolder.get(folderId)
-      const combined = new Map<string, StoredAccessPreviewPerson>(directPeople ?? [])
-      const hasDirect = (directPeople?.size ?? 0) > 0
-      let hasInherited = false
-      if (folder.inheritsAccess) {
-        const inherited = walkInheritedFolderPeople(
-          folder.parentId,
-          folderById,
-          grantsByFolder,
-          new Set([folderId]),
-        )
-        if (inherited.people.size > 0) {
-          hasInherited = true
-          for (const [personId, preview] of inherited.people) {
-            if (!combined.has(personId)) {
-              combined.set(personId, preview)
-            }
-          }
-        }
-      }
-      const mode: FolderAccessMode = hasDirect ? 'shared' : hasInherited ? 'inherited' : 'private'
-      const allPeople = [...combined.values()]
-      result.set(folderId, {
-        mode,
-        inheritsAccess: folder.inheritsAccess,
-        peopleCount: allPeople.length,
-        preview: allPeople.slice(0, 3),
-      })
-    }
-    return result
+    return summarizeOwnFolderAccess(folderIds, folderById, grantsByFolder)
   }
 }

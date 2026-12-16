@@ -1,9 +1,6 @@
 import 'server-only'
-import { redirect } from 'next/navigation'
-import { createApiClient } from '@/lib/api/client'
-import { readApiError } from '@/lib/api/errors'
+import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
 import { attempt } from '@/lib/attempt'
-import { routes } from '@/lib/routes'
 import type { NotificationFilterParam, NotificationsListData } from '@/features/notifications/types'
 
 export type NotificationsPageLoad =
@@ -12,12 +9,9 @@ export type NotificationsPageLoad =
 export async function loadNotificationsPage(
   filter: NotificationFilterParam,
 ): Promise<NotificationsPageLoad> {
-  const client = await createApiClient()
-  if (client.status === 'unauthenticated') {
-    redirect(routes.authSignOut)
-  }
+  const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
-    client.api.GET('/api/v1/notifications', {
+    api.GET('/api/v1/notifications', {
       params: { query: { filter, limit: 20 } },
     }),
   )
@@ -25,13 +19,7 @@ export async function loadNotificationsPage(
     return { ok: false }
   }
   if (result.data === undefined) {
-    const apiError = readApiError(result.error)
-    if (result.response.status === 401 || apiError.code === 'UNAUTHORIZED') {
-      redirect(routes.authSignOut)
-    }
-    if (apiError.code === 'ONBOARDING_REQUIRED') {
-      redirect(routes.onboarding)
-    }
+    redirectOnAuthError(result.response.status, result.error)
     return { ok: false }
   }
   return { ok: true, data: result.data }
@@ -40,12 +28,9 @@ export async function loadNotificationsPage(
 const LATEST_NOTIFICATIONS_LIMIT = 4
 
 export async function loadLatestNotifications(): Promise<NotificationsPageLoad> {
-  const client = await createApiClient()
-  if (client.status === 'unauthenticated') {
-    redirect(routes.authSignOut)
-  }
+  const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
-    client.api.GET('/api/v1/notifications', {
+    api.GET('/api/v1/notifications', {
       params: { query: { filter: 'all', limit: LATEST_NOTIFICATIONS_LIMIT } },
     }),
   )
@@ -53,13 +38,7 @@ export async function loadLatestNotifications(): Promise<NotificationsPageLoad> 
     return { ok: false }
   }
   if (result.data === undefined) {
-    const apiError = readApiError(result.error)
-    if (result.response.status === 401 || apiError.code === 'UNAUTHORIZED') {
-      redirect(routes.authSignOut)
-    }
-    if (apiError.code === 'ONBOARDING_REQUIRED') {
-      redirect(routes.onboarding)
-    }
+    redirectOnAuthError(result.response.status, result.error)
     return { ok: false }
   }
   return { ok: true, data: result.data }

@@ -1,13 +1,11 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import {
   MemoriesErrorState,
   MemoriesLoadingSkeleton,
 } from '@/features/memories/components/MemoriesStates'
-import {
-  SharedByOwnerView,
-  SharedOwnerNotFoundState,
-} from '@/features/memories/components/SharedByOwnerView'
+import { SharedByOwnerView } from '@/features/memories/components/SharedByOwnerView'
 import { memoriesCopy } from '@/features/memories/copy'
 import { loadSharedByOwnerData } from '@/features/memories/queries'
 
@@ -21,7 +19,7 @@ async function SharedByOwnerContent({ params }: { params: Promise<{ userId: stri
 
   switch (loaded.status) {
     case 'not_found':
-      return <SharedOwnerNotFoundState />
+      notFound()
     case 'error':
       return <MemoriesErrorState />
     case 'ok':

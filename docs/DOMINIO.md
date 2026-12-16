@@ -68,6 +68,6 @@ Conceptos del negocio y sus reglas confirmadas. Lo que aún no está decidido vi
 - Los planes y sus límites viven en la base de datos para poder editarlos sin cambiar código.
 - **No existe "ilimitado"**: todo plan tiene un número para cada límite. Si un plan no define un límite, vale 0.
 - Los límites se revisan siempre contra la **cuenta dueña** del recurso (por ejemplo, la dueña del recuerdo al que se sube un archivo), no contra quien hace la acción.
-- **Almacenamiento usado** = suma de los archivos `ready` y `pending` de los recuerdos de la cuenta. Las subidas pendientes cuentan para que no se pueda rebasar el límite iniciando varias a la vez. Las **fotos de perfil** (tanto del usuario como de las personas de su cuenta) **no cuentan** contra el almacenamiento del plan.
+- **Almacenamiento usado** = suma de los archivos `ready` y `pending` de los recuerdos de **todas las cuentas cubiertas por la misma suscripción** (bolsa compartida en el plan Familiar; en planes de 1 cuenta coincide con el uso de esa cuenta). Las subidas pendientes cuentan para que no se pueda rebasar el límite iniciando varias a la vez. Las **fotos de perfil** (tanto del usuario como de las personas de su cuenta) **no cuentan** contra el almacenamiento del plan.
 - El único límite activo es el almacenamiento. Agregar uno nuevo (por ejemplo minutos de IA) es agregar una clave de límite, no rediseñar.
 - El modelo completo de membresías está pendiente.

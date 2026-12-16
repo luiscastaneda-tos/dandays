@@ -30,6 +30,7 @@ export interface StoredUserSearchHit {
   readonly personId: string | null
   readonly relationStatus: UserRelationStatus
   readonly linkRequestId: string | null
+  readonly acceptsRequests: boolean
 }
 
 export interface UserSearchHit {
@@ -40,6 +41,7 @@ export interface UserSearchHit {
   readonly personId: string | null
   readonly relationStatus: UserRelationStatus
   readonly linkRequestId: string | null
+  readonly acceptsRequests: boolean
 }
 
 export class UsersService {
@@ -76,6 +78,7 @@ export class UsersService {
       personId: hit.personId,
       relationStatus: hit.relationStatus,
       linkRequestId: hit.linkRequestId,
+      acceptsRequests: hit.acceptsRequests,
     }))
   }
 }

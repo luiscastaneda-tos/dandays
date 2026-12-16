@@ -555,6 +555,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get privacy settings of the signed-in user */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Current privacy settings and pending incoming link requests count. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            findableBy: "name_or_username" | "username_only";
+                            /** @enum {string} */
+                            linkRequests: "anyone" | "nobody";
+                            showNetwork: boolean;
+                            pendingIncomingRequests: number;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update privacy settings of the signed-in user
+         * @description Updates findableBy, linkRequests and/or showNetwork. Send at least one field.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        findableBy?: "name_or_username" | "username_only";
+                        /** @enum {string} */
+                        linkRequests?: "anyone" | "nobody";
+                        showNetwork?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated privacy settings. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            findableBy: "name_or_username" | "username_only";
+                            /** @enum {string} */
+                            linkRequests: "anyone" | "nobody";
+                            showNetwork: boolean;
+                            pendingIncomingRequests: number;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/tags": {
         parameters: {
             query?: never;
@@ -1413,6 +1568,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/persons/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one-layer network graph of persons in the active account
+         * @description Returns up to 150 persons and mutual links between linked persons who both allow showing their network. Never exposes people outside the active account.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    tagId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Network graph of persons. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            me: {
+                                /** @example Ana Ruiz */
+                                displayName: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                            };
+                            nodes: {
+                                /** Format: uuid */
+                                personId: string;
+                                /** @example Diego */
+                                displayName: string;
+                                /** @example Hermano */
+                                relationship: string | null;
+                                /** @example diegomtz */
+                                username: string | null;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                                linked: boolean;
+                            }[];
+                            edges: {
+                                /** Format: uuid */
+                                fromPersonId: string;
+                                /** Format: uuid */
+                                toPersonId: string;
+                            }[];
+                            truncated: boolean;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/persons/{personId}": {
         parameters: {
             query?: never;
@@ -1814,6 +2073,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description Error. Possible codes: LINK_REQUESTS_PAUSED. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
                 /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
                 404: {
                     headers: {
@@ -1928,6 +2196,15 @@ export interface paths {
                 };
                 /** @description Error. Possible codes: UNAUTHORIZED. */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: LINK_REQUESTS_PAUSED. */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2396,6 +2673,7 @@ export interface paths {
                                 relationStatus: "none" | "linked" | "outgoing_pending" | "incoming_pending";
                                 /** Format: uuid */
                                 linkRequestId: string | null;
+                                acceptsRequests: boolean;
                             }[];
                         };
                     };
@@ -3759,7 +4037,7 @@ export interface paths {
                             folder: {
                                 /** Format: uuid */
                                 id: string;
-                                name: string;
+                                name: string | null;
                             };
                             breadcrumbs: {
                                 /** Format: uuid */
@@ -4420,7 +4698,7 @@ export interface paths {
                             folder: {
                                 /** Format: uuid */
                                 id: string;
-                                name: string;
+                                name: string | null;
                             };
                             breadcrumbs: {
                                 /** Format: uuid */
@@ -4666,7 +4944,7 @@ export interface paths {
                             folder: {
                                 /** Format: uuid */
                                 id: string;
-                                name: string;
+                                name: string | null;
                             };
                             breadcrumbs: {
                                 /** Format: uuid */
@@ -6962,6 +7240,200 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search accessible folders and memories
+         * @description Searches own and/or shared folders and memories ignoring accents and letter case. Mentions are matched only on owned memories.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Search query (accent and case insensitive). */
+                    q: string;
+                    /** @description Search scope. */
+                    scope?: "all" | "mine" | "shared";
+                    /** @description Memories page size (1 to 50). */
+                    limit?: number;
+                    /** @description Cursor memory ID for the next page. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Matched folders and paginated memories. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            query: string;
+                            /** @enum {string} */
+                            scope: "all" | "mine" | "shared";
+                            folders: {
+                                items: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    parent: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        name: string;
+                                    } | null;
+                                    memoryCount: number;
+                                    folderCount: number;
+                                    cover: {
+                                        /** Format: uuid */
+                                        mediaId: string;
+                                        /** Format: uri */
+                                        url: string | null;
+                                        isAuto: boolean;
+                                    } | null;
+                                    isMine: boolean;
+                                    owner: {
+                                        /** Format: uuid */
+                                        userId: string;
+                                        displayName: string;
+                                        username: string;
+                                        /** Format: uri */
+                                        avatarUrl: string | null;
+                                        myLabel: string | null;
+                                    } | null;
+                                    access: {
+                                        /** @enum {string} */
+                                        mode: "private" | "shared" | "inherited";
+                                        inheritsAccess: boolean;
+                                        peopleCount: number;
+                                        preview: {
+                                            displayName: string;
+                                            /** Format: uri */
+                                            avatarUrl: string | null;
+                                        }[];
+                                    } | null;
+                                }[];
+                                hasMore: boolean;
+                            };
+                            memories: {
+                                items: {
+                                    card: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        title: string;
+                                        excerpt: string | null;
+                                        /** Format: date */
+                                        happenedAt: string | null;
+                                        happenedAtIsEstimated: boolean;
+                                        place: string | null;
+                                        folder: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            path: string | null;
+                                        };
+                                        cover: {
+                                            /** Format: uuid */
+                                            mediaId: string;
+                                            /** Format: uri */
+                                            url: string | null;
+                                            isAuto: boolean;
+                                        } | null;
+                                        counts: {
+                                            photos: number;
+                                            videos: number;
+                                            audios: number;
+                                            comments: number;
+                                            likes: number;
+                                        };
+                                        access: {
+                                            /** @enum {string} */
+                                            mode: "private" | "shared" | "inherited" | "collab";
+                                            peopleCount: number;
+                                            preview: {
+                                                displayName: string;
+                                                /** Format: uri */
+                                                avatarUrl: string | null;
+                                            }[];
+                                        } | null;
+                                        /** Format: date-time */
+                                        createdAt: string;
+                                    };
+                                    isMine: boolean;
+                                    owner: {
+                                        /** Format: uuid */
+                                        userId: string;
+                                        displayName: string;
+                                        username: string;
+                                        /** Format: uri */
+                                        avatarUrl: string | null;
+                                        myLabel: string | null;
+                                    } | null;
+                                    match: {
+                                        /** @enum {string} */
+                                        field: "place" | "person" | "description";
+                                        text: string;
+                                    } | null;
+                                }[];
+                                /** Format: uuid */
+                                nextCursor: string | null;
+                            };
+                            otherScopeHasResults: boolean;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6969,7 +7441,7 @@ export interface components {
         ErrorResponse: {
             error: {
                 /** @enum {string} */
-                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "INTERNAL_ERROR";
+                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUESTS_PAUSED" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "INTERNAL_ERROR";
                 /** @description What happened and what the user can do about it. */
                 message: string;
                 /** @description Extra data for some codes, such as the invalid fields. */

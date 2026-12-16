@@ -44,6 +44,7 @@
                   "LINK_REQUEST_PENDING",
                   "INCOMING_LINK_REQUEST_EXISTS",
                   "LINK_REQUEST_NOT_PENDING",
+                  "LINK_REQUESTS_PAUSED",
                   "LINK_REQUEST_LIMIT_REACHED",
                   "EMAIL_INVITATION_LIMIT_REACHED",
                   "FOLDER_NOT_EMPTY",
@@ -852,6 +853,224 @@
           },
           "401": {
             "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/privacy": {
+      "get": {
+        "summary": "Get privacy settings of the signed-in user",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current privacy settings and pending incoming link requests count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "findableBy": {
+                      "type": "string",
+                      "enum": [
+                        "name_or_username",
+                        "username_only"
+                      ]
+                    },
+                    "linkRequests": {
+                      "type": "string",
+                      "enum": [
+                        "anyone",
+                        "nobody"
+                      ]
+                    },
+                    "showNetwork": {
+                      "type": "boolean"
+                    },
+                    "pendingIncomingRequests": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "findableBy",
+                    "linkRequests",
+                    "showNetwork",
+                    "pendingIncomingRequests"
+                  ],
+                  "description": "Privacy settings of the signed-in user."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update privacy settings of the signed-in user",
+        "description": "Updates findableBy, linkRequests and/or showNetwork. Send at least one field.",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "findableBy": {
+                    "type": "string",
+                    "enum": [
+                      "name_or_username",
+                      "username_only"
+                    ]
+                  },
+                  "linkRequests": {
+                    "type": "string",
+                    "enum": [
+                      "anyone",
+                      "nobody"
+                    ]
+                  },
+                  "showNetwork": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated privacy settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "findableBy": {
+                      "type": "string",
+                      "enum": [
+                        "name_or_username",
+                        "username_only"
+                      ]
+                    },
+                    "linkRequests": {
+                      "type": "string",
+                      "enum": [
+                        "anyone",
+                        "nobody"
+                      ]
+                    },
+                    "showNetwork": {
+                      "type": "boolean"
+                    },
+                    "pendingIncomingRequests": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "findableBy",
+                    "linkRequests",
+                    "showNetwork",
+                    "pendingIncomingRequests"
+                  ],
+                  "description": "Privacy settings of the signed-in user."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2340,6 +2559,183 @@
         }
       }
     },
+    "/api/v1/persons/graph": {
+      "get": {
+        "summary": "Get one-layer network graph of persons in the active account",
+        "description": "Returns up to 150 persons and mutual links between linked persons who both allow showing their network. Never exposes people outside the active account.",
+        "tags": [
+          "persons"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "tagId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Network graph of persons.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "me": {
+                      "type": "object",
+                      "properties": {
+                        "displayName": {
+                          "type": "string",
+                          "example": "Ana Ruiz"
+                        },
+                        "avatarUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        }
+                      },
+                      "required": [
+                        "displayName",
+                        "avatarUrl"
+                      ]
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "personId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "example": "Diego"
+                          },
+                          "relationship": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "example": "Hermano"
+                          },
+                          "username": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "example": "diegomtz"
+                          },
+                          "avatarUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          },
+                          "linked": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "personId",
+                          "displayName",
+                          "relationship",
+                          "username",
+                          "avatarUrl",
+                          "linked"
+                        ]
+                      }
+                    },
+                    "edges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fromPersonId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "toPersonId": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "fromPersonId",
+                          "toPersonId"
+                        ]
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "me",
+                    "nodes",
+                    "edges",
+                    "truncated"
+                  ],
+                  "description": "One-layer network graph of persons in the active account."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/persons/{personId}": {
       "get": {
         "summary": "Get a person profile",
@@ -3084,6 +3480,16 @@
               }
             }
           },
+          "403": {
+            "description": "Error. Possible codes: LINK_REQUESTS_PAUSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
             "content": {
@@ -3238,6 +3644,16 @@
           },
           "401": {
             "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Possible codes: LINK_REQUESTS_PAUSED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3912,6 +4328,9 @@
                               "null"
                             ],
                             "format": "uuid"
+                          },
+                          "acceptsRequests": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -3921,7 +4340,8 @@
                           "avatarUrl",
                           "personId",
                           "relationStatus",
-                          "linkRequestId"
+                          "linkRequestId",
+                          "acceptsRequests"
                         ]
                       }
                     }
@@ -6359,7 +6779,10 @@
                           "format": "uuid"
                         },
                         "name": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -7979,7 +8402,10 @@
                           "format": "uuid"
                         },
                         "name": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -8521,7 +8947,10 @@
                           "format": "uuid"
                         },
                         "name": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -13115,6 +13544,607 @@
           },
           "404": {
             "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "summary": "Search accessible folders and memories",
+        "description": "Searches own and/or shared folders and memories ignoring accents and letter case. Mentions are matched only on owned memories.",
+        "tags": [
+          "search"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80,
+              "description": "Search query (accent and case insensitive).",
+              "example": "abuela"
+            },
+            "required": true,
+            "description": "Search query (accent and case insensitive).",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "mine",
+                "shared"
+              ],
+              "default": "all",
+              "description": "Search scope.",
+              "example": "all"
+            },
+            "required": false,
+            "description": "Search scope.",
+            "name": "scope",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "description": "Memories page size (1 to 50).",
+              "example": 20
+            },
+            "required": false,
+            "description": "Memories page size (1 to 50).",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Cursor memory ID for the next page."
+            },
+            "required": false,
+            "description": "Cursor memory ID for the next page.",
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matched folders and paginated memories.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "mine",
+                        "shared"
+                      ]
+                    },
+                    "folders": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "parent": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              "memoryCount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "folderCount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "cover": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "mediaId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "url": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uri"
+                                  },
+                                  "isAuto": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "mediaId",
+                                  "url",
+                                  "isAuto"
+                                ]
+                              },
+                              "isMine": {
+                                "type": "boolean"
+                              },
+                              "owner": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "userId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  },
+                                  "username": {
+                                    "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uri"
+                                  },
+                                  "myLabel": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "userId",
+                                  "displayName",
+                                  "username",
+                                  "avatarUrl",
+                                  "myLabel"
+                                ]
+                              },
+                              "access": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "private",
+                                      "shared",
+                                      "inherited"
+                                    ]
+                                  },
+                                  "inheritsAccess": {
+                                    "type": "boolean"
+                                  },
+                                  "peopleCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "preview": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "displayName": {
+                                          "type": "string"
+                                        },
+                                        "avatarUrl": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ],
+                                          "format": "uri"
+                                        }
+                                      },
+                                      "required": [
+                                        "displayName",
+                                        "avatarUrl"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "mode",
+                                  "inheritsAccess",
+                                  "peopleCount",
+                                  "preview"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "parent",
+                              "memoryCount",
+                              "folderCount",
+                              "cover",
+                              "isMine",
+                              "owner",
+                              "access"
+                            ]
+                          }
+                        },
+                        "hasMore": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "hasMore"
+                      ]
+                    },
+                    "memories": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "card": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "excerpt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "happenedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "date"
+                                  },
+                                  "happenedAtIsEstimated": {
+                                    "type": "boolean"
+                                  },
+                                  "place": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "folder": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "path": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "path"
+                                    ]
+                                  },
+                                  "cover": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "mediaId": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "url": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "format": "uri"
+                                      },
+                                      "isAuto": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "mediaId",
+                                      "url",
+                                      "isAuto"
+                                    ]
+                                  },
+                                  "counts": {
+                                    "type": "object",
+                                    "properties": {
+                                      "photos": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "videos": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "audios": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "comments": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "likes": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      }
+                                    },
+                                    "required": [
+                                      "photos",
+                                      "videos",
+                                      "audios",
+                                      "comments",
+                                      "likes"
+                                    ]
+                                  },
+                                  "access": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "mode": {
+                                        "type": "string",
+                                        "enum": [
+                                          "private",
+                                          "shared",
+                                          "inherited",
+                                          "collab"
+                                        ]
+                                      },
+                                      "peopleCount": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                      },
+                                      "preview": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "displayName": {
+                                              "type": "string"
+                                            },
+                                            "avatarUrl": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ],
+                                              "format": "uri"
+                                            }
+                                          },
+                                          "required": [
+                                            "displayName",
+                                            "avatarUrl"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "mode",
+                                      "peopleCount",
+                                      "preview"
+                                    ]
+                                  },
+                                  "createdAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "title",
+                                  "excerpt",
+                                  "happenedAt",
+                                  "happenedAtIsEstimated",
+                                  "place",
+                                  "folder",
+                                  "cover",
+                                  "counts",
+                                  "access",
+                                  "createdAt"
+                                ]
+                              },
+                              "isMine": {
+                                "type": "boolean"
+                              },
+                              "owner": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "userId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  },
+                                  "username": {
+                                    "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uri"
+                                  },
+                                  "myLabel": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "userId",
+                                  "displayName",
+                                  "username",
+                                  "avatarUrl",
+                                  "myLabel"
+                                ]
+                              },
+                              "match": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "enum": [
+                                      "place",
+                                      "person",
+                                      "description"
+                                    ]
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "text"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "card",
+                              "isMine",
+                              "owner",
+                              "match"
+                            ]
+                          }
+                        },
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "nextCursor"
+                      ]
+                    },
+                    "otherScopeHasResults": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "query",
+                    "scope",
+                    "folders",
+                    "memories",
+                    "otherScopeHasResults"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED.",
             "content": {
               "application/json": {
                 "schema": {

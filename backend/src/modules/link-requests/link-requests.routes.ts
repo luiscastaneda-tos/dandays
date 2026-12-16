@@ -33,6 +33,7 @@ export function createLinkRequestsRoutes(controller: LinkRequestsController): Ro
         'USER_ALREADY_IN_PERSONS',
         'LINK_REQUEST_PENDING',
         'INCOMING_LINK_REQUEST_EXISTS',
+        'LINK_REQUESTS_PAUSED',
         'LINK_REQUEST_LIMIT_REACHED',
       ],
       handler: ({ auth, accountId, body }) =>
@@ -58,6 +59,7 @@ export function createLinkRequestsRoutes(controller: LinkRequestsController): Ro
         'USER_ALREADY_IN_PERSONS',
         'LINK_REQUEST_PENDING',
         'INCOMING_LINK_REQUEST_EXISTS',
+        'LINK_REQUESTS_PAUSED',
         'LINK_REQUEST_LIMIT_REACHED',
       ],
       handler: ({ auth, accountId, params, body }) =>
