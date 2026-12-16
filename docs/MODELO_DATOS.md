@@ -46,11 +46,53 @@ erDiagram
         uuid id PK
         uuid plan_id FK
         uuid owner_account_id FK "quien la administra y paga"
-        enum status "active, canceled"
+        enum status "active, past_due, canceled"
+        enum billing_interval "month, year (null en Gratis)"
+        timestamp current_period_end "null en Gratis"
+        bool cancel_at_period_end "false por defecto"
+        string stripe_customer_id UK "Fase 2"
+        string stripe_subscription_id UK "Fase 2"
     }
     subscription_accounts {
         uuid account_id PK,FK "una suscripcion por cuenta"
         uuid subscription_id FK
+    }
+    addons {
+        uuid id PK
+        string key UK "storage_20gb, storage_50gb, storage_100gb"
+        string name
+        string limit_key "storage_bytes"
+        bigint value "tamano por bloque"
+        bool active "false retira del catalogo sin afectar actuales"
+    }
+    prices {
+        uuid id PK
+        uuid plan_id FK "uno de plan_id o addon_id"
+        uuid addon_id FK "uno de plan_id o addon_id"
+        enum interval "month, year"
+        int amount_cents
+        string currency "MXN"
+        string stripe_price_id UK "Fase 2"
+        bool active
+    }
+    subscription_addons {
+        uuid id PK
+        uuid subscription_id FK
+        uuid addon_id FK
+        int quantity "cantidad de bloques activos"
+        string stripe_item_id UK "Fase 2"
+        bool cancel_at_period_end
+    }
+    family_invitations {
+        uuid id PK
+        uuid subscription_id FK
+        uuid invited_by_user_id FK
+        uuid invitee_user_id FK "persona vinculada con cuenta"
+        enum status "pending, accepted, declined, canceled"
+    }
+    stripe_events {
+        string id PK "event.id o invoice_payment_failed:<invoiceId>"
+        timestamp processed_at
     }
 
     users ||--o{ account_members : "pertenece a"
@@ -58,7 +100,13 @@ erDiagram
     plans ||--o{ plan_limits : "define"
     plans ||--o{ plan_features : "incluye"
     plans ||--o{ subscriptions : "se contrata en"
+    plans ||--o{ prices : "tiene precios"
+    addons ||--o{ prices : "tiene precios"
     subscriptions ||--|{ subscription_accounts : "cubre"
+    subscriptions ||--o{ subscription_addons : "suma espacio"
+    addons ||--o{ subscription_addons : "agrega"
+    subscriptions ||--o{ family_invitations : "invita a"
+    users ||--o{ family_invitations : "envia/recibe"
     accounts ||--|| subscription_accounts : "esta en"
 ```
 
@@ -167,7 +215,7 @@ erDiagram
     notifications {
         uuid id PK
         uuid user_id FK "buzon global por usuario"
-        enum type "invitation_received, invitation_accepted, folder_shared, memory_shared, memory_collaboration_invited, memory_media_added"
+        enum type "invitation_*, folder_shared, memory_*, family_*, subscription_payment_failed"
         jsonb payload
         timestamp read_at
     }
@@ -205,11 +253,14 @@ erDiagram
 **Cuentas.** Al registrarte se crea tu usuario, una cuenta personal donde eres `owner` y una suscripción al plan gratuito. Todo el contenido pertenece a la **cuenta**, no al usuario. Las cuentas empresariales serán otra `type`, con varios miembros y roles.
 
 **Membresías.**
-- `plans` + `plan_limits` guardan los planes: Gratis (1 GB, 1 cuenta), Personal (20 GB, 1 cuenta), Familiar (100 GB, 4 cuentas). Se editan en la base, sin tocar código.
+- `plans` + `plan_limits` + `plan_features` guardan los planes: Gratis (1 GB, 1 cuenta), Personal (20 GB, 1 cuenta, `storage_addons`), Familiar (100 GB, 4 cuentas, `storage_addons`). Se editan en la base, sin tocar código.
+- `addons` guarda los bloques de espacio extra (+20 GB, +50 GB, +100 GB) editables en la base (`active = false` retira del catálogo sin tocar a quienes ya lo tienen). `subscription_addons` suma `addons.value * quantity` al límite efectivo de la suscripción (solo en planes con `storage_addons` y estado `active` o `past_due`).
+- `prices` guarda precios mensuales/anuales por plan o por complemento (listo para Fase 2 con Stripe).
+- `family_invitations` gestiona las invitaciones al plan Familiar 100% dentro de la app (solo a personas vinculadas con cuenta, sin vencimiento y apartando un lugar mientras están `pending`).
 - No existe "ilimitado": si un plan no tiene fila para un límite, el límite vale 0.
-- Una `subscription` cubre una o varias cuentas. En la Familiar, cada familiar conserva su propia cuenta y todas comparten los 100 GB.
+- Una `subscription` cubre una o varias cuentas. En la Familiar, cada familiar conserva su propia cuenta y todas comparten la bolsa (plan + espacio extra).
 - Agregar un límite nuevo (por ejemplo minutos de IA) es agregar filas en `plan_limits`.
-- **Uso de almacenamiento:** no se guarda en una tabla, se calcula sumando `media.size_bytes` (status `ready` y `pending`) de los recuerdos de la cuenta dueña. Uso por cuenta = la suma de sus recuerdos; uso de la suscripción = la suma de sus cuentas.
+- **Uso de almacenamiento:** no se guarda en una tabla, se calcula sumando `media.size_bytes` (status `ready` y `pending`) de los recuerdos de todas las cuentas cubiertas por la suscripción. Uso por cuenta = la suma de sus recuerdos; uso de la suscripción = la suma de sus cuentas. Las fotos de perfil no cuentan.
 
 **Personas.**
 - Una persona es tu registro de alguien: tu apodo, tu foto, tu parentesco y tus etiquetas.
@@ -270,6 +321,11 @@ Reglas que la base garantiza además de las llaves foráneas simples. Las marcad
 | mentions | Una mención por persona, en el recuerdo o en el archivo | Únicos parciales (SQL) |
 | media | `size_bytes >= 0` | CHECK (SQL) |
 | plan_limits | `value >= 0` | CHECK (SQL) |
+| addons | `value > 0` | CHECK (SQL) |
+| prices | Exactamente uno de `plan_id` / `addon_id`, `amount_cents >= 0`, un precio activo por `(plan_id, interval)` y `(addon_id, interval)` | CHECK + únicos parciales `WHERE active = true` (SQL) |
+| subscription_addons | `quantity > 0` y un registro por `(subscription_id, addon_id)` | CHECK (SQL) + único (Prisma) |
+| family_invitations | No invitarse a sí mismo (`invited_by_user_id <> invitee_user_id`) y una sola invitación `pending` por `(subscription_id, invitee_user_id)` | CHECK + único parcial `WHERE status = 'pending'` (SQL) |
+| stripe_events | Idempotencia transaccional de webhooks de Stripe (`id` único PK) | PK (Prisma) + RLS (SQL) |
 | todas | RLS activado y sin políticas (nadie entra por la API pública de Supabase) | SQL |
 
 ## Borrado

@@ -13,6 +13,10 @@ function removeTrailingSlashes(value: string): string {
 
 const DEFAULT_EMAIL_FROM = 'Dandays <onboarding@resend.dev>'
 
+function emptyToUndefined(value: string | undefined): string | undefined {
+  return value === undefined || value === '' ? undefined : value
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -29,6 +33,8 @@ const envSchema = z.object({
     .trim()
     .optional()
     .transform((value) => (value === undefined || value === '' ? DEFAULT_EMAIL_FROM : value)),
+  STRIPE_SECRET_KEY: z.string().trim().optional().transform(emptyToUndefined),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().optional().transform(emptyToUndefined),
 })
 
 export type Env = z.output<typeof envSchema>

@@ -1,7 +1,7 @@
 import type { LimitKey } from '../entitlements/entitlement-keys'
 import { formatBytes } from '../format/bytes'
 
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 502
+export type ErrorStatus = 400 | 401 | 402 | 403 | 404 | 409 | 413 | 429 | 500 | 502 | 503
 
 export interface ErrorDefinition<Params> {
   readonly status: ErrorStatus
@@ -198,6 +198,46 @@ export const ERROR_CATALOG = {
   EMAIL_DELIVERY_FAILED: defineError({
     status: 502,
     message: () => 'We could not send the invitation email right now. Try again in a moment.',
+  }),
+  NOT_SUBSCRIPTION_OWNER: defineError({
+    status: 403,
+    message: () => 'Only the person who manages this plan can do this.',
+  }),
+  ALREADY_IN_PLAN: defineError({
+    status: 409,
+    message: () => 'This person is already in your plan.',
+  }),
+  ALREADY_IN_ANOTHER_FAMILY: defineError({
+    status: 409,
+    message: () => 'Leave your current family plan before joining another one.',
+  }),
+  PERSON_NOT_LINKED: defineError({
+    status: 409,
+    message: () => 'This person does not have a Dandays account linked to you yet.',
+  }),
+  FAMILY_INVITATION_PENDING: defineError({
+    status: 409,
+    message: () => 'This person already has a pending invitation to your plan.',
+  }),
+  FAMILY_INVITATION_NOT_PENDING: defineError({
+    status: 409,
+    message: () => 'This invitation is no longer available.',
+  }),
+  HAS_PAID_PLAN: defineError({
+    status: 409,
+    message: () => 'Cancel your current paid plan before joining another one.',
+  }),
+  CANNOT_REMOVE_OWNER: defineError({
+    status: 409,
+    message: () => 'The person who manages the plan cannot be removed from it.',
+  }),
+  BILLING_UNAVAILABLE: defineError({
+    status: 503,
+    message: () => 'Payments are not available right now. Try again later.',
+  }),
+  PAYMENT_FAILED: defineError({
+    status: 402,
+    message: () => 'Your card was declined. Nothing was charged.',
   }),
   INTERNAL_ERROR: defineError({
     status: 500,

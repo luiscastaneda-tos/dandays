@@ -1,5 +1,5 @@
 import type { PrismaClient } from '../../../generated/prisma/client'
-import type { CommentsRepository } from '../comments.repository'
+import type { CommentsRepository, ReadyMediaCommentTarget } from '../comments.repository'
 import type {
   CommentDeleteInfo,
   ListCommentsQuery,
@@ -65,12 +65,23 @@ export class PrismaCommentsRepository implements CommentsRepository {
     }
   }
 
-  async findReadyMediaInMemory(memoryId: string, mediaId: string): Promise<boolean> {
+  async findReadyMediaInMemory(
+    memoryId: string,
+    mediaId: string,
+  ): Promise<ReadyMediaCommentTarget | null> {
     const found = await this.prisma.media.findFirst({
       where: { id: mediaId, memoryId, status: 'ready' },
-      select: { id: true },
+      select: { uploadedByUserId: true },
     })
-    return found !== null
+    return found === null ? null : { uploadedByUserId: found.uploadedByUserId }
+  }
+
+  async listAccountMemberIds(accountId: string): Promise<readonly string[]> {
+    const members = await this.prisma.accountMember.findMany({
+      where: { accountId },
+      select: { userId: true },
+    })
+    return members.map((member) => member.userId)
   }
 
   async create(input: {

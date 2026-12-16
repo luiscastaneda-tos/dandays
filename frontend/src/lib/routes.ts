@@ -39,6 +39,7 @@ export const routes = {
   accountSecurity: '/cuenta/seguridad',
   accountPrivacy: '/cuenta/privacidad',
   accountBilling: '/cuenta/membresia',
+  accountPlans: '/cuenta/membresia/planes',
   accountHelp: '/cuenta/ayuda',
   accountFeedback: '/cuenta/comentarios',
   login: '/entrar',

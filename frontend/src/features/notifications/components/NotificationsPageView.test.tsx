@@ -26,6 +26,8 @@ vi.mock('@/features/notifications/actions', () => ({
   markNotificationReadAction: markNotificationReadActionMock,
   markAllNotificationsReadAction: vi.fn(),
   declineLinkRequestFromNotificationAction: vi.fn(),
+  acceptFamilyInvitationFromNotificationAction: vi.fn(),
+  declineFamilyInvitationFromNotificationAction: vi.fn(),
 }))
 
 import { NotificationsPageView } from '@/features/notifications/components/NotificationsPageView'

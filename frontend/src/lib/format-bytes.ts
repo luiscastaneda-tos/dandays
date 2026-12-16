@@ -18,3 +18,18 @@ export function formatStorageBytes(bytes: number): string {
   }
   return `${String(Math.max(1, Math.round(bytes / KILOBYTE)))} KB`
 }
+
+export function formatStorageGb(bytes: number): string {
+  if (bytes <= 0) {
+    return '0 GB'
+  }
+  const gb = bytes / GIGABYTE
+  if (gb < 1) {
+    return `${gb.toFixed(2).replace('.', ',')} GB`
+  }
+  const rounded = Math.round(gb * 10) / 10
+  if (Number.isInteger(rounded)) {
+    return `${String(rounded)} GB`
+  }
+  return `${rounded.toFixed(1).replace('.', ',')} GB`
+}

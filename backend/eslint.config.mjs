@@ -31,9 +31,16 @@ const supabasePattern = {
     'Only src/infra may import @supabase/supabase-js. Depend on an interface in src/shared/ (such as FileStorage or AuthVerifier) and inject it through the constructor.',
 }
 
+const stripePattern = {
+  regex: '^stripe(?:/.*)?$',
+  message:
+    'Only src/infra may import stripe. Depend on PaymentGateway (src/shared/billing/payment-gateway) and inject it through the constructor.',
+}
+
 const layerPatterns = [
   dbDriverPattern,
   supabasePattern,
+  stripePattern,
   {
     regex: '(?:^|/)generated(?:/|$)',
     message:
@@ -166,7 +173,7 @@ export default defineConfig(
         'error',
         {
           paths: timerImportPaths,
-          patterns: [supabasePattern, moduleExpressPattern, manualValidationPattern],
+          patterns: [supabasePattern, stripePattern, moduleExpressPattern, manualValidationPattern],
         },
       ],
     },
@@ -181,6 +188,7 @@ export default defineConfig(
           patterns: [
             dbDriverPattern,
             supabasePattern,
+            stripePattern,
             moduleExpressPattern,
             manualValidationPattern,
           ],

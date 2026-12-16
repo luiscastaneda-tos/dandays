@@ -51,7 +51,9 @@ Cuando se configure el SMTP propio (Resend), cambiar el enlace de estas plantill
 | `EMAIL_HASH_SECRET` | Secreto aleatorio (mín. 32 caracteres) para calcular `HMAC-SHA256` en `users.email_hash` y `email_invitations.to_email_hash`. Preservar este valor al migrar de Supabase a AWS. |
 | `RESEND_API_KEY` | API key de Resend para enviar invitaciones por correo (`POST /api/v1/email-invitations`). |
 | `EMAIL_FROM` | *(Opcional)* Remitente del correo de invitación. Si se omite, usa `Dandays <onboarding@resend.dev>` para pruebas; en producción poner el dominio verificado (ej. `Dandays <hola@dandays.com>`). |
-| `APP_URL` | *(Opcional)* URL pública del frontend usada en el enlace del correo de invitación. Si se omite, usa el primer origen de `CORS_ORIGINS`. |
+| `APP_URL` | *(Opcional)* URL pública del frontend usada en enlaces de invitación y URLs de regreso de Stripe. Si se omite, usa el primer origen de `CORS_ORIGINS`. |
+| `STRIPE_SECRET_KEY` | *(Opcional)* Llave secreta de Stripe (`sk_test_...` en pruebas, `sk_live_...` en producción). Sin ella, los endpoints de pagos responden `503 BILLING_UNAVAILABLE`. |
+| `STRIPE_WEBHOOK_SECRET` | *(Opcional)* Secreto de firma del webhook (`whsec_...`). En local sale de `stripe listen --forward-to http://localhost:4000/api/v1/billing/webhook`; en Vercel sale del endpoint creado en Developers → Webhooks. |
 
 **Frontend** (`frontend/.env.local` o `frontend/.env`, en Vercel como variables del proyecto):
 
@@ -61,3 +63,19 @@ Cuando se configure el SMTP propio (Resend), cambiar el enlace de estas plantill
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project Settings → API Keys → publishable key |
 | `NEXT_PUBLIC_SITE_URL` | URL del frontend |
 | `API_URL` | URL del backend, terminada en `/api/v1` |
+
+## 7. Stripe (pruebas y producción)
+
+Al pasar a producción (Live Mode) se repite esta lista con llaves y precios `live`:
+
+- [ ] **Productos y precios:** crear en Stripe los productos activos (`Personal`, `Familiar`, `+20 GB`, `+50 GB`, `+100 GB`) con su precio recurrente (mensual, y anual si se habilita) e insertar cada `price_...` en la tabla `prices` de Postgres.
+  - Al cambiar un precio en el futuro: crear un nuevo `Price` en Stripe, poner `active = false` en la fila vieja de `prices` e insertar la nueva con `active = true`. Quienes ya tenían el precio anterior lo conservan automáticamente sin romper webhooks.
+- [ ] **Customer Portal** (*Settings → Billing → Customer portal*): activar actualización de tarjeta, historial de facturas, cancelación al final del periodo y cambio entre `Personal` ↔ `Familiar` (sin cambio de intervalo mientras haya complementos).
+- [ ] **Webhook (solo para Vercel / producción; en local usar `stripe listen`):** crear endpoint en *Developers → Webhooks* apuntando a `https://<backend>/api/v1/billing/webhook` con los 6 eventos:
+  - `checkout.session.completed`
+  - `customer.subscription.created`
+  - `customer.subscription.updated`
+  - `customer.subscription.deleted`
+  - `invoice.paid`
+  - `invoice.payment_failed`
+- [ ] Copiar `STRIPE_SECRET_KEY` (`sk_live_...`) y `STRIPE_WEBHOOK_SECRET` (`whsec_...`) a las variables de entorno del backend en Vercel.

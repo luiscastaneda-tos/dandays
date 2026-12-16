@@ -16,6 +16,12 @@ export type NotificationsPopoverAction =
   | { type: 'mark_read'; id: string; readAt: string }
   | { type: 'mark_all_read'; readAt: string }
   | { type: 'mark_declined'; linkRequestId: string; readAt: string }
+  | {
+      type: 'mark_family_resolved'
+      invitationId: string
+      status: 'accepted' | 'declined'
+      readAt: string
+    }
 
 export const INITIAL_POPOVER_STATE: NotificationsPopoverState = {
   open: false,
@@ -62,6 +68,20 @@ export function notificationsPopoverReducer(
                 ...item,
                 readAt: item.readAt ?? action.readAt,
                 target: { ...item.target, status: 'declined' },
+              }
+            : item,
+        ),
+      }
+    case 'mark_family_resolved':
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.target.kind === 'family_invitation' &&
+          item.target.invitationId === action.invitationId
+            ? {
+                ...item,
+                readAt: item.readAt ?? action.readAt,
+                target: { ...item.target, status: action.status },
               }
             : item,
         ),

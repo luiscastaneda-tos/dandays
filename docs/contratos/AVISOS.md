@@ -89,7 +89,11 @@ Reglas generales:
 | `folder_shared` | `folder` | `folderId`, `folderName` | `/recuerdos/ramas/[folderId]` |
 | `memory_shared`, `memory_collaboration_invited` | `memory` | `memoryId`, `memoryTitle` | `/recuerdos/[memoryId]` |
 | `memory_media_added` | `memory_media` | `memoryId`, `memoryTitle`, `photos`, `videos`, `audios` | `/recuerdos/[memoryId]/fotos` |
-| Cualquiera de rama o recuerdo sin acceso vigente | `unavailable` | — | No navega. |
+| `memory_commented`, `memory_liked` | `memory_activity` | `memoryId`, `memoryTitle`, `mediaId`, `mediaKind` | `/recuerdos/[memoryId]` (o `?foto=[mediaId]` si aplica) |
+| `family_invitation_received` | `family_invitation` | `familyInvitationId`, `planName`, `status`, `blockedReason` | Botones inline Aceptar / Rechazar si `status === "pending"` y `blockedReason === "none"`; de lo contrario navega a `/cuenta/membresia`. |
+| `family_invitation_accepted`, `family_member_removed`, `family_member_left` | `membership` | `planName` | `/cuenta/membresia` |
+| `subscription_payment_failed` | `billing` | `planName` | `/cuenta/membresia` (`actor: null`, ícono de alerta del sistema sin «Alguien») |
+| Cualquiera de rama, recuerdo o invitación sin acceso vigente | `unavailable` | — | No navega. |
 
 *(Los tipos de recuerdos se agregarán en su migración cuando exista el módulo de Recuerdos — nunca antes. Ver receta en `.claude/skills/base-de-datos/SKILL.md`:*
 - *`memory_shared` (`{ actorUserId, memoryId }`) y `folder_shared` (`{ actorUserId, folderId }`): cuando te dan acceso a un recuerdo o carpeta para ver/comentar/reaccionar; usar `folder_shared` aparte evita disparar 50 avisos al compartir una carpeta. Al leer, el backend verifica que el permiso siga vigente para no filtrar el título si se revocó o borró.*
@@ -107,6 +111,18 @@ Migración `9_memory_media_added`: `ALTER TYPE "notification_type" ADD VALUE 'me
 - **Falla del aviso:** si publicar el aviso falla, la subida igual responde bien y solo se registra un `warn`.
 - **Al leer:** `target` es `{ kind: "memory_media", memoryId, memoryTitle, photos, videos, audios }`. Si el recuerdo se borró o quien recibe ya no tiene acceso, se degrada a `{ kind: "unavailable" }`.
 - **Texto en el frontend:** «‹Actor› agregó 12 fotos y un video a «‹título›».»
+
+### 2.2 Avisos de comentarios y me gusta (`memory_commented`, `memory_liked`)
+
+Migración `11_social_notifications`: agrega `memory_commented` y `memory_liked` a `notification_type`.
+
+- **Cuándo se disparan:**
+  - `memory_commented`: al crear un comentario (`POST /memories/:memoryId/comments`), sobre el recuerdo (`mediaId: null`) o sobre un archivo (`mediaId`).
+  - `memory_liked`: al dar me gusta (`PUT /memories/:memoryId/like` o `PUT /media/:mediaId/like`), **solo cuando el me gusta se crea por primera vez** (`created: true`), nunca al repetir `PUT` ni al quitar el me gusta.
+- **Quién los recibe:** los miembros de la cuenta dueña del recuerdo (`account_members`), más el colaborador que subió el archivo si el comentario/me gusta fue sobre un archivo de otro usuario que sigue teniendo acceso al recuerdo. Nunca se notifica al propio actor.
+- **Anti-spam en me gusta:** `memory_liked` corre en transacción con `pg_advisory_xact_lock` por `(destinatario, recuerdo, archivo, actor)` y no inserta duplicados si ya existe un aviso `memory_liked` sin leer o creado en las últimas **24 horas** (`MEMORY_LIKE_DEDUPE_WINDOW_MS`) para esa misma combinación.
+- **Validación en vivo al leer:** devuelve `target: { kind: "memory_activity", memoryId, memoryTitle, mediaId, mediaKind }`. Si se revocó el acceso, se borró el recuerdo, se borró el archivo (cuando `mediaId !== null`) o se borró el comentario (en `memory_commented`), se degrada a `{ kind: "unavailable" }`.
+- **Texto y destino en frontend:** «‹Actor› comentó en «‹título›».» / «‹Actor› comentó en una foto de «‹título›».» y «‹Actor› le dio me gusta a «‹título›».» / «‹Actor› le dio me gusta a una foto de «‹título›».», abriendo `/recuerdos/[memoryId]` o `/recuerdos/[memoryId]?foto=[mediaId]`.
 
 **Filtros:**
 - `all`: todos los avisos del usuario.
@@ -247,6 +263,11 @@ Migración `9_memory_media_added`: `ALTER TYPE "notification_type" ADD VALUE 'me
 | `folder_shared` | `{ "actorUserId", "folderId" }` |
 | `memory_shared`, `memory_collaboration_invited` | `{ "actorUserId", "memoryId" }` |
 | `memory_media_added` | `{ "actorUserId", "memoryId", "photos", "videos", "audios" }` |
+| `memory_commented` | `{ "actorUserId", "memoryId", "commentId", "mediaId" }` |
+| `memory_liked` | `{ "actorUserId", "memoryId", "mediaId" }` |
+| `family_invitation_received` | `{ "actorUserId", "familyInvitationId", "planName" }` |
+| `family_invitation_accepted`, `family_member_removed`, `family_member_left` | `{ "actorUserId", "planName" }` |
+| `subscription_payment_failed` | `{ "actorUserId": null, "planName" }` |
 
 ---
 

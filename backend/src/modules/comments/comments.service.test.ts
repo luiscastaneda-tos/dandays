@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { ResolvedAccess } from '../../shared/access/access-policy'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
+import type {
+  NotificationEvent,
+  NotificationsPublisher,
+} from '../../shared/notifications/notifications-publisher'
 import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
-import type { CommentsRepository } from './comments.repository'
+import type { CommentsRepository, ReadyMediaCommentTarget } from './comments.repository'
 import {
   CommentsService,
   type CommentDeleteInfo,
@@ -53,7 +57,8 @@ class FakeAccessResolver implements AccessResolver {
 }
 
 class FakeCommentsRepository implements CommentsRepository {
-  mediaReady = true
+  mediaTarget: ReadyMediaCommentTarget | null = { uploadedByUserId: OWNER_ID }
+  memberIds: readonly string[] = [OWNER_ID]
   deleteInfo: CommentDeleteInfo | null = {
     id: COMMENT_ID,
     memoryId: MEMORY_ID,
@@ -65,8 +70,11 @@ class FakeCommentsRepository implements CommentsRepository {
   listByMemory(): Promise<StoredListCommentsResult> {
     return Promise.resolve(this.listResult)
   }
-  findReadyMediaInMemory(): Promise<boolean> {
-    return Promise.resolve(this.mediaReady)
+  findReadyMediaInMemory(): Promise<ReadyMediaCommentTarget | null> {
+    return Promise.resolve(this.mediaTarget)
+  }
+  listAccountMemberIds(): Promise<readonly string[]> {
+    return Promise.resolve(this.memberIds)
   }
   create(input: {
     readonly memoryId: string
@@ -125,7 +133,7 @@ describe('CommentsService', () => {
 
   it('rejects commenting on a media item that is not ready or not in the memory', async () => {
     const repo = new FakeCommentsRepository()
-    repo.mediaReady = false
+    repo.mediaTarget = null
     const access = new FakeAccessResolver()
     access.roles.set(OWNER_ID, {
       role: 'owner',
@@ -194,5 +202,66 @@ describe('CommentsService', () => {
       displayName: 'Anita',
       avatarUrl: 'https://s.test/persons/acc-owner/anita.png',
     })
+  })
+
+  it('notifies memory owner and media uploader when a guest comments, excluding self', async () => {
+    const repo = new FakeCommentsRepository()
+    repo.mediaTarget = { uploadedByUserId: OTHER_GUEST_ID }
+    const access = new FakeAccessResolver()
+    access.roles.set(GUEST_ID, {
+      role: 'comment',
+      accountId: 'acc-1',
+      highestAccessibleFolderId: null,
+    })
+    access.roles.set(OTHER_GUEST_ID, {
+      role: 'contribute',
+      accountId: 'acc-1',
+      highestAccessibleFolderId: null,
+    })
+    access.roles.set(OWNER_ID, {
+      role: 'owner',
+      accountId: 'acc-1',
+      highestAccessibleFolderId: null,
+    })
+    const events: NotificationEvent[] = []
+    const publisher: NotificationsPublisher = {
+      publish: (event) => {
+        events.push(event)
+        return Promise.resolve()
+      },
+    }
+    const mediaId = '66666666-6666-4666-8666-666666666666'
+    const service = new CommentsService(
+      repo,
+      access,
+      new FakeStorage(),
+      new FakeStorage(),
+      undefined,
+      publisher,
+    )
+
+    await service.create(GUEST_ID, MEMORY_ID, { body: 'Gran foto', mediaId })
+    expect(events).toEqual([
+      {
+        type: 'memory_commented',
+        userId: OWNER_ID,
+        actorUserId: GUEST_ID,
+        memoryId: MEMORY_ID,
+        commentId: COMMENT_ID,
+        mediaId,
+      },
+      {
+        type: 'memory_commented',
+        userId: OTHER_GUEST_ID,
+        actorUserId: GUEST_ID,
+        memoryId: MEMORY_ID,
+        commentId: COMMENT_ID,
+        mediaId,
+      },
+    ])
+
+    events.length = 0
+    await service.create(OWNER_ID, MEMORY_ID, { body: 'Nota mía' })
+    expect(events).toEqual([])
   })
 })

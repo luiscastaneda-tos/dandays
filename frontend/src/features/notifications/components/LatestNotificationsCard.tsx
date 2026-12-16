@@ -19,11 +19,18 @@ export function LatestNotificationsCard({ items }: { items: readonly Notificatio
   const { latest } = notificationsCopy
   const [readAtById, setReadAtById] = useState<Readonly<Record<string, string>>>({})
 
-  const { handleSelect, handleAcceptRequest, handleDeclineRequest } = useNotificationActions({
+  const {
+    handleSelect,
+    handleAcceptRequest,
+    handleDeclineRequest,
+    handleAcceptFamilyInvitation,
+    handleDeclineFamilyInvitation,
+  } = useNotificationActions({
     isAlreadyRead: (item) => readAtById[item.id] !== undefined,
     onMarkReadOptimistic: (item, readAt) =>
       setReadAtById((current) => ({ ...current, [item.id]: readAt })),
     onDeclined: () => router.refresh(),
+    onFamilyResolved: () => router.refresh(),
   })
 
   const visible =
@@ -61,6 +68,8 @@ export function LatestNotificationsCard({ items }: { items: readonly Notificatio
               onSelect={handleSelect}
               onAcceptRequest={handleAcceptRequest}
               onDeclineRequest={handleDeclineRequest}
+              onAcceptFamilyInvitation={handleAcceptFamilyInvitation}
+              onDeclineFamilyInvitation={handleDeclineFamilyInvitation}
             />
           ))}
         </ul>

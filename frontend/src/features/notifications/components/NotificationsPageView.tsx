@@ -95,10 +95,18 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
     void reloadList()
   }, [revision, mountedRevision, reloadList])
 
-  const { handleSelect, handleAcceptRequest, handleDeclineRequest } = useNotificationActions({
+  const {
+    handleSelect,
+    handleAcceptRequest,
+    handleDeclineRequest,
+    handleAcceptFamilyInvitation,
+    handleDeclineFamilyInvitation,
+  } = useNotificationActions({
     onMarkReadOptimistic: (item, readAt) => dispatch({ type: 'mark_read', id: item.id, readAt }),
     onDeclined: (linkRequestId, readAt) =>
       dispatch({ type: 'mark_declined', linkRequestId, readAt }),
+    onFamilyResolved: (invitationId, status, readAt) =>
+      dispatch({ type: 'mark_family_resolved', invitationId, status, readAt }),
     onDeclineFailed: reloadList,
   })
 
@@ -233,6 +241,8 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
                     onSelect={handleSelect}
                     onAcceptRequest={handleAcceptRequest}
                     onDeclineRequest={handleDeclineRequest}
+                    onAcceptFamilyInvitation={handleAcceptFamilyInvitation}
+                    onDeclineFamilyInvitation={handleDeclineFamilyInvitation}
                   />
                 ))}
               </ul>

@@ -2756,7 +2756,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
-                                type: "invitation_received" | "invitation_accepted" | "folder_shared" | "memory_shared" | "memory_collaboration_invited" | "memory_media_added";
+                                type: "invitation_received" | "invitation_accepted" | "folder_shared" | "memory_shared" | "memory_collaboration_invited" | "memory_media_added" | "memory_commented" | "memory_liked" | "family_invitation_received" | "family_invitation_accepted" | "family_member_removed" | "family_member_left" | "subscription_payment_failed";
                                 /** Format: date-time */
                                 createdAt: string;
                                 /** Format: date-time */
@@ -2811,6 +2811,36 @@ export interface paths {
                                     photos: number;
                                     videos: number;
                                     audios: number;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "memory_activity";
+                                    /** Format: uuid */
+                                    memoryId: string;
+                                    /** @example Viaje a Oaxaca */
+                                    memoryTitle: string;
+                                    /** Format: uuid */
+                                    mediaId: string | null;
+                                    /** @enum {string|null} */
+                                    mediaKind: "photo" | "video" | "audio" | null;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "family_invitation";
+                                    /** Format: uuid */
+                                    invitationId: string;
+                                    /** @enum {string} */
+                                    status: "pending" | "accepted" | "declined" | "canceled";
+                                    /** @example Familiar */
+                                    planName: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "membership";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "billing";
+                                    /** @enum {string} */
+                                    status: "active" | "past_due" | "canceled";
+                                    /** @example Familiar */
+                                    planName: string;
                                 } | {
                                     /** @enum {string} */
                                     kind: "unavailable";
@@ -7434,6 +7464,1781 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get current membership, storage usage, family members and invitations */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Current membership state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            role: "owner" | "member";
+                            plan: {
+                                key: string;
+                                name: string;
+                                /** @enum {string} */
+                                status: "active" | "past_due" | "canceled";
+                                /** @enum {string|null} */
+                                interval: "month" | "year" | null;
+                                /** Format: date-time */
+                                currentPeriodEnd: string | null;
+                                cancelAtPeriodEnd: boolean;
+                            };
+                            owner: {
+                                /** Format: uuid */
+                                userId: string;
+                                /** @example Ana Ruiz */
+                                displayName: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                            };
+                            storage: {
+                                usedBytes: number;
+                                limitBytes: number;
+                                planBytes: number;
+                                extraBytes: number;
+                                byMember: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    usedBytes: number;
+                                    isMe: boolean;
+                                }[];
+                            };
+                            seats: {
+                                used: number;
+                                pending: number;
+                                max: number;
+                            };
+                            members: {
+                                /** Format: uuid */
+                                userId: string;
+                                username: string;
+                                displayName: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                                /** @enum {string} */
+                                role: "owner" | "member";
+                                /** Format: date-time */
+                                joinedAt: string;
+                            }[];
+                            invitations: {
+                                /** Format: uuid */
+                                id: string;
+                                user: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    username: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                };
+                                /** Format: date-time */
+                                sentAt: string;
+                            }[];
+                            receivedInvitations: {
+                                /** Format: uuid */
+                                id: string;
+                                from: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    /** @example Ana Ruiz */
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                };
+                                /** @example Familiar */
+                                planName: string;
+                                /** Format: date-time */
+                                sentAt: string;
+                                /** @enum {string} */
+                                blockedReason: "none" | "paid_plan" | "other_family_plan";
+                            }[];
+                            addons: {
+                                /** Format: uuid */
+                                id: string;
+                                addonKey: string;
+                                name: string;
+                                bytes: number;
+                                quantity: number;
+                                cancelAtPeriodEnd: boolean;
+                                /** Format: date-time */
+                                since: string;
+                            }[];
+                            canAddStorage: boolean;
+                            billingEnabled: boolean;
+                            billing: {
+                                amountCents: number;
+                                currency: string;
+                                /** Format: date-time */
+                                nextChargeAt: string | null;
+                                lines: {
+                                    label: string;
+                                    amountCents: number;
+                                }[];
+                                paymentMethod: {
+                                    brand: string;
+                                    last4: string;
+                                    expMonth: number;
+                                    expYear: number;
+                                } | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active plans and storage add-ons catalog */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active plans and add-ons. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            plans: {
+                                /** Format: uuid */
+                                id: string;
+                                key: string;
+                                name: string;
+                                limits: {
+                                    storage_bytes?: number;
+                                    accounts?: number;
+                                };
+                                features: "storage_addons"[];
+                                prices: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    interval: "month" | "year";
+                                    amountCents: number;
+                                    currency: string;
+                                }[];
+                            }[];
+                            addons: {
+                                /** Format: uuid */
+                                id: string;
+                                key: string;
+                                name: string;
+                                /** @enum {string} */
+                                limitKey: "storage_bytes" | "accounts";
+                                value: number;
+                                prices: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    interval: "month" | "year";
+                                    amountCents: number;
+                                    currency: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/invitable-persons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List linked persons that can be invited to the family plan */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Linked persons with invitation availability. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                personId: string;
+                                /** Format: uuid */
+                                userId: string;
+                                username: string;
+                                displayName: string;
+                                relationship: string | null;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                                /** @enum {string} */
+                                status: "available" | "in_plan" | "invited";
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER, FEATURE_NOT_IN_PLAN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Invite a linked person to the family plan */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        personId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created pending family invitation. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            user: {
+                                /** Format: uuid */
+                                userId: string;
+                                username: string;
+                                displayName: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                            };
+                            /** Format: date-time */
+                            sentAt: string;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER, FEATURE_NOT_IN_PLAN, PLAN_LIMIT_REACHED. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PERSON_NOT_LINKED, ALREADY_IN_PLAN, FAMILY_INVITATION_PENDING. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a pending family invitation */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Invitation canceled. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FAMILY_INVITATION_NOT_PENDING. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a pending family invitation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Updated membership state after joining the family plan. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            role: "owner" | "member";
+                            plan: {
+                                key: string;
+                                name: string;
+                                /** @enum {string} */
+                                status: "active" | "past_due" | "canceled";
+                                /** @enum {string|null} */
+                                interval: "month" | "year" | null;
+                                /** Format: date-time */
+                                currentPeriodEnd: string | null;
+                                cancelAtPeriodEnd: boolean;
+                            };
+                            owner: {
+                                /** Format: uuid */
+                                userId: string;
+                                /** @example Ana Ruiz */
+                                displayName: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                            };
+                            storage: {
+                                usedBytes: number;
+                                limitBytes: number;
+                                planBytes: number;
+                                extraBytes: number;
+                                byMember: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    usedBytes: number;
+                                    isMe: boolean;
+                                }[];
+                            };
+                            seats: {
+                                used: number;
+                                pending: number;
+                                max: number;
+                            };
+                            members: {
+                                /** Format: uuid */
+                                userId: string;
+                                username: string;
+                                displayName: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                                /** @enum {string} */
+                                role: "owner" | "member";
+                                /** Format: date-time */
+                                joinedAt: string;
+                            }[];
+                            invitations: {
+                                /** Format: uuid */
+                                id: string;
+                                user: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    username: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                };
+                                /** Format: date-time */
+                                sentAt: string;
+                            }[];
+                            receivedInvitations: {
+                                /** Format: uuid */
+                                id: string;
+                                from: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    /** @example Ana Ruiz */
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                };
+                                /** @example Familiar */
+                                planName: string;
+                                /** Format: date-time */
+                                sentAt: string;
+                                /** @enum {string} */
+                                blockedReason: "none" | "paid_plan" | "other_family_plan";
+                            }[];
+                            addons: {
+                                /** Format: uuid */
+                                id: string;
+                                addonKey: string;
+                                name: string;
+                                bytes: number;
+                                quantity: number;
+                                cancelAtPeriodEnd: boolean;
+                                /** Format: date-time */
+                                since: string;
+                            }[];
+                            canAddStorage: boolean;
+                            billingEnabled: boolean;
+                            billing: {
+                                amountCents: number;
+                                currency: string;
+                                /** Format: date-time */
+                                nextChargeAt: string | null;
+                                lines: {
+                                    label: string;
+                                    amountCents: number;
+                                }[];
+                                paymentMethod: {
+                                    brand: string;
+                                    last4: string;
+                                    expMonth: number;
+                                    expYear: number;
+                                } | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PLAN_LIMIT_REACHED. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FAMILY_INVITATION_NOT_PENDING, HAS_PAID_PLAN, ALREADY_IN_ANOTHER_FAMILY. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/invitations/{invitationId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline a pending family invitation silently */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Invitation declined. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FAMILY_INVITATION_NOT_PENDING. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a member from the family plan */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Member removed and returned to the Free plan. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: CANNOT_REMOVE_OWNER. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave the current family plan and return to Free */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Left family plan and returned to Free. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: CANNOT_REMOVE_OWNER. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a Stripe Checkout session to upgrade from Free to a paid plan */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        planKey: "personal" | "family";
+                        /** @enum {string} */
+                        interval: "month" | "year";
+                    };
+                };
+            };
+            responses: {
+                /** @description Checkout session URL. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            url: string;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: HAS_PAID_PLAN. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: BILLING_UNAVAILABLE. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a Stripe Customer Portal session */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        flow?: "payment_method" | "update_plan" | "cancel";
+                    };
+                };
+            };
+            responses: {
+                /** @description Portal session URL. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            url: string;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: BILLING_UNAVAILABLE. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recent Stripe invoices for the active subscription owner */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated invoices from Stripe. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                description: string;
+                                amountCents: number;
+                                currency: string;
+                                /** @enum {string} */
+                                status: "paid" | "open" | "failed";
+                                /** Format: uri */
+                                hostedInvoiceUrl: string | null;
+                                /** Format: uri */
+                                pdfUrl: string | null;
+                            }[];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: BILLING_UNAVAILABLE. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/addons/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview prorated cost of adding extra storage to a paid plan */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        addonId: string;
+                        /** @default 1 */
+                        quantity?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Prorated amount due today and next billing total. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            prorationDate: number;
+                            dueTodayCents: number;
+                            /** Format: date-time */
+                            nextChargeAt: string | null;
+                            nextTotalCents: number;
+                            currency: string;
+                            lines: {
+                                label: string;
+                                amountCents: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER, FEATURE_NOT_IN_PLAN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: BILLING_UNAVAILABLE. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add or increment an extra storage block on a paid subscription */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        addonId: string;
+                        /** @default 1 */
+                        quantity?: number;
+                        previewProrationDate: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Payment result (added or requires 3D Secure action). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "added";
+                        } | {
+                            /** @enum {string} */
+                            status: "requires_action";
+                            /** Format: uri */
+                            url: string;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYMENT_FAILED. */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER, FEATURE_NOT_IN_PLAN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: BILLING_UNAVAILABLE. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/addons/{subscriptionAddonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Schedule removal of a storage add-on at the end of the billing period */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subscriptionAddonId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removal scheduled for end of current period. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: BILLING_UNAVAILABLE. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/membership/addons/{subscriptionAddonId}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a scheduled removal of a storage add-on before the period ends */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subscriptionAddonId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Add-on will continue renewing with the subscription. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_SUBSCRIPTION_OWNER. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: BILLING_UNAVAILABLE. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7441,7 +9246,7 @@ export interface components {
         ErrorResponse: {
             error: {
                 /** @enum {string} */
-                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUESTS_PAUSED" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "INTERNAL_ERROR";
+                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUESTS_PAUSED" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "NOT_SUBSCRIPTION_OWNER" | "ALREADY_IN_PLAN" | "ALREADY_IN_ANOTHER_FAMILY" | "PERSON_NOT_LINKED" | "FAMILY_INVITATION_PENDING" | "FAMILY_INVITATION_NOT_PENDING" | "HAS_PAID_PLAN" | "CANNOT_REMOVE_OWNER" | "BILLING_UNAVAILABLE" | "PAYMENT_FAILED" | "INTERNAL_ERROR";
                 /** @description What happened and what the user can do about it. */
                 message: string;
                 /** @description Extra data for some codes, such as the invalid fields. */

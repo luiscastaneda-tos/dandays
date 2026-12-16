@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
+import { AlertIcon } from '@/components/atoms/icons'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { formatRelativeTime } from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
@@ -17,6 +18,8 @@ type NotificationRowProps = {
   onSelect: (item: NotificationItem) => void
   onAcceptRequest: (item: NotificationItem, linkRequestId: string) => void
   onDeclineRequest: (linkRequestId: string) => Promise<void>
+  onAcceptFamilyInvitation?: (item: NotificationItem, invitationId: string) => Promise<void>
+  onDeclineFamilyInvitation?: (item: NotificationItem, invitationId: string) => Promise<void>
 }
 
 function buildBodyText(item: NotificationItem): string {
@@ -41,10 +44,65 @@ function buildBodyText(item: NotificationItem): string {
         case 'invitation_accepted':
         case 'folder_shared':
         case 'memory_media_added':
+        case 'memory_commented':
+        case 'memory_liked':
+        case 'family_invitation_received':
+        case 'family_invitation_accepted':
+        case 'family_member_removed':
+        case 'family_member_left':
+        case 'subscription_payment_failed':
           return items.memorySharedWithTitle(item.target.memoryTitle)
       }
     case 'memory_media':
       return items.mediaAddedWithTitle(describeAddedMedia(item.target), item.target.memoryTitle)
+    case 'memory_activity': {
+      const mediaLabel =
+        item.target.mediaKind === null ? null : items.activityMediaLabel[item.target.mediaKind]
+      switch (item.type) {
+        case 'memory_commented':
+          return mediaLabel === null
+            ? items.commentedMemory(item.target.memoryTitle)
+            : items.commentedMedia(mediaLabel, item.target.memoryTitle)
+        case 'memory_liked':
+        case 'invitation_received':
+        case 'invitation_accepted':
+        case 'folder_shared':
+        case 'memory_shared':
+        case 'memory_collaboration_invited':
+        case 'memory_media_added':
+        case 'family_invitation_received':
+        case 'family_invitation_accepted':
+        case 'family_member_removed':
+        case 'family_member_left':
+        case 'subscription_payment_failed':
+          return mediaLabel === null
+            ? items.likedMemory(item.target.memoryTitle)
+            : items.likedMedia(mediaLabel, item.target.memoryTitle)
+      }
+    }
+    case 'family_invitation':
+      return items.familyInvitationReceived(item.target.planName)
+    case 'membership':
+      switch (item.type) {
+        case 'family_invitation_accepted':
+          return items.familyInvitationAccepted
+        case 'family_member_left':
+          return items.familyMemberLeft
+        case 'family_member_removed':
+        case 'invitation_received':
+        case 'invitation_accepted':
+        case 'folder_shared':
+        case 'memory_shared':
+        case 'memory_collaboration_invited':
+        case 'memory_media_added':
+        case 'memory_commented':
+        case 'memory_liked':
+        case 'family_invitation_received':
+        case 'subscription_payment_failed':
+          return items.familyMemberRemoved
+      }
+    case 'billing':
+      return items.billingPaymentFailed(item.target.planName)
     case 'unavailable':
       return items.targetUnavailable
   }
@@ -62,32 +120,56 @@ function resolvedStatusLabel(status: 'accepted' | 'declined' | 'canceled'): stri
   }
 }
 
+type RowBusyAction = 'none' | 'decline_link' | 'accept_family' | 'decline_family'
+
 export function NotificationRow({
   item,
   compact = false,
   onSelect,
   onAcceptRequest,
   onDeclineRequest,
+  onAcceptFamilyInvitation,
+  onDeclineFamilyInvitation,
 }: NotificationRowProps) {
   const { items } = notificationsCopy
   const [confirmingDecline, setConfirmingDecline] = useState(false)
-  const [declining, setDeclining] = useState(false)
+  const [busyAction, setBusyAction] = useState<RowBusyAction>('none')
 
+  const isSystemBilling = item.target.kind === 'billing'
   const actorName = item.actor?.displayName ?? items.someone
   const actorToneKey = item.actor?.userId ?? item.id
   const isUnread = item.readAt === null
   const relativeTime = formatRelativeTime(item.createdAt)
+  const isBusy = busyAction !== 'none'
 
   async function handleConfirmDecline() {
-    if (item.target.kind !== 'link_request' || declining) {
+    if (item.target.kind !== 'link_request' || isBusy) {
       return
     }
-    setDeclining(true)
+    setBusyAction('decline_link')
     try {
       await onDeclineRequest(item.target.linkRequestId)
     } finally {
-      setDeclining(false)
+      setBusyAction('none')
       setConfirmingDecline(false)
+    }
+  }
+
+  async function handleFamilyDecision(action: 'accept_family' | 'decline_family') {
+    if (item.target.kind !== 'family_invitation' || isBusy) {
+      return
+    }
+    const handler =
+      action === 'accept_family' ? onAcceptFamilyInvitation : onDeclineFamilyInvitation
+    if (handler === undefined) {
+      onSelect(item)
+      return
+    }
+    setBusyAction(action)
+    try {
+      await handler(item, item.target.invitationId)
+    } finally {
+      setBusyAction('none')
     }
   }
 
@@ -104,21 +186,32 @@ export function NotificationRow({
           onClick={() => onSelect(item)}
           className="flex min-w-0 flex-1 items-start gap-3 text-left"
         >
-          <Avatar
-            src={item.actor?.avatarUrl ?? null}
-            alt={actorName}
-            initials={initialsOf(actorName)}
-            size={compact ? 'xs' : 'sm'}
-            tone={avatarToneFor(actorToneKey)}
-            className="mt-0.5 flex-none"
-          />
+          {isSystemBilling ? (
+            <span
+              aria-hidden="true"
+              className={`mt-0.5 inline-flex flex-none items-center justify-center rounded-full bg-danger-soft text-danger ${
+                compact ? 'size-8' : 'size-10'
+              }`}
+            >
+              <AlertIcon size={compact ? 15 : 18} />
+            </span>
+          ) : (
+            <Avatar
+              src={item.actor?.avatarUrl ?? null}
+              alt={actorName}
+              initials={initialsOf(actorName)}
+              size={compact ? 'xs' : 'sm'}
+              tone={avatarToneFor(actorToneKey)}
+              className="mt-0.5 flex-none"
+            />
+          )}
           <div className="min-w-0 flex-1">
             <p
               className={`m-0 text-sm leading-snug text-ink ${
                 isUnread ? 'font-medium' : 'font-normal'
               }`}
             >
-              <strong className="font-semibold">{actorName}</strong>
+              {isSystemBilling ? null : <strong className="font-semibold">{actorName}</strong>}
               {buildBodyText(item)}
             </p>
             <p className="mt-1 mb-0 text-xs text-muted">{relativeTime}</p>
@@ -138,7 +231,7 @@ export function NotificationRow({
                 <Button
                   size="sm"
                   variant="danger-ghost"
-                  disabled={declining}
+                  disabled={isBusy}
                   onClick={() => void handleConfirmDecline()}
                   className="min-h-8 px-2.5 text-xs"
                 >
@@ -147,7 +240,7 @@ export function NotificationRow({
                 <Button
                   size="sm"
                   variant="ghost"
-                  disabled={declining}
+                  disabled={isBusy}
                   onClick={() => setConfirmingDecline(false)}
                   className="min-h-8 px-2.5 text-xs"
                 >
@@ -179,7 +272,39 @@ export function NotificationRow({
               </>
             )
           ) : (
-            <span className="inline-flex rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-muted">
+            <span className="inline-flex items-center rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-muted">
+              {resolvedStatusLabel(item.target.status)}
+            </span>
+          )}
+        </div>
+      ) : null}
+
+      {item.target.kind === 'family_invitation' ? (
+        <div className={`mt-2.5 flex flex-wrap items-center gap-2 ${compact ? 'pl-10' : 'pl-13'}`}>
+          {item.target.status === 'pending' ? (
+            <>
+              <Button
+                size="sm"
+                loading={busyAction === 'accept_family'}
+                disabled={isBusy}
+                onClick={() => void handleFamilyDecision('accept_family')}
+                className="min-h-8 px-3.5 text-xs"
+              >
+                {items.accept}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={busyAction === 'decline_family'}
+                disabled={isBusy}
+                onClick={() => void handleFamilyDecision('decline_family')}
+                className="min-h-8 px-3.5 text-xs"
+              >
+                {items.decline}
+              </Button>
+            </>
+          ) : (
+            <span className="inline-flex items-center rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-muted">
               {resolvedStatusLabel(item.target.status)}
             </span>
           )}

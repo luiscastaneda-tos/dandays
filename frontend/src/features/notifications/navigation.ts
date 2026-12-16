@@ -8,22 +8,32 @@ export type NotificationDestination =
 
 export function notificationDestination(item: NotificationItem): NotificationDestination {
   const { target } = item
-  if (target.kind === 'link_request') {
-    return target.status === 'pending'
-      ? { kind: 'link_request', linkRequestId: target.linkRequestId }
-      : { kind: 'none' }
+  switch (target.kind) {
+    case 'link_request':
+      return target.status === 'pending'
+        ? { kind: 'link_request', linkRequestId: target.linkRequestId }
+        : { kind: 'none' }
+    case 'person':
+      return { kind: 'page', href: routes.personDetail(target.personId) }
+    case 'folder':
+      return { kind: 'page', href: routes.folderDetail(target.folderId) }
+    case 'memory':
+      return { kind: 'page', href: routes.memoryDetail(target.memoryId) }
+    case 'memory_media':
+      return { kind: 'page', href: routes.memoryPhotos(target.memoryId) }
+    case 'memory_activity':
+      return {
+        kind: 'page',
+        href:
+          target.mediaId === null
+            ? routes.memoryDetail(target.memoryId)
+            : `${routes.memoryDetail(target.memoryId)}?foto=${target.mediaId}`,
+      }
+    case 'family_invitation':
+    case 'membership':
+    case 'billing':
+      return { kind: 'page', href: routes.accountBilling }
+    case 'unavailable':
+      return { kind: 'none' }
   }
-  if (target.kind === 'person') {
-    return { kind: 'page', href: routes.personDetail(target.personId) }
-  }
-  if (target.kind === 'folder') {
-    return { kind: 'page', href: routes.folderDetail(target.folderId) }
-  }
-  if (target.kind === 'memory') {
-    return { kind: 'page', href: routes.memoryDetail(target.memoryId) }
-  }
-  if (target.kind === 'memory_media') {
-    return { kind: 'page', href: routes.memoryPhotos(target.memoryId) }
-  }
-  return { kind: 'none' }
 }

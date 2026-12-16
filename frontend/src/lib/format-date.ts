@@ -100,6 +100,17 @@ export function formatAddedDate(isoDate: string): string {
   return `${String(day)} ${monthName} ${String(year)}`
 }
 
+export function formatLongDate(isoDate: string): string {
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  const day = date.getUTCDate()
+  const monthName = MONTHS_LONG[date.getUTCMonth()] ?? ''
+  const year = date.getUTCFullYear()
+  return `${String(day)} de ${monthName} de ${String(year)}`
+}
+
 export function formatMonthYear(
   dateOnly: string | null,
   fallbackIso: string,

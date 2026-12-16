@@ -2,16 +2,21 @@ import { describe, expect, it } from 'vitest'
 import type { ResolvedAccess } from '../../shared/access/access-policy'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
+import type {
+  NotificationEvent,
+  NotificationsPublisher,
+} from '../../shared/notifications/notifications-publisher'
 import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
-import type { ReactionsRepository } from './reactions.repository'
+import type { ReactionsRepository, ReadyMediaReactionTarget } from './reactions.repository'
 import {
   ReactionsService,
-  type LikeStateResult,
+  type SetLikeRepositoryResult,
   type StoredListLikesResult,
 } from './reactions.service'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
+const OWNER_ID = '55555555-5555-4555-8555-555555555555'
 const MEMORY_ID = '22222222-2222-4222-8222-222222222222'
 const MEDIA_ID = '33333333-3333-4333-8333-333333333333'
 
@@ -54,20 +59,41 @@ class FakeAccessResolver implements AccessResolver {
 }
 
 class FakeReactionsRepository implements ReactionsRepository {
-  mediaMemoryId: string | null = MEMORY_ID
-  findReadyMediaMemoryId(): Promise<string | null> {
-    return Promise.resolve(this.mediaMemoryId)
+  mediaTarget: ReadyMediaReactionTarget | null = {
+    memoryId: MEMORY_ID,
+    uploadedByUserId: OWNER_ID,
   }
-  setMemoryLike(_memoryId: string, _userId: string, liked: boolean): Promise<LikeStateResult> {
-    return Promise.resolve({ likeCount: liked ? 1 : 0, likedByMe: liked })
+  memberIds: readonly string[] = [OWNER_ID]
+  nextCreated = true
+
+  findReadyMediaTarget(): Promise<ReadyMediaReactionTarget | null> {
+    return Promise.resolve(this.mediaTarget)
+  }
+  listAccountMemberIds(): Promise<readonly string[]> {
+    return Promise.resolve(this.memberIds)
+  }
+  setMemoryLike(
+    _memoryId: string,
+    _userId: string,
+    liked: boolean,
+  ): Promise<SetLikeRepositoryResult> {
+    return Promise.resolve({
+      likeCount: liked ? 1 : 0,
+      likedByMe: liked,
+      created: liked && this.nextCreated,
+    })
   }
   setMediaLike(
     _memoryId: string,
     _mediaId: string,
     _userId: string,
     liked: boolean,
-  ): Promise<LikeStateResult> {
-    return Promise.resolve({ likeCount: liked ? 1 : 0, likedByMe: liked })
+  ): Promise<SetLikeRepositoryResult> {
+    return Promise.resolve({
+      likeCount: liked ? 1 : 0,
+      likedByMe: liked,
+      created: liked && this.nextCreated,
+    })
   }
   listLikes(): Promise<StoredListLikesResult> {
     return Promise.resolve({
@@ -140,5 +166,54 @@ describe('ReactionsService', () => {
     const likes = await service.listLikes(viewerId, MEMORY_ID, { limit: 20 }, 'acc-v')
     expect(likes.items[0]?.displayName).toBe('Ana de la prepa')
     expect(likes.items[0]?.avatarUrl).toBe('https://s.test/persons/acc-v/ana.jpg')
+  })
+
+  it('notifies owner only on newly created likes and skips self or idempotent repeats', async () => {
+    const repo = new FakeReactionsRepository()
+    const events: NotificationEvent[] = []
+    const publisher: NotificationsPublisher = {
+      publish: (event) => {
+        events.push(event)
+        return Promise.resolve()
+      },
+    }
+    const service = new ReactionsService(
+      repo,
+      new FakeAccessResolver(),
+      new FakeStorage(),
+      undefined,
+      publisher,
+    )
+
+    await service.setMemoryLike(USER_ID, MEMORY_ID, true)
+    expect(events).toEqual([
+      {
+        type: 'memory_liked',
+        userId: OWNER_ID,
+        actorUserId: USER_ID,
+        memoryId: MEMORY_ID,
+        mediaId: null,
+      },
+    ])
+
+    events.length = 0
+    repo.nextCreated = false
+    await service.setMemoryLike(USER_ID, MEMORY_ID, true)
+    expect(events).toEqual([])
+
+    repo.nextCreated = true
+    await service.setMediaLike(OWNER_ID, MEDIA_ID, true)
+    expect(events).toEqual([])
+
+    await service.setMediaLike(USER_ID, MEDIA_ID, true)
+    expect(events).toEqual([
+      {
+        type: 'memory_liked',
+        userId: OWNER_ID,
+        actorUserId: USER_ID,
+        memoryId: MEMORY_ID,
+        mediaId: MEDIA_ID,
+      },
+    ])
   })
 })

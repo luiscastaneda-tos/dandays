@@ -6,9 +6,11 @@ import type { NotificationEvent } from '../../shared/notifications/notifications
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
 import type { NotificationsRepository } from './notifications.repository'
 import {
+  MEMORY_LIKE_DEDUPE_WINDOW_MS,
   MEMORY_MEDIA_GROUP_WINDOW_MS,
   NotificationsService,
   type ListNotificationsQuery,
+  type MemoryLikedEvent,
   type MemoryMediaAddedEvent,
   type StoredListNotificationsResult,
 } from './notifications.service'
@@ -101,9 +103,15 @@ class FakeNotificationsRepository implements NotificationsRepository {
   }
 
   readonly grouped: { event: MemoryMediaAddedEvent; openSince: Date }[] = []
+  readonly likedDeduplicated: { event: MemoryLikedEvent; since: Date }[] = []
 
   addToMediaGroup(event: MemoryMediaAddedEvent, openSince: Date): Promise<void> {
     this.grouped.push({ event, openSince })
+    return Promise.resolve()
+  }
+
+  createMemoryLikeIfNotRecent(event: MemoryLikedEvent, since: Date): Promise<void> {
+    this.likedDeduplicated.push({ event, since })
     return Promise.resolve()
   }
 }
@@ -300,5 +308,147 @@ describe('NotificationsService', () => {
     const openSince = repo.grouped[0]?.openSince.getTime() ?? 0
     expect(before - openSince).toBeGreaterThanOrEqual(MEMORY_MEDIA_GROUP_WINDOW_MS - 1000)
     expect(before - openSince).toBeLessThanOrEqual(MEMORY_MEDIA_GROUP_WINDOW_MS + 1000)
+  })
+
+  it('deduplicates memory_liked events inside the dedupe window and degrades unavailable activity targets', async () => {
+    const repo = new FakeNotificationsRepository()
+    const access = new FakeAccessResolver()
+    access.memoryAccess.set(MEMORY_ID, {
+      role: 'owner',
+      accountId: 'acc-1',
+      highestAccessibleFolderId: null,
+    })
+    const mediaId = '99999999-9999-4999-8999-999999999999'
+    const service = new NotificationsService(repo, new FakeStorage(), access)
+    const before = Date.now()
+
+    await service.publish({
+      type: 'memory_liked',
+      userId: USER_ID,
+      actorUserId: ACTOR_ID,
+      memoryId: MEMORY_ID,
+      mediaId,
+    })
+
+    expect(repo.published).toHaveLength(0)
+    expect(repo.likedDeduplicated).toHaveLength(1)
+    const since = repo.likedDeduplicated[0]?.since.getTime() ?? 0
+    expect(before - since).toBeGreaterThanOrEqual(MEMORY_LIKE_DEDUPE_WINDOW_MS - 1000)
+    expect(before - since).toBeLessThanOrEqual(MEMORY_LIKE_DEDUPE_WINDOW_MS + 1000)
+
+    repo.listResult = {
+      recipientDisplayName: 'Ana Ruiz',
+      items: [
+        {
+          id: NOTIF_ID,
+          type: 'memory_commented',
+          createdAt: '2026-12-16T10:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: {
+            kind: 'memory_activity',
+            memoryId: MEMORY_ID,
+            memoryTitle: 'Viaje a Oaxaca',
+            mediaId,
+            mediaKind: 'photo',
+            available: true,
+          },
+        },
+        {
+          id: '77777777-7777-4777-8777-777777777777',
+          type: 'memory_commented',
+          createdAt: '2026-12-16T09:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: {
+            kind: 'memory_activity',
+            memoryId: MEMORY_ID,
+            memoryTitle: 'Viaje a Oaxaca',
+            mediaId: null,
+            mediaKind: null,
+            available: false,
+          },
+        },
+      ],
+      nextCursor: null,
+      counts: { unread: 2, pendingRequests: 0 },
+    }
+
+    const listed = await service.list(USER_ID, { filter: 'all', limit: 20 })
+    expect(listed.items[0]?.target).toEqual({
+      kind: 'memory_activity',
+      memoryId: MEMORY_ID,
+      memoryTitle: 'Viaje a Oaxaca',
+      mediaId,
+      mediaKind: 'photo',
+    })
+    expect(listed.items[1]?.target).toEqual({ kind: 'unavailable' })
+  })
+
+  it('hydrates family invitation, membership and billing notifications and degrades unavailable ones', async () => {
+    const repo = new FakeNotificationsRepository()
+    const invitationId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    repo.listResult = {
+      recipientDisplayName: 'Ana Ruiz',
+      items: [
+        {
+          id: NOTIF_ID,
+          type: 'family_invitation_received',
+          createdAt: '2026-12-16T10:00:00.000Z',
+          readAt: null,
+          actor: {
+            userId: ACTOR_ID,
+            displayName: 'Diego',
+            username: 'diegomtz',
+            avatarPath: null,
+          },
+          target: {
+            kind: 'family_invitation',
+            invitationId,
+            status: 'pending',
+            planName: 'Familiar',
+          },
+        },
+        {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          type: 'family_invitation_accepted',
+          createdAt: '2026-12-16T09:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: { kind: 'membership', available: false },
+        },
+        {
+          id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          type: 'subscription_payment_failed',
+          createdAt: '2026-12-16T08:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: {
+            kind: 'billing',
+            status: 'past_due',
+            planName: 'Familiar',
+            available: true,
+          },
+        },
+      ],
+      nextCursor: null,
+      counts: { unread: 3, pendingRequests: 0 },
+    }
+    const service = new NotificationsService(repo, new FakeStorage(), new FakeAccessResolver())
+
+    const listed = await service.list(USER_ID, { filter: 'all', limit: 20 })
+    expect(listed.items[0]?.target).toEqual({
+      kind: 'family_invitation',
+      invitationId,
+      status: 'pending',
+      planName: 'Familiar',
+    })
+    expect(listed.items[1]?.target).toEqual({ kind: 'unavailable' })
+    expect(listed.items[2]?.actor).toBeNull()
+    expect(listed.items[2]?.target).toEqual({
+      kind: 'billing',
+      status: 'past_due',
+      planName: 'Familiar',
+    })
   })
 })

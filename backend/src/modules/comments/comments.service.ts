@@ -1,5 +1,10 @@
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
+import { logger, serializeError } from '../../shared/logger/logger'
+import {
+  NOOP_NOTIFICATIONS_PUBLISHER,
+  type NotificationsPublisher,
+} from '../../shared/notifications/notifications-publisher'
 import {
   applyViewerOverride,
   EMPTY_VIEWER_IDENTITY_RESOLVER,
@@ -82,6 +87,7 @@ export class CommentsService {
     private readonly avatars: FileStorage,
     private readonly memoriesStorage: FileStorage,
     private readonly identityResolver: ViewerIdentityResolver = EMPTY_VIEWER_IDENTITY_RESOLVER,
+    private readonly notifications: NotificationsPublisher = NOOP_NOTIFICATIONS_PUBLISHER,
   ) {}
 
   async list(
@@ -115,17 +121,27 @@ export class CommentsService {
       throw new AppError('NOT_FOUND', { resource: 'memory' })
     }
     const mediaId = input.mediaId ?? null
+    let mediaUploaderUserId: string | null = null
     if (mediaId !== null) {
-      const exists = await this.repository.findReadyMediaInMemory(memoryId, mediaId)
-      if (!exists) {
+      const target = await this.repository.findReadyMediaInMemory(memoryId, mediaId)
+      if (target === null) {
         throw new AppError('NOT_FOUND', { resource: 'media' })
       }
+      mediaUploaderUserId = target.uploadedByUserId
     }
     const created = await this.repository.create({
       memoryId,
       mediaId,
       authorUserId: userId,
       body: input.body,
+    })
+    await this.notifyRecipients({
+      accountId: access.accountId,
+      actorUserId: userId,
+      memoryId,
+      commentId: created.id,
+      mediaId,
+      mediaUploaderUserId,
     })
     const [hydrated] = await this.hydrateItems(
       [created],
@@ -152,6 +168,52 @@ export class CommentsService {
       throw new AppError('FORBIDDEN')
     }
     await this.repository.remove(commentId)
+  }
+
+  private async notifyRecipients(params: {
+    readonly accountId: string
+    readonly actorUserId: string
+    readonly memoryId: string
+    readonly commentId: string
+    readonly mediaId: string | null
+    readonly mediaUploaderUserId: string | null
+  }): Promise<void> {
+    try {
+      const memberIds = await this.repository.listAccountMemberIds(params.accountId)
+      const recipients = new Set<string>(memberIds)
+      if (
+        params.mediaUploaderUserId !== null &&
+        params.mediaUploaderUserId !== params.actorUserId &&
+        !recipients.has(params.mediaUploaderUserId)
+      ) {
+        const uploaderAccess = await this.accessResolver.resolveMemory(
+          params.mediaUploaderUserId,
+          params.memoryId,
+        )
+        if (uploaderAccess !== null) {
+          recipients.add(params.mediaUploaderUserId)
+        }
+      }
+      recipients.delete(params.actorUserId)
+      await Promise.all(
+        [...recipients].map((recipientId) =>
+          this.notifications.publish({
+            type: 'memory_commented',
+            userId: recipientId,
+            actorUserId: params.actorUserId,
+            memoryId: params.memoryId,
+            commentId: params.commentId,
+            mediaId: params.mediaId,
+          }),
+        ),
+      )
+    } catch (error: unknown) {
+      logger.warn('Failed to notify memory recipients about new comment', {
+        commentId: params.commentId,
+        memoryId: params.memoryId,
+        error: serializeError(error),
+      })
+    }
   }
 
   private async hydrateItems(

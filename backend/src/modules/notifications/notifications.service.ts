@@ -18,11 +18,16 @@ import type { NotificationsRepository } from './notifications.repository'
 export const NOTIFICATIONS_DEFAULT_LIMIT = 20
 export const NOTIFICATIONS_MAX_LIMIT = 50
 export const MEMORY_MEDIA_GROUP_WINDOW_MS = 60 * 60 * 1000
+export const MEMORY_LIKE_DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000
 
 export type MemoryMediaAddedEvent = Extract<NotificationEvent, { type: 'memory_media_added' }>
+export type MemoryLikedEvent = Extract<NotificationEvent, { type: 'memory_liked' }>
+export type NotificationMediaKind = 'photo' | 'video' | 'audio'
 
 export type NotificationFilter = 'all' | 'unread' | 'requests'
 export type LinkRequestStatusValue = 'pending' | 'accepted' | 'declined' | 'canceled'
+export type FamilyInvitationStatusValue = 'pending' | 'accepted' | 'declined' | 'canceled'
+export type SubscriptionStatusValue = 'active' | 'past_due' | 'canceled'
 export type NotificationKind = NotificationEvent['type']
 
 export interface StoredNotificationActor {
@@ -70,6 +75,30 @@ export type StoredNotificationTarget =
       readonly videos: number
       readonly audios: number
     }
+  | {
+      readonly kind: 'memory_activity'
+      readonly memoryId: string
+      readonly memoryTitle: string | null
+      readonly mediaId: string | null
+      readonly mediaKind: NotificationMediaKind | null
+      readonly available: boolean
+    }
+  | {
+      readonly kind: 'family_invitation'
+      readonly invitationId: string
+      readonly status: FamilyInvitationStatusValue
+      readonly planName: string
+    }
+  | {
+      readonly kind: 'membership'
+      readonly available: boolean
+    }
+  | {
+      readonly kind: 'billing'
+      readonly status: SubscriptionStatusValue
+      readonly planName: string
+      readonly available: boolean
+    }
 
 export type NotificationTarget =
   | {
@@ -100,6 +129,27 @@ export type NotificationTarget =
       readonly photos: number
       readonly videos: number
       readonly audios: number
+    }
+  | {
+      readonly kind: 'memory_activity'
+      readonly memoryId: string
+      readonly memoryTitle: string
+      readonly mediaId: string | null
+      readonly mediaKind: NotificationMediaKind | null
+    }
+  | {
+      readonly kind: 'family_invitation'
+      readonly invitationId: string
+      readonly status: FamilyInvitationStatusValue
+      readonly planName: string
+    }
+  | {
+      readonly kind: 'membership'
+    }
+  | {
+      readonly kind: 'billing'
+      readonly status: SubscriptionStatusValue
+      readonly planName: string
     }
   | {
       readonly kind: 'unavailable'
@@ -241,6 +291,13 @@ export class NotificationsService implements NotificationsPublisher {
       )
       return
     }
+    if (event.type === 'memory_liked') {
+      await this.repository.createMemoryLikeIfNotRecent(
+        event,
+        new Date(Date.now() - MEMORY_LIKE_DEDUPE_WINDOW_MS),
+      )
+      return
+    }
     await this.repository.create(event)
   }
 
@@ -275,12 +332,17 @@ export class NotificationsService implements NotificationsPublisher {
   ): Promise<ReadonlySet<string>> {
     const memoryIds = [
       ...new Set(
-        items.flatMap((item) =>
-          (item.target.kind === 'memory' || item.target.kind === 'memory_media') &&
-          item.target.memoryTitle !== null
-            ? [item.target.memoryId]
-            : [],
-        ),
+        items.flatMap((item) => {
+          if (item.target.kind === 'memory' || item.target.kind === 'memory_media') {
+            return item.target.memoryTitle !== null ? [item.target.memoryId] : []
+          }
+          if (item.target.kind === 'memory_activity') {
+            return item.target.available && item.target.memoryTitle !== null
+              ? [item.target.memoryId]
+              : []
+          }
+          return []
+        }),
       ),
     ]
     if (memoryIds.length === 0) {
@@ -353,6 +415,34 @@ export class NotificationsService implements NotificationsPublisher {
           videos: target.videos,
           audios: target.audios,
         }
+      case 'memory_activity':
+        if (
+          !target.available ||
+          target.memoryTitle === null ||
+          !accessibleMemories.has(target.memoryId)
+        ) {
+          return { kind: 'unavailable' }
+        }
+        return {
+          kind: 'memory_activity',
+          memoryId: target.memoryId,
+          memoryTitle: target.memoryTitle,
+          mediaId: target.mediaId,
+          mediaKind: target.mediaKind,
+        }
+      case 'family_invitation':
+        return {
+          kind: 'family_invitation',
+          invitationId: target.invitationId,
+          status: target.status,
+          planName: target.planName,
+        }
+      case 'membership':
+        return target.available ? { kind: 'membership' } : { kind: 'unavailable' }
+      case 'billing':
+        return target.available
+          ? { kind: 'billing', status: target.status, planName: target.planName }
+          : { kind: 'unavailable' }
     }
   }
 }

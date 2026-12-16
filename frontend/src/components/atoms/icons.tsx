@@ -476,6 +476,23 @@ export function NetworkIcon(props: IconProps) {
   )
 }
 
+export function ExternalLinkIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={16} {...props}>
+      <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </StrokeIcon>
+  )
+}
+
+export function CreditCardIcon(props: IconProps) {
+  return (
+    <StrokeIcon size={18} {...props}>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M2 10h20" />
+    </StrokeIcon>
+  )
+}
+
 export function GoogleLogo({ size = 18, ...props }: IconProps) {
   return (
     <svg

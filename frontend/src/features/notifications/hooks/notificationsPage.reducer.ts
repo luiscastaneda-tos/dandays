@@ -20,6 +20,12 @@ export type NotificationsPageAction =
   | { type: 'mark_read'; id: string; readAt: string }
   | { type: 'mark_all_read'; readAt: string }
   | { type: 'mark_declined'; linkRequestId: string; readAt: string }
+  | {
+      type: 'mark_family_resolved'
+      invitationId: string
+      status: 'accepted' | 'declined'
+      readAt: string
+    }
 
 export function createInitialNotificationsState(
   initial: NotificationsListData | null,
@@ -119,6 +125,33 @@ export function notificationsPageReducer(
         counts: {
           unread: Math.max(0, state.counts.unread - unreadDec),
           pendingRequests: Math.max(0, state.counts.pendingRequests - 1),
+        },
+      }
+    }
+    case 'mark_family_resolved': {
+      let unreadDec = 0
+      const updated = state.items.map((item) => {
+        if (
+          item.target.kind === 'family_invitation' &&
+          item.target.invitationId === action.invitationId
+        ) {
+          if (item.readAt === null) {
+            unreadDec += 1
+          }
+          return {
+            ...item,
+            readAt: item.readAt ?? action.readAt,
+            target: { ...item.target, status: action.status },
+          }
+        }
+        return item
+      })
+      return {
+        ...state,
+        items: updated,
+        counts: {
+          ...state.counts,
+          unread: Math.max(0, state.counts.unread - unreadDec),
         },
       }
     }

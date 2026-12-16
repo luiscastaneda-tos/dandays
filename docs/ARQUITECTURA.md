@@ -13,6 +13,7 @@ Guía esencial de cómo está construido el proyecto y cómo se trabaja en él.
 | Autenticación | Supabase Auth |
 | Validación | Zod |
 | Correo (solo invitaciones) | Resend, detrás de la interfaz `EmailSender` (`ResendEmailSender`) |
+| Pagos y suscripciones | Stripe, detrás de la interfaz `PaymentGateway` (`StripePaymentGateway`) |
 | Testing | Vitest |
 | Despliegue | Vercel (front y back como dos proyectos del mismo repo) |
 | Paquetes | npm |
@@ -74,10 +75,11 @@ backend/
     ├── config/              variables de entorno validadas con Zod y nombres de buckets (storage.ts)
     ├── types/               extensiones de tipos (req.auth, req.requestId)
     ├── generated/           cliente de Prisma generado (no se edita ni se sube a git)
-    ├── infra/               clientes y adaptadores concretos (prisma, prisma-access-resolver, prisma-access-summary, prisma-account-resolver, prisma-entitlements-provider, prisma-folder-covers, prisma-viewer-identity-resolver, supabase-file-storage, resend-email-sender)
+    ├── infra/               clientes y adaptadores concretos (prisma, prisma-access-resolver, prisma-access-summary, prisma-account-resolver, prisma-entitlements-provider, prisma-folder-covers, prisma-viewer-identity-resolver, supabase-file-storage, resend-email-sender, stripe-payment-gateway)
     ├── shared/              piezas transversales reutilizables
     │   ├── access/          AccessResolver y reglas compartidas de permisos heredados (access-policy.ts, access-resolver.ts)
     │   ├── auth/            verificación JWT con JWKS y contexto de cuenta (extractBearerToken, verifyAccessToken, requireAuth, getAuth, AccountResolver, createRequireAccount, getAccountId)
+    │   ├── billing/         interfaz PaymentGateway y tipos de facturación/webhooks (payment-gateway.ts)
     │   ├── crypto/          normalización y hash HMAC-SHA256 de correos (EmailHasher)
     │   ├── email/           interfaz EmailSender
     │   ├── entitlements/    funcionalidades y límites por plan (PlanEntitlements, assertWithin, usageOf, requireFeature)
@@ -108,6 +110,8 @@ backend/
         ├── access/          permisos compartidos en ramas y recuerdos (`GET/PUT .../access`), herencia y emisión de avisos al guardar
         ├── shared/          compartidos conmigo agrupados por dueño (`GET /shared`, `GET /shared/:ownerUserId`)
         ├── search/          búsqueda unificada de ramas y recuerdos propios y compartidos (`GET /search`) sin acentos/mayúsculas y menciones solo en propios
+        ├── membership/      plan actual, bolsa compartida de espacio con desglose por integrante, catálogo de planes/complementos e invitaciones/integrantes del plan Familiar (`GET /membership`, `GET /membership/catalog`, `GET /membership/invitable-persons`, `POST/DELETE /membership/invitations`, `POST /membership/invitations/:id/accept|decline`, `DELETE /membership/members/:userId`, `POST /membership/leave`)
+        ├── billing/         pasarela de pagos detrás de `PaymentGateway` + patrón repository (`BillingRepository`): Checkout, Customer Portal, facturas, preview/compra/baja programada/mantener complementos de espacio y webhook idempotente con `stripe_events` (`POST /billing/checkout`, `POST /billing/portal`, `GET /billing/invoices`, `POST /membership/addons/preview`, `POST /membership/addons`, `DELETE /membership/addons/:id`, `POST /membership/addons/:id/keep`, `POST /billing/webhook`)
         └── <modulo>/
             ├── <modulo>.module.ts        arma las dependencias del módulo
             ├── <modulo>.routes.ts        endpoints declarados con defineRoute
@@ -139,6 +143,8 @@ Reglas:
 ### Contrato de la API (OpenAPI)
 
 Todo endpoint se declara con `defineRoute`; los módulos no pueden importar Express, así que no hay otra forma de crear uno.
+
+- **Única excepción documentada:** `POST /api/v1/billing/webhook` se monta directamente en `src/app.ts` con `express.raw({ type: 'application/json' })` **antes** de `express.json()` porque Stripe exige el cuerpo crudo (`Buffer`) sin parsear para verificar la firma criptográfica `stripe-signature` (compatible con local, Vercel serverless y Railway). Además, el linter restringe las importaciones de `stripe` únicamente a `src/infra/`.
 
 ```ts
 defineRoute({
@@ -220,7 +226,7 @@ Prisma se conecta directo a Postgres con el usuario dueño, que no está sujeto 
 await this.plan.assertWithin(memory.accountId, 'storage_bytes', file.sizeBytes)
 ```
 
-  `assertWithin` compara uso actual + cantidad nueva contra el máximo del plan y lanza `PLAN_LIMIT_REACHED` (con `details: { limit, used, max }`). Para almacenamiento, `PrismaEntitlementsProvider` suma los archivos `ready` y `pending` de todas las cuentas cubiertas por la misma suscripción (bolsa compartida en el plan Familiar).
+  `assertWithin` compara uso actual + cantidad nueva contra el máximo efectivo del plan y lanza `PLAN_LIMIT_REACHED` (con `details: { limit, used, max }`). En `PrismaEntitlementsProvider`, las suscripciones en estado `active` o `past_due` conservan sus límites y funcionalidades (`storage_addons`), el límite efectivo suma `plan_limits.value + Σ(addons.value × quantity)` de `subscription_addons`, y el uso de almacenamiento suma los archivos `ready` y `pending` de todas las cuentas cubiertas por la suscripción (bolsa compartida en el plan Familiar).
 - **Funcionalidades**: pueden revisarse como guard, que resuelve la cuenta del usuario autenticado:
 
 ```ts
@@ -230,7 +236,7 @@ defineRoute({ ..., guards: [requireFeature(plan, accounts, 'export_pdf')] })
 - Lo que cualquiera puede hacer no lleva ningún chequeo.
 - Al inicio todos los usuarios tienen el plan gratuito.
 - Mientras no exista pantalla de admin, planes y límites se editan directo en la base (editor de tablas de Supabase).
-- Pagos y facturas con Stripe, en una fase posterior.
+- Pagos, facturas, complementos y cancelaciones con Stripe detrás de `PaymentGateway` (`StripePaymentGateway`): solo los webhooks firmados actualizan planes y complementos en Postgres (`stripe_events` garantiza idempotencia dentro de la misma transacción, a prueba de reintentos y timeouts serverless). Sin `STRIPE_SECRET_KEY`, el backend responde `503 BILLING_UNAVAILABLE` y la app degrada limpio.
 
 ### Restricciones de Vercel serverless
 

@@ -47,6 +47,10 @@ describe('Prisma migrations RLS invariants', () => {
       /ALTER\s+TABLE\s+(?:"public"\.)?"([^"]+)"\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY\s*;/gi
 
     for (const migration of migrations) {
+      expect(
+        migration.sql.startsWith('\uFEFF'),
+        `UTF-8 BOM found in ${migration.name} (Postgres rejects \\uFEFF; save without BOM)`,
+      ).toBe(false)
       expect(migration.sql, `CREATE POLICY found in ${migration.name}`).not.toMatch(
         /\bCREATE\s+POLICY\b/i,
       )

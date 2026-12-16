@@ -106,3 +106,60 @@ export async function declineLinkRequestFromNotificationAction(
   revalidatePath(routes.persons)
   return success(null)
 }
+
+export async function acceptFamilyInvitationFromNotificationAction(
+  invitationId: string,
+): Promise<ActionResult<null>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.POST('/api/v1/membership/invitations/{invitationId}/accept', {
+      params: { path: { invitationId } },
+    }),
+  )
+  if (result === null) {
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  if (!result.response.ok) {
+    redirectOnAuthError(result.response.status, result.error)
+    const apiError = readApiError(result.error)
+    if (apiError.code === 'FAMILY_INVITATION_NOT_PENDING') {
+      return failure(notificationsCopy.toasts.familyNotPending)
+    }
+    if (apiError.code === 'HAS_PAID_PLAN') {
+      return failure(notificationsCopy.toasts.familyBlockedPaidPlan)
+    }
+    if (apiError.code === 'ALREADY_IN_ANOTHER_FAMILY') {
+      return failure(notificationsCopy.toasts.familyBlockedOtherFamily)
+    }
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  revalidatePath(routes.notifications)
+  revalidatePath(routes.accountBilling)
+  revalidatePath('/', 'layout')
+  return success(null)
+}
+
+export async function declineFamilyInvitationFromNotificationAction(
+  invitationId: string,
+): Promise<ActionResult<null>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.POST('/api/v1/membership/invitations/{invitationId}/decline', {
+      params: { path: { invitationId } },
+    }),
+  )
+  if (result === null) {
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  if (!result.response.ok) {
+    redirectOnAuthError(result.response.status, result.error)
+    const apiError = readApiError(result.error)
+    if (apiError.code === 'FAMILY_INVITATION_NOT_PENDING') {
+      return failure(notificationsCopy.toasts.familyNotPending)
+    }
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  revalidatePath(routes.notifications)
+  revalidatePath(routes.accountBilling)
+  return success(null)
+}

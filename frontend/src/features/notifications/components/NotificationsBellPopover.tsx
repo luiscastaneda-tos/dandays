@@ -61,11 +61,19 @@ export function NotificationsBellPopover() {
 
   useDismissibleLayer(containerRef, state.open, handleDismiss)
 
-  const { handleSelect, handleAcceptRequest, handleDeclineRequest } = useNotificationActions({
+  const {
+    handleSelect,
+    handleAcceptRequest,
+    handleDeclineRequest,
+    handleAcceptFamilyInvitation,
+    handleDeclineFamilyInvitation,
+  } = useNotificationActions({
     onMarkReadOptimistic: (item, readAt) => dispatch({ type: 'mark_read', id: item.id, readAt }),
     onBeforeNavigate: () => dispatch({ type: 'close' }),
     onDeclined: (linkRequestId, readAt) =>
       dispatch({ type: 'mark_declined', linkRequestId, readAt }),
+    onFamilyResolved: (invitationId, status, readAt) =>
+      dispatch({ type: 'mark_family_resolved', invitationId, status, readAt }),
     onDeclineFailed: loadLatest,
   })
 
@@ -155,6 +163,8 @@ export function NotificationsBellPopover() {
                   onSelect={handleSelect}
                   onAcceptRequest={handleAcceptRequest}
                   onDeclineRequest={handleDeclineRequest}
+                  onAcceptFamilyInvitation={handleAcceptFamilyInvitation}
+                  onDeclineFamilyInvitation={handleDeclineFamilyInvitation}
                 />
               ))}
             </ul>

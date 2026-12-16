@@ -3,20 +3,29 @@ import type { NotificationEvent } from '../../../shared/notifications/notificati
 import {
   addMediaToPayload,
   buildNotificationPayload,
+  familyInvitationReceivedPayloadSchema,
+  familySubscriptionEventPayloadSchema,
   folderSharedPayloadSchema,
   invitationAcceptedPayloadSchema,
   invitationReceivedPayloadSchema,
+  memoryCommentedPayloadSchema,
+  memoryLikedPayloadSchema,
   memoryMediaAddedPayloadSchema,
   memorySharedPayloadSchema,
+  subscriptionPaymentFailedPayloadSchema,
 } from '../notification-payload'
 import type { NotificationsRepository } from '../notifications.repository'
 import type {
+  FamilyInvitationStatusValue,
   ListNotificationsQuery,
+  MemoryLikedEvent,
   MemoryMediaAddedEvent,
+  NotificationMediaKind,
   StoredListNotificationsResult,
   StoredNotificationActor,
   StoredNotificationItem,
   StoredNotificationTarget,
+  SubscriptionStatusValue,
 } from '../notifications.service'
 
 type ParsedNotificationRow =
@@ -63,6 +72,49 @@ type ParsedNotificationRow =
       readonly videos: number
       readonly audios: number
     }
+  | {
+      readonly id: string
+      readonly type: 'memory_commented'
+      readonly createdAt: string
+      readonly readAt: string | null
+      readonly actorUserId: string
+      readonly memoryId: string
+      readonly commentId: string
+      readonly mediaId: string | null
+    }
+  | {
+      readonly id: string
+      readonly type: 'memory_liked'
+      readonly createdAt: string
+      readonly readAt: string | null
+      readonly actorUserId: string
+      readonly memoryId: string
+      readonly mediaId: string | null
+    }
+  | {
+      readonly id: string
+      readonly type: 'family_invitation_received'
+      readonly createdAt: string
+      readonly readAt: string | null
+      readonly actorUserId: string
+      readonly invitationId: string
+    }
+  | {
+      readonly id: string
+      readonly type: 'family_invitation_accepted' | 'family_member_removed' | 'family_member_left'
+      readonly createdAt: string
+      readonly readAt: string | null
+      readonly actorUserId: string
+      readonly subscriptionId: string
+    }
+  | {
+      readonly id: string
+      readonly type: 'subscription_payment_failed'
+      readonly createdAt: string
+      readonly readAt: string | null
+      readonly actorUserId: null
+      readonly subscriptionId: string
+    }
 
 function parseRow(row: {
   id: string
@@ -73,6 +125,13 @@ function parseRow(row: {
     | 'memory_shared'
     | 'memory_collaboration_invited'
     | 'memory_media_added'
+    | 'memory_commented'
+    | 'memory_liked'
+    | 'family_invitation_received'
+    | 'family_invitation_accepted'
+    | 'family_member_removed'
+    | 'family_member_left'
+    | 'subscription_payment_failed'
   payload: Prisma.JsonValue
   createdAt: Date
   readAt: Date | null
@@ -154,6 +213,81 @@ function parseRow(row: {
         memoryId: parsed.data.memoryId,
       }
     }
+    case 'memory_commented': {
+      const parsed = memoryCommentedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'memory_commented',
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        memoryId: parsed.data.memoryId,
+        commentId: parsed.data.commentId,
+        mediaId: parsed.data.mediaId,
+      }
+    }
+    case 'memory_liked': {
+      const parsed = memoryLikedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'memory_liked',
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        memoryId: parsed.data.memoryId,
+        mediaId: parsed.data.mediaId,
+      }
+    }
+    case 'family_invitation_received': {
+      const parsed = familyInvitationReceivedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'family_invitation_received',
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        invitationId: parsed.data.invitationId,
+      }
+    }
+    case 'family_invitation_accepted':
+    case 'family_member_removed':
+    case 'family_member_left': {
+      const parsed = familySubscriptionEventPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: row.type,
+        createdAt,
+        readAt,
+        actorUserId: parsed.data.actorUserId,
+        subscriptionId: parsed.data.subscriptionId,
+      }
+    }
+    case 'subscription_payment_failed': {
+      const parsed = subscriptionPaymentFailedPayloadSchema.safeParse(row.payload)
+      if (!parsed.success) {
+        return null
+      }
+      return {
+        id: row.id,
+        type: 'subscription_payment_failed',
+        createdAt,
+        readAt,
+        actorUserId: null,
+        subscriptionId: parsed.data.subscriptionId,
+      }
+    }
   }
 }
 
@@ -205,7 +339,7 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     const parsedRows = pageRows
       .map(parseRow)
       .filter((item): item is ParsedNotificationRow => item !== null)
-    const items = await this.hydrateRows(parsedRows)
+    const items = await this.hydrateRows(parsedRows, userId)
     return { recipientDisplayName, items, nextCursor, counts }
   }
 
@@ -286,13 +420,50 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     })
   }
 
+  async createMemoryLikeIfNotRecent(event: MemoryLikedEvent, since: Date): Promise<void> {
+    const lockKey = `memory_liked:${event.userId}:${event.memoryId}:${event.mediaId ?? 'memory'}:${event.actorUserId}`
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+      const recent = await tx.notification.findMany({
+        where: {
+          userId: event.userId,
+          type: 'memory_liked',
+          OR: [{ readAt: null }, { createdAt: { gte: since } }],
+          AND: [
+            { payload: { path: ['memoryId'], equals: event.memoryId } },
+            { payload: { path: ['actorUserId'], equals: event.actorUserId } },
+          ],
+        },
+        select: { id: true, payload: true },
+        take: 20,
+      })
+      const alreadyExists = recent.some((row) => {
+        const parsed = memoryLikedPayloadSchema.safeParse(row.payload)
+        return parsed.success && parsed.data.mediaId === event.mediaId
+      })
+      if (alreadyExists) {
+        return
+      }
+      await tx.notification.create({
+        data: {
+          userId: event.userId,
+          type: event.type,
+          payload: buildNotificationPayload(event),
+        },
+      })
+    })
+  }
+
   private async hydrateRows(
     rows: readonly ParsedNotificationRow[],
+    recipientUserId: string,
   ): Promise<readonly StoredNotificationItem[]> {
     if (rows.length === 0) {
       return []
     }
-    const actorIds = [...new Set(rows.map((row) => row.actorUserId))]
+    const actorIds = [
+      ...new Set(rows.flatMap((row) => (row.actorUserId === null ? [] : [row.actorUserId]))),
+    ]
     const linkRequestIds = [
       ...new Set(
         rows.flatMap((row) => (row.type === 'invitation_received' ? [row.linkRequestId] : [])),
@@ -309,17 +480,61 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
         rows.flatMap((row) =>
           row.type === 'memory_shared' ||
           row.type === 'memory_collaboration_invited' ||
-          row.type === 'memory_media_added'
+          row.type === 'memory_media_added' ||
+          row.type === 'memory_commented' ||
+          row.type === 'memory_liked'
             ? [row.memoryId]
             : [],
         ),
       ),
     ]
-    const [actors, linkRequests, persons, folders, memories] = await Promise.all([
-      this.prisma.user.findMany({
-        where: { id: { in: actorIds } },
-        select: { id: true, displayName: true, username: true, avatarPath: true },
-      }),
+    const commentIds = [
+      ...new Set(rows.flatMap((row) => (row.type === 'memory_commented' ? [row.commentId] : []))),
+    ]
+    const mediaIds = [
+      ...new Set(
+        rows.flatMap((row) =>
+          (row.type === 'memory_commented' || row.type === 'memory_liked') && row.mediaId !== null
+            ? [row.mediaId]
+            : [],
+        ),
+      ),
+    ]
+    const familyInvitationIds = [
+      ...new Set(
+        rows.flatMap((row) =>
+          row.type === 'family_invitation_received' ? [row.invitationId] : [],
+        ),
+      ),
+    ]
+    const subscriptionIds = [
+      ...new Set(
+        rows.flatMap((row) =>
+          row.type === 'family_invitation_accepted' ||
+          row.type === 'family_member_left' ||
+          row.type === 'subscription_payment_failed'
+            ? [row.subscriptionId]
+            : [],
+        ),
+      ),
+    ]
+    const [
+      actors,
+      linkRequests,
+      persons,
+      folders,
+      memories,
+      comments,
+      mediaItems,
+      familyInvitations,
+      subscriptions,
+    ] = await Promise.all([
+      actorIds.length === 0
+        ? Promise.resolve([])
+        : this.prisma.user.findMany({
+            where: { id: { in: actorIds } },
+            select: { id: true, displayName: true, username: true, avatarPath: true },
+          }),
       linkRequestIds.length === 0
         ? Promise.resolve([])
         : this.prisma.personLinkRequest.findMany({
@@ -352,6 +567,47 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
             where: { id: { in: memoryIds } },
             select: { id: true, title: true },
           }),
+      commentIds.length === 0
+        ? Promise.resolve([])
+        : this.prisma.comment.findMany({
+            where: { id: { in: commentIds } },
+            select: { id: true },
+          }),
+      mediaIds.length === 0
+        ? Promise.resolve([])
+        : this.prisma.media.findMany({
+            where: { id: { in: mediaIds }, status: 'ready' },
+            select: { id: true, kind: true },
+          }),
+      familyInvitationIds.length === 0
+        ? Promise.resolve([])
+        : this.prisma.familyInvitation.findMany({
+            where: { id: { in: familyInvitationIds } },
+            select: {
+              id: true,
+              status: true,
+              subscription: { select: { plan: { select: { name: true } } } },
+            },
+          }),
+      subscriptionIds.length === 0
+        ? Promise.resolve([])
+        : this.prisma.subscription.findMany({
+            where: { id: { in: subscriptionIds } },
+            select: {
+              id: true,
+              status: true,
+              plan: { select: { name: true } },
+              ownerAccount: {
+                select: {
+                  members: {
+                    where: { userId: recipientUserId, role: 'owner' },
+                    select: { userId: true },
+                    take: 1,
+                  },
+                },
+              },
+            },
+          }),
     ])
     const actorsById = new Map<string, StoredNotificationActor>(
       actors.map((actor) => [
@@ -368,14 +624,50 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     const personsById = new Map(persons.map((person) => [person.id, person]))
     const foldersById = new Map(folders.map((folder) => [folder.id, folder.name]))
     const memoriesById = new Map(memories.map((memory) => [memory.id, memory.title]))
+    const existingCommentIds = new Set(comments.map((comment) => comment.id))
+    const mediaKindById = new Map<string, NotificationMediaKind>(
+      mediaItems.map((item) => [item.id, item.kind]),
+    )
+    const familyInvitationsById = new Map<
+      string,
+      { status: FamilyInvitationStatusValue; planName: string }
+    >(
+      familyInvitations.map((inv) => [
+        inv.id,
+        { status: inv.status, planName: inv.subscription.plan.name },
+      ]),
+    )
+    const subscriptionsById = new Map<
+      string,
+      { status: SubscriptionStatusValue; planName: string; isOwner: boolean }
+    >(
+      subscriptions.map((sub) => [
+        sub.id,
+        {
+          status: sub.status,
+          planName: sub.plan.name,
+          isOwner: sub.ownerAccount.members.length > 0,
+        },
+      ]),
+    )
     return rows.map((row): StoredNotificationItem => {
-      const target = this.buildTarget(row, requestsById, personsById, foldersById, memoriesById)
+      const target = this.buildTarget(
+        row,
+        requestsById,
+        personsById,
+        foldersById,
+        memoriesById,
+        existingCommentIds,
+        mediaKindById,
+        familyInvitationsById,
+        subscriptionsById,
+      )
       return {
         id: row.id,
         type: row.type,
         createdAt: row.createdAt,
         readAt: row.readAt,
-        actor: actorsById.get(row.actorUserId) ?? null,
+        actor: row.actorUserId === null ? null : (actorsById.get(row.actorUserId) ?? null),
         target,
       }
     })
@@ -397,6 +689,16 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     >,
     foldersById: ReadonlyMap<string, string>,
     memoriesById: ReadonlyMap<string, string>,
+    existingCommentIds: ReadonlySet<string>,
+    mediaKindById: ReadonlyMap<string, NotificationMediaKind>,
+    familyInvitationsById: ReadonlyMap<
+      string,
+      { status: FamilyInvitationStatusValue; planName: string }
+    >,
+    subscriptionsById: ReadonlyMap<
+      string,
+      { status: SubscriptionStatusValue; planName: string; isOwner: boolean }
+    >,
   ): StoredNotificationTarget {
     switch (row.type) {
       case 'invitation_received': {
@@ -451,6 +753,61 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
           memoryId: row.memoryId,
           memoryTitle: memoriesById.get(row.memoryId) ?? null,
         }
+      case 'memory_commented': {
+        const mediaKind = row.mediaId === null ? null : (mediaKindById.get(row.mediaId) ?? null)
+        const mediaReady = row.mediaId === null || mediaKind !== null
+        return {
+          kind: 'memory_activity',
+          memoryId: row.memoryId,
+          memoryTitle: memoriesById.get(row.memoryId) ?? null,
+          mediaId: row.mediaId,
+          mediaKind,
+          available: existingCommentIds.has(row.commentId) && mediaReady,
+        }
+      }
+      case 'memory_liked': {
+        const mediaKind = row.mediaId === null ? null : (mediaKindById.get(row.mediaId) ?? null)
+        const mediaReady = row.mediaId === null || mediaKind !== null
+        return {
+          kind: 'memory_activity',
+          memoryId: row.memoryId,
+          memoryTitle: memoriesById.get(row.memoryId) ?? null,
+          mediaId: row.mediaId,
+          mediaKind,
+          available: mediaReady,
+        }
+      }
+      case 'family_invitation_received': {
+        const inv = familyInvitationsById.get(row.invitationId)
+        return {
+          kind: 'family_invitation',
+          invitationId: row.invitationId,
+          status: inv?.status ?? 'canceled',
+          planName: inv?.planName ?? 'Familiar',
+        }
+      }
+      case 'family_invitation_accepted':
+      case 'family_member_left': {
+        const sub = subscriptionsById.get(row.subscriptionId)
+        return {
+          kind: 'membership',
+          available: sub?.isOwner === true,
+        }
+      }
+      case 'family_member_removed':
+        return {
+          kind: 'membership',
+          available: true,
+        }
+      case 'subscription_payment_failed': {
+        const sub = subscriptionsById.get(row.subscriptionId)
+        return {
+          kind: 'billing',
+          status: sub?.status ?? 'past_due',
+          planName: sub?.planName ?? 'Familiar',
+          available: sub?.isOwner === true,
+        }
+      }
     }
   }
 }

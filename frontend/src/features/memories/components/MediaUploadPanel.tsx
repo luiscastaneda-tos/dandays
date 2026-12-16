@@ -2,9 +2,11 @@
 
 import { Button } from '@/components/atoms/Button'
 import { AlertIcon, CheckIcon, MicIcon, PhotoIcon, VideoIcon } from '@/components/atoms/icons'
+import { ButtonLink } from '@/components/atoms/Link'
 import { Spinner } from '@/components/atoms/Spinner'
 import { InlineAlert } from '@/components/molecules/InlineAlert'
 import { formatStorageBytes } from '@/lib/format-bytes'
+import { routes } from '@/lib/routes'
 import { memoriesCopy } from '@/features/memories/copy'
 import type {
   UploadQueueItem,
@@ -59,12 +61,12 @@ export function MediaUploadPanel({
             {upload.noSpaceDescription(state.quotaError.usedBytes, state.quotaError.limitBytes)}
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Button size="sm" disabled title={upload.planSoon}>
+            <ButtonLink href={routes.accountPlans} size="sm">
               {upload.upgradePlan}
-            </Button>
-            <Button variant="secondary" size="sm" disabled title={upload.planSoon}>
+            </ButtonLink>
+            <ButtonLink href={routes.accountBilling} variant="secondary" size="sm">
               {upload.viewStorage}
-            </Button>
+            </ButtonLink>
           </div>
         </div>
         <div className="flex justify-end">

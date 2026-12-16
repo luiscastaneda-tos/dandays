@@ -1,7 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { callServerAction } from '@/lib/action-result'
 import {
+  acceptFamilyInvitationFromNotificationAction,
+  declineFamilyInvitationFromNotificationAction,
   declineLinkRequestFromNotificationAction,
   markNotificationReadAction,
 } from '@/features/notifications/actions'
@@ -17,6 +20,7 @@ type UseNotificationActionsOptions = {
   onMarkReadOptimistic: (item: NotificationItem, readAt: string) => void
   onBeforeNavigate?: () => void
   onDeclined?: (linkRequestId: string, readAt: string) => void
+  onFamilyResolved?: (invitationId: string, status: 'accepted' | 'declined', readAt: string) => void
   onDeclineFailed?: () => Promise<void>
 }
 
@@ -57,22 +61,64 @@ export function useNotificationActions(options: UseNotificationActionsOptions) {
   }
 
   async function handleDeclineRequest(linkRequestId: string) {
-    try {
-      const result = await declineLinkRequestFromNotificationAction(linkRequestId)
-      if (!result.ok) {
-        toast.error(result.error.message)
-        if (options.onDeclineFailed !== undefined) {
-          await options.onDeclineFailed()
-        }
-        return
+    const result = await callServerAction(
+      () => declineLinkRequestFromNotificationAction(linkRequestId),
+      toasts.actionError,
+    )
+    if (!result.ok) {
+      toast.error(result.error.message)
+      if (options.onDeclineFailed !== undefined) {
+        await options.onDeclineFailed()
       }
-      options.onDeclined?.(linkRequestId, new Date().toISOString())
-      toast.success(toasts.declined)
-      notifyChanged()
-    } catch {
-      toast.error(toasts.actionError)
+      return
     }
+    options.onDeclined?.(linkRequestId, new Date().toISOString())
+    toast.success(toasts.declined)
+    notifyChanged()
   }
 
-  return { handleSelect, handleAcceptRequest, handleDeclineRequest }
+  async function handleAcceptFamilyInvitation(item: NotificationItem, invitationId: string) {
+    markRead(item)
+    const result = await callServerAction(
+      () => acceptFamilyInvitationFromNotificationAction(invitationId),
+      toasts.actionError,
+    )
+    if (!result.ok) {
+      toast.error(result.error.message)
+      if (options.onDeclineFailed !== undefined) {
+        await options.onDeclineFailed()
+      }
+      return
+    }
+    options.onFamilyResolved?.(invitationId, 'accepted', new Date().toISOString())
+    toast.success(toasts.familyAccepted)
+    notifyChanged()
+    router.refresh()
+  }
+
+  async function handleDeclineFamilyInvitation(item: NotificationItem, invitationId: string) {
+    markRead(item)
+    const result = await callServerAction(
+      () => declineFamilyInvitationFromNotificationAction(invitationId),
+      toasts.actionError,
+    )
+    if (!result.ok) {
+      toast.error(result.error.message)
+      if (options.onDeclineFailed !== undefined) {
+        await options.onDeclineFailed()
+      }
+      return
+    }
+    options.onFamilyResolved?.(invitationId, 'declined', new Date().toISOString())
+    toast.success(toasts.familyDeclined)
+    notifyChanged()
+  }
+
+  return {
+    handleSelect,
+    handleAcceptRequest,
+    handleDeclineRequest,
+    handleAcceptFamilyInvitation,
+    handleDeclineFamilyInvitation,
+  }
 }

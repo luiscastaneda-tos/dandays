@@ -1,6 +1,7 @@
 import type { PrismaClient } from '../../generated/prisma/client'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import type { RouteDefinition } from '../../shared/http/contract/define-route'
+import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
 import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { ReactionsController } from './reactions.controller'
@@ -13,6 +14,7 @@ export interface ReactionsModuleDeps {
   readonly accessResolver: AccessResolver
   readonly avatarsStorage: FileStorage
   readonly identityResolver: ViewerIdentityResolver
+  readonly notifications: NotificationsPublisher
 }
 
 export interface ReactionsModule {
@@ -27,6 +29,7 @@ export function createReactionsModule(deps: ReactionsModuleDeps): ReactionsModul
     deps.accessResolver,
     deps.avatarsStorage,
     deps.identityResolver,
+    deps.notifications,
   )
   const controller = new ReactionsController(service)
   return {

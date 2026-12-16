@@ -36,14 +36,23 @@ export class PrismaEntitlementsProvider implements EntitlementsProvider {
                 limits: { select: { limitKey: true, value: true } },
               },
             },
+            addons: {
+              select: {
+                quantity: true,
+                addon: { select: { limitKey: true, value: true } },
+              },
+            },
           },
         },
       },
     })
-    if (coverage?.subscription.status !== 'active') {
+    if (
+      coverage === null ||
+      (coverage.subscription.status !== 'active' && coverage.subscription.status !== 'past_due')
+    ) {
       return NO_ENTITLEMENTS
     }
-    const { plan } = coverage.subscription
+    const { plan, addons } = coverage.subscription
     const features = new Set<FeatureKey>()
     for (const { featureKey } of plan.features) {
       if (isFeatureKey(featureKey)) {
@@ -54,6 +63,12 @@ export class PrismaEntitlementsProvider implements EntitlementsProvider {
     for (const { limitKey, value } of plan.limits) {
       if (isLimitKey(limitKey)) {
         limits.set(limitKey, Number(value))
+      }
+    }
+    for (const item of addons) {
+      if (isLimitKey(item.addon.limitKey)) {
+        const current = limits.get(item.addon.limitKey) ?? 0
+        limits.set(item.addon.limitKey, current + Number(item.addon.value) * item.quantity)
       }
     }
     return { features, limits }

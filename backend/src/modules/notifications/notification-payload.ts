@@ -32,11 +32,45 @@ export const memoryMediaAddedPayloadSchema = z.object({
   audios: mediaCountSchema,
 })
 
+export const memoryCommentedPayloadSchema = z.object({
+  actorUserId: z.uuid(),
+  memoryId: z.uuid(),
+  commentId: z.uuid(),
+  mediaId: z.uuid().nullable().default(null),
+})
+
+export const memoryLikedPayloadSchema = z.object({
+  actorUserId: z.uuid(),
+  memoryId: z.uuid(),
+  mediaId: z.uuid().nullable().default(null),
+})
+
+export const familyInvitationReceivedPayloadSchema = z.object({
+  actorUserId: z.uuid(),
+  invitationId: z.uuid(),
+})
+
+export const familySubscriptionEventPayloadSchema = z.object({
+  actorUserId: z.uuid(),
+  subscriptionId: z.uuid(),
+})
+
+export const subscriptionPaymentFailedPayloadSchema = z.object({
+  subscriptionId: z.uuid(),
+})
+
 export type InvitationReceivedPayload = z.output<typeof invitationReceivedPayloadSchema>
 export type InvitationAcceptedPayload = z.output<typeof invitationAcceptedPayloadSchema>
 export type FolderSharedPayload = z.output<typeof folderSharedPayloadSchema>
 export type MemorySharedPayload = z.output<typeof memorySharedPayloadSchema>
 export type MemoryMediaAddedPayload = z.output<typeof memoryMediaAddedPayloadSchema>
+export type MemoryCommentedPayload = z.output<typeof memoryCommentedPayloadSchema>
+export type MemoryLikedPayload = z.output<typeof memoryLikedPayloadSchema>
+export type FamilyInvitationReceivedPayload = z.output<typeof familyInvitationReceivedPayloadSchema>
+export type FamilySubscriptionEventPayload = z.output<typeof familySubscriptionEventPayloadSchema>
+export type SubscriptionPaymentFailedPayload = z.output<
+  typeof subscriptionPaymentFailedPayloadSchema
+>
 
 export function addMediaToPayload(
   payload: MemoryMediaAddedPayload,
@@ -57,7 +91,12 @@ export function buildNotificationPayload(
   | InvitationAcceptedPayload
   | FolderSharedPayload
   | MemorySharedPayload
-  | MemoryMediaAddedPayload {
+  | MemoryMediaAddedPayload
+  | MemoryCommentedPayload
+  | MemoryLikedPayload
+  | FamilyInvitationReceivedPayload
+  | FamilySubscriptionEventPayload
+  | SubscriptionPaymentFailedPayload {
   switch (event.type) {
     case 'invitation_received':
       return invitationReceivedPayloadSchema.parse({
@@ -92,5 +131,34 @@ export function buildNotificationPayload(
         },
         event.mediaKind,
       )
+    case 'memory_commented':
+      return memoryCommentedPayloadSchema.parse({
+        actorUserId: event.actorUserId,
+        memoryId: event.memoryId,
+        commentId: event.commentId,
+        mediaId: event.mediaId,
+      })
+    case 'memory_liked':
+      return memoryLikedPayloadSchema.parse({
+        actorUserId: event.actorUserId,
+        memoryId: event.memoryId,
+        mediaId: event.mediaId,
+      })
+    case 'family_invitation_received':
+      return familyInvitationReceivedPayloadSchema.parse({
+        actorUserId: event.actorUserId,
+        invitationId: event.invitationId,
+      })
+    case 'family_invitation_accepted':
+    case 'family_member_removed':
+    case 'family_member_left':
+      return familySubscriptionEventPayloadSchema.parse({
+        actorUserId: event.actorUserId,
+        subscriptionId: event.subscriptionId,
+      })
+    case 'subscription_payment_failed':
+      return subscriptionPaymentFailedPayloadSchema.parse({
+        subscriptionId: event.subscriptionId,
+      })
   }
 }

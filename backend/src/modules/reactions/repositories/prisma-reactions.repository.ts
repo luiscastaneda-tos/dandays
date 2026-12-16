@@ -1,6 +1,10 @@
 import { Prisma, type PrismaClient } from '../../../generated/prisma/client'
-import type { ReactionsRepository } from '../reactions.repository'
-import type { LikeStateResult, ListLikesQuery, StoredListLikesResult } from '../reactions.service'
+import type { ReactionsRepository, ReadyMediaReactionTarget } from '../reactions.repository'
+import type {
+  ListLikesQuery,
+  SetLikeRepositoryResult,
+  StoredListLikesResult,
+} from '../reactions.service'
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
@@ -9,15 +13,30 @@ function isUniqueViolation(error: unknown): boolean {
 export class PrismaReactionsRepository implements ReactionsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findReadyMediaMemoryId(mediaId: string): Promise<string | null> {
+  async findReadyMediaTarget(mediaId: string): Promise<ReadyMediaReactionTarget | null> {
     const found = await this.prisma.media.findFirst({
       where: { id: mediaId, status: 'ready' },
-      select: { memoryId: true },
+      select: { memoryId: true, uploadedByUserId: true },
     })
-    return found?.memoryId ?? null
+    return found === null
+      ? null
+      : { memoryId: found.memoryId, uploadedByUserId: found.uploadedByUserId }
   }
 
-  async setMemoryLike(memoryId: string, userId: string, liked: boolean): Promise<LikeStateResult> {
+  async listAccountMemberIds(accountId: string): Promise<readonly string[]> {
+    const members = await this.prisma.accountMember.findMany({
+      where: { accountId },
+      select: { userId: true },
+    })
+    return members.map((member) => member.userId)
+  }
+
+  async setMemoryLike(
+    memoryId: string,
+    userId: string,
+    liked: boolean,
+  ): Promise<SetLikeRepositoryResult> {
+    let created = false
     if (liked) {
       const existing = await this.prisma.reaction.findFirst({
         where: { memoryId, mediaId: null, userId, kind: 'like' },
@@ -28,6 +47,7 @@ export class PrismaReactionsRepository implements ReactionsRepository {
           await this.prisma.reaction.create({
             data: { memoryId, mediaId: null, userId, kind: 'like' },
           })
+          created = true
         } catch (error) {
           if (!isUniqueViolation(error)) {
             throw error
@@ -42,7 +62,7 @@ export class PrismaReactionsRepository implements ReactionsRepository {
     const likeCount = await this.prisma.reaction.count({
       where: { memoryId, mediaId: null, kind: 'like' },
     })
-    return { likeCount, likedByMe: liked }
+    return { likeCount, likedByMe: liked, created }
   }
 
   async setMediaLike(
@@ -50,7 +70,8 @@ export class PrismaReactionsRepository implements ReactionsRepository {
     mediaId: string,
     userId: string,
     liked: boolean,
-  ): Promise<LikeStateResult> {
+  ): Promise<SetLikeRepositoryResult> {
+    let created = false
     if (liked) {
       const existing = await this.prisma.reaction.findFirst({
         where: { memoryId, mediaId, userId, kind: 'like' },
@@ -61,6 +82,7 @@ export class PrismaReactionsRepository implements ReactionsRepository {
           await this.prisma.reaction.create({
             data: { memoryId, mediaId, userId, kind: 'like' },
           })
+          created = true
         } catch (error) {
           if (!isUniqueViolation(error)) {
             throw error
@@ -75,7 +97,7 @@ export class PrismaReactionsRepository implements ReactionsRepository {
     const likeCount = await this.prisma.reaction.count({
       where: { memoryId, mediaId, kind: 'like' },
     })
-    return { likeCount, likedByMe: liked }
+    return { likeCount, likedByMe: liked, created }
   }
 
   async listLikes(memoryId: string, query: ListLikesQuery): Promise<StoredListLikesResult> {

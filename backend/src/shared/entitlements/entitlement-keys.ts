@@ -1,4 +1,4 @@
-export const FEATURE_KEYS = [] as const
+export const FEATURE_KEYS = ['storage_addons'] as const
 
 export const LIMIT_KEYS = ['storage_bytes', 'accounts'] as const
 

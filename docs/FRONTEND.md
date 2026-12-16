@@ -35,12 +35,12 @@ src/
     atoms/                Avatar, avatar-tone, BrandLogo, Button, Checkbox, Chip, DateInput, IconButton, Input, Label, Link, Radio, Select, Spinner, Switch, Textarea, UnstyledButton, icons
     molecules/            FormField, TextField, DateField, SelectField, SearchInput, PasswordField, PasswordRulesChecklist, SubmitButton, AvatarPicker, AvatarStack, Breadcrumbs, Checklist, ConfirmDialog, DashboardCard, DropdownMenu, FieldError, InlineAlert, Modal, RetryPanel, StatusPanel, StatusTitle, TextDivider, Toast, UnderConstruction
     organisms/            AppShell, CardScreen, CardWithAsideScreen, SplitScreen, ToastViewport
-  features/<dominio>/     account, auth, memories, navigation, notifications, persons, profile (components, hooks, actions, queries, schemas, copy)
+  features/<dominio>/     account, auth, membership, memories, navigation, notifications, persons, profile (components, hooks, actions, queries, schemas, copy)
   hooks/                  hooks compartidos entre features (useFormAction, useDismissibleLayer, usePasswordRules)
   providers/              ToastProvider, ProfileProvider, NotificationsProvider, LinkRequestModalProvider, AuthStateListener, TimezoneSync y AppProviders
   lib/api/                client.ts (openapi-fetch con el token, server-only), auth-guard.ts (requireAuthenticatedApi / redirectOnAuthError), errors.ts (ApiErrorCode tipado desde OpenAPI), me.ts, schema.d.ts (generado)
   lib/supabase/           server.ts, client.ts, proxy.ts, session.ts, storage.ts
-  lib/                    env.ts, routes.ts, action-result.ts, app-copy.ts, app-today.ts, attempt.ts, avatar-upload.ts, brand.ts, format-bytes.ts, format-date.ts, initials.ts, mask-email.ts, password-rules.ts, today.ts
+  lib/                    env.ts, routes.ts, action-result.ts, app-copy.ts, app-today.ts, attempt.ts, avatar-upload.ts, brand.ts, format-bytes.ts, format-date.ts, format-money.ts, initials.ts, mask-email.ts, password-rules.ts, today.ts
   test/                   env.ts, setup-dom.ts, next-redirect.ts
   proxy.ts
 eslint-rules/             no-comments, feature-boundaries, max-use-state (máx. 3 useState por componente/hook), no-raw-controls (prohíbe controles HTML crudos fuera de src/components/) y reducer-in-dedicated-file (obliga a extraer reducers a *.reducer.ts)
@@ -86,7 +86,7 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - **`Toast`** (`components/molecules/Toast.tsx`): recibe `variant: 'success' | 'error' | 'info'`. Se dispara siempre desde `useToast()` (`toast.success`, `toast.error`, `toast.info`).
 - **`StatusPanel`** (`components/molecules/StatusPanel.tsx`, Server Component) + **`StatusTitle`** (`StatusTitle.tsx`, `'use client'` con foco automático al montar): pantallas de confirmación, error o enlace vencido. `StatusIcon` acepta `tone: 'brand' | 'success' | 'warning'`.
 - **`RetryPanel`** (`components/molecules/RetryPanel.tsx`): tarjeta de error recuperable con botón de reintento para secciones cargadas en cliente o Server Components.
-- **`UnderConstruction`** (`components/molecules/UnderConstruction.tsx`): pantalla neutra de sección en construcción basada en `StatusPanel`, reutilizada por `/cuenta/{membresia,ayuda,comentarios}`.
+- **`UnderConstruction`** (`components/molecules/UnderConstruction.tsx`): pantalla neutra de sección en construcción basada en `StatusPanel`, reutilizada por `/cuenta/{ayuda,comentarios}`.
 - **`InlineAlert`** (`components/molecules/InlineAlert.tsx`): aviso fijo dentro de una pantalla (`tone: 'danger' | 'brand'` e ícono opcional, p. ej. `?error=oauth` o `?next=` en login).
 
 ## Helpers y hooks compartidos
@@ -97,7 +97,7 @@ Antes de crear un componente nuevo, revisar esta lista. Si cambia solo el estilo
 - **`requireAuthenticatedApi()` y `redirectOnAuthError(status, errorBody)`** (`lib/api/auth-guard.ts`, `server-only`): guardia centralizada para Server Actions y queries del servidor; redirige a `/auth/signout` en 401/`UNAUTHORIZED` y a `/bienvenida` en `ONBOARDING_REQUIRED`.
 - **`routes`** y **`toSafeRedirectPath(candidate, fallback)`** (`lib/routes.ts`): mapa único de rutas y sanitización contra open redirect (bloquea dominios externos, backslashes, caracteres de control y `/auth/signout`).
 - **`appCopy`** (`lib/app-copy.ts`): nombre de la app y mensajes genéricos compartidos (`checkFields`, `unexpected`, pantalla de error).
-- **`formatStorageBytes`** (`lib/format-bytes.ts`), **`maskEmail`** (`lib/mask-email.ts`), **`calendarTodayIn` / `resolveTimeZone` / `getAppToday`** (`lib/today.ts`, `lib/app-today.ts`, lee cookie `dandays_tz` sincronizada por `TimezoneSync` con fallback `America/Mexico_City`) y **`formatBirthdayShort`, `formatBirthdayFull`, `formatAddedDate`, `formatMemberSince`** (`lib/format-date.ts`): formatos y fechas de calendario en español sin desplazamiento por zona horaria; el correo se enmascara siempre en el servidor.
+- **`formatStorageBytes`, `formatStorageGb`** (`lib/format-bytes.ts`), **`formatMoney`** (`lib/format-money.ts`), **`maskEmail`** (`lib/mask-email.ts`), **`calendarTodayIn` / `resolveTimeZone` / `getAppToday`** (`lib/today.ts`, `lib/app-today.ts`, lee cookie `dandays_tz` sincronizada por `TimezoneSync` con fallback `America/Mexico_City`) y **`formatBirthdayShort`, `formatBirthdayFull`, `formatAddedDate`, `formatMemberSince`, `formatLongDate`** (`lib/format-date.ts`): formatos y fechas de calendario en español sin desplazamiento por zona horaria; el correo se enmascara siempre en el servidor.
 - **`uploadPreparedAvatar`, `resizeAvatarIfNeeded`, `createAvatarUploadSchema`, `hasSelectedFile`** (`lib/avatar-upload.ts`): flujo compartido de avatares para `/bienvenida` y `/personas`. Reduce imágenes mayores a 512×512 en el navegador (WebP/JPEG), valida tipo y peso (máx. 5 MB), pide el ticket al endpoint correspondiente y sube con `uploadFileToSignedUrl`.
 - **`uploadFileToSignedUrl(bucket, path, token, file)`** (`lib/supabase/storage.ts`): sube archivos desde el navegador a Supabase Storage con URL firmada sin acoplar las features al SDK.
 - **`createSupabaseServerClient()`** y **`createEphemeralSupabaseClient()`** (`lib/supabase/server.ts`): el primero llama `await io()` de `next/cache` antes de leer `cookies()` para ser compatible con `cacheComponents` + `partialPrefetching` en Next 16.5; el segundo verifica credenciales sin persistir cookies (cambio de contraseña).

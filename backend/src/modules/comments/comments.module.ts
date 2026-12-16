@@ -1,6 +1,7 @@
 import type { PrismaClient } from '../../generated/prisma/client'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import type { RouteDefinition } from '../../shared/http/contract/define-route'
+import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
 import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { CommentsController } from './comments.controller'
@@ -14,6 +15,7 @@ export interface CommentsModuleDeps {
   readonly avatarsStorage: FileStorage
   readonly memoriesStorage: FileStorage
   readonly identityResolver: ViewerIdentityResolver
+  readonly notifications: NotificationsPublisher
 }
 
 export interface CommentsModule {
@@ -29,6 +31,7 @@ export function createCommentsModule(deps: CommentsModuleDeps): CommentsModule {
     deps.avatarsStorage,
     deps.memoriesStorage,
     deps.identityResolver,
+    deps.notifications,
   )
   const controller = new CommentsController(service)
   return {

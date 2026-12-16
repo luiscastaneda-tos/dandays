@@ -22,9 +22,26 @@ enum AccountRole {
 
 enum SubscriptionStatus {
   active
+  past_due
   canceled
 
   @@map("subscription_status")
+}
+
+enum BillingInterval {
+  month
+  year
+
+  @@map("billing_interval")
+}
+
+enum FamilyInvitationStatus {
+  pending
+  accepted
+  declined
+  canceled
+
+  @@map("family_invitation_status")
 }
 
 enum MediaKind {
@@ -71,6 +88,13 @@ enum NotificationType {
   memory_shared
   memory_collaboration_invited
   memory_media_added
+  memory_commented
+  memory_liked
+  family_invitation_received
+  family_invitation_accepted
+  family_member_removed
+  family_member_left
+  subscription_payment_failed
 
   @@map("notification_type")
 }
@@ -94,17 +118,19 @@ model User {
   createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  memberships          AccountMember[]
-  createdMemories      Memory[]            @relation("MemoryCreatedBy")
-  uploadedMedia        Media[]             @relation("MediaUploadedBy")
-  linkedPersons        Person[]            @relation("PersonLinkedUser")
-  comments             Comment[]
-  reactions            Reaction[]
-  grantedAccess        AccessGrant[]       @relation("AccessGrantGrantedBy")
-  sentLinkRequests     PersonLinkRequest[] @relation("LinkRequestFromUser")
-  receivedLinkRequests PersonLinkRequest[] @relation("LinkRequestToUser")
-  sentEmailInvitations EmailInvitation[]   @relation("EmailInvitationFromUser")
-  notifications        Notification[]
+  memberships               AccountMember[]
+  createdMemories           Memory[]            @relation("MemoryCreatedBy")
+  uploadedMedia             Media[]             @relation("MediaUploadedBy")
+  linkedPersons             Person[]            @relation("PersonLinkedUser")
+  comments                  Comment[]
+  reactions                 Reaction[]
+  grantedAccess             AccessGrant[]       @relation("AccessGrantGrantedBy")
+  sentLinkRequests          PersonLinkRequest[] @relation("LinkRequestFromUser")
+  receivedLinkRequests      PersonLinkRequest[] @relation("LinkRequestToUser")
+  sentFamilyInvitations     FamilyInvitation[]  @relation("FamilyInvitationFromUser")
+  receivedFamilyInvitations FamilyInvitation[]  @relation("FamilyInvitationToUser")
+  sentEmailInvitations      EmailInvitation[]   @relation("EmailInvitationFromUser")
+  notifications             Notification[]
 
   @@index([emailHash])
   @@map("users")
@@ -155,6 +181,7 @@ model Plan {
 
   limits        PlanLimit[]
   features      PlanFeature[]
+  prices        Price[]
   subscriptions Subscription[]
 
   @@map("plans")
@@ -185,20 +212,103 @@ model PlanFeature {
 }
 
 model Subscription {
-  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  planId         String             @map("plan_id") @db.Uuid
-  ownerAccountId String             @map("owner_account_id") @db.Uuid
-  status         SubscriptionStatus @default(active)
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  planId               String             @map("plan_id") @db.Uuid
+  ownerAccountId       String             @map("owner_account_id") @db.Uuid
+  status               SubscriptionStatus @default(active)
+  billingInterval      BillingInterval?   @map("billing_interval")
+  currentPeriodStart   DateTime?          @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd     DateTime?          @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  stripeCustomerId     String?            @map("stripe_customer_id")
+  stripeSubscriptionId String?            @unique @map("stripe_subscription_id")
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  plan         Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
-  ownerAccount Account               @relation(fields: [ownerAccountId], references: [id], onDelete: Restrict)
-  accounts     SubscriptionAccount[]
+  plan              Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  ownerAccount      Account               @relation(fields: [ownerAccountId], references: [id], onDelete: Restrict)
+  accounts          SubscriptionAccount[]
+  addons            SubscriptionAddon[]
+  familyInvitations FamilyInvitation[]
 
   @@index([planId])
   @@index([ownerAccountId])
+  @@index([stripeCustomerId])
   @@map("subscriptions")
+}
+
+model Addon {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String   @unique
+  name      String
+  limitKey  String   @map("limit_key")
+  value     BigInt
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  prices             Price[]
+  subscriptionAddons SubscriptionAddon[]
+
+  @@map("addons")
+}
+
+model Price {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  planId        String?         @map("plan_id") @db.Uuid
+  addonId       String?         @map("addon_id") @db.Uuid
+  interval      BillingInterval
+  amountCents   Int             @map("amount_cents")
+  currency      String          @default("mxn") @db.Char(3)
+  stripePriceId String?         @unique @map("stripe_price_id")
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plan  Plan?  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  addon Addon? @relation(fields: [addonId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+  @@index([addonId])
+  @@map("prices")
+}
+
+model SubscriptionAddon {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subscriptionId           String   @map("subscription_id") @db.Uuid
+  addonId                  String   @map("addon_id") @db.Uuid
+  quantity                 Int
+  cancelAtPeriodEnd        Boolean  @default(false) @map("cancel_at_period_end")
+  stripeSubscriptionItemId String?  @unique @map("stripe_subscription_item_id")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  addon        Addon        @relation(fields: [addonId], references: [id], onDelete: Restrict)
+
+  @@unique([subscriptionId, addonId])
+  @@index([addonId])
+  @@map("subscription_addons")
+}
+
+model FamilyInvitation {
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subscriptionId String                 @map("subscription_id") @db.Uuid
+  fromUserId     String                 @map("from_user_id") @db.Uuid
+  toUserId       String                 @map("to_user_id") @db.Uuid
+  status         FamilyInvitationStatus @default(pending)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  fromUser     User         @relation("FamilyInvitationFromUser", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser       User         @relation("FamilyInvitationToUser", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@map("family_invitations")
 }
 
 model SubscriptionAccount {
@@ -478,4 +588,11 @@ model Notification {
 
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("notifications")
+}
+
+model StripeEvent {
+  id          String   @id
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@map("stripe_events")
 }

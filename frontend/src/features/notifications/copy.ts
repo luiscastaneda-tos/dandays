@@ -45,6 +45,25 @@ export const notificationsCopy = {
     memorySharedWithTitle: (title: string) => ` te compartió el recuerdo «${title}».`,
     memoryCollabWithTitle: (title: string) => ` te invitó a colaborar en «${title}».`,
     mediaAddedWithTitle: (media: string, title: string) => ` agregó ${media} a «${title}».`,
+    commentedMemory: (title: string) => ` comentó en «${title}».`,
+    commentedMedia: (mediaLabel: string, title: string) =>
+      ` comentó en ${mediaLabel} de «${title}».`,
+    likedMemory: (title: string) => ` le dio me gusta a «${title}».`,
+    likedMedia: (mediaLabel: string, title: string) =>
+      ` le dio me gusta a ${mediaLabel} de «${title}».`,
+    activityMediaLabel: {
+      photo: 'una foto',
+      video: 'un video',
+      audio: 'un audio',
+    },
+    familyInvitationReceived: (planName: string) =>
+      ` te invitó a su plan ${planName}. Compartirían el espacio y cada quien conserva su cuenta.`,
+    familyInvitationAccepted: ' aceptó tu invitación y ya está en tu plan Familiar.',
+    familyMemberLeft: ' salió de tu plan Familiar. Su lugar quedó libre.',
+    familyMemberRemoved:
+      ' te quitó de su plan Familiar. Pasaste al plan Gratis; tus recuerdos siguen aquí.',
+    billingPaymentFailed: (planName: string) =>
+      `No pudimos cobrar tu plan ${planName}. Actualiza tu tarjeta para no perderlo.`,
     mediaUnits: {
       photo: ['una foto', 'fotos'],
       video: ['un video', 'videos'],
@@ -80,6 +99,11 @@ export const notificationsCopy = {
   toasts: {
     declined: 'Solicitud rechazada.',
     notPending: 'Esta solicitud ya no está disponible.',
+    familyAccepted: 'Ya estás en el plan Familiar.',
+    familyDeclined: 'Rechazaste la invitación.',
+    familyNotPending: 'Esta invitación ya no está disponible.',
+    familyBlockedPaidPlan: 'Primero cancela tu plan actual desde Membresía para aceptar.',
+    familyBlockedOtherFamily: 'Primero sal de tu plan Familiar actual desde Membresía.',
     actionError: 'No pudimos completar esta acción. Intenta de nuevo.',
   },
 } as const

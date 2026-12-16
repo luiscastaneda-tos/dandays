@@ -54,4 +54,46 @@ describe('PrismaEntitlementsProvider', () => {
       },
     })
   })
+
+  it('adds subscription addons to plan limits and keeps access on past_due while revoking canceled', async () => {
+    const findUnique = vi
+      .fn()
+      .mockResolvedValueOnce({
+        subscription: {
+          status: 'past_due',
+          plan: {
+            features: [{ featureKey: 'storage_addons' }],
+            limits: [
+              { limitKey: 'storage_bytes', value: 100_000n },
+              { limitKey: 'accounts', value: 4n },
+            ],
+          },
+          addons: [{ quantity: 2, addon: { limitKey: 'storage_bytes', value: 50_000n } }],
+        },
+      })
+      .mockResolvedValueOnce({
+        subscription: {
+          status: 'canceled',
+          plan: {
+            features: [{ featureKey: 'storage_addons' }],
+            limits: [{ limitKey: 'storage_bytes', value: 100_000n }],
+          },
+          addons: [],
+        },
+      })
+    const prisma = {
+      subscriptionAccount: { findUnique, count: vi.fn() },
+      media: { aggregate: vi.fn() },
+    } as unknown as PrismaClient
+
+    const provider = new PrismaEntitlementsProvider(prisma)
+    const pastDue = await provider.getEntitlements('account-1')
+    expect(pastDue.features.has('storage_addons')).toBe(true)
+    expect(pastDue.limits.get('storage_bytes')).toBe(200_000)
+    expect(pastDue.limits.get('accounts')).toBe(4)
+
+    const canceled = await provider.getEntitlements('account-1')
+    expect(canceled.features.size).toBe(0)
+    expect(canceled.limits.size).toBe(0)
+  })
 })

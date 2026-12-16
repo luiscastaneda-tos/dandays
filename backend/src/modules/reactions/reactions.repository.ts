@@ -1,13 +1,23 @@
-import type { LikeStateResult, ListLikesQuery, StoredListLikesResult } from './reactions.service'
+import type {
+  ListLikesQuery,
+  SetLikeRepositoryResult,
+  StoredListLikesResult,
+} from './reactions.service'
+
+export interface ReadyMediaReactionTarget {
+  readonly memoryId: string
+  readonly uploadedByUserId: string
+}
 
 export interface ReactionsRepository {
-  findReadyMediaMemoryId(mediaId: string): Promise<string | null>
-  setMemoryLike(memoryId: string, userId: string, liked: boolean): Promise<LikeStateResult>
+  findReadyMediaTarget(mediaId: string): Promise<ReadyMediaReactionTarget | null>
+  listAccountMemberIds(accountId: string): Promise<readonly string[]>
+  setMemoryLike(memoryId: string, userId: string, liked: boolean): Promise<SetLikeRepositoryResult>
   setMediaLike(
     memoryId: string,
     mediaId: string,
     userId: string,
     liked: boolean,
-  ): Promise<LikeStateResult>
+  ): Promise<SetLikeRepositoryResult>
   listLikes(memoryId: string, query: ListLikesQuery): Promise<StoredListLikesResult>
 }

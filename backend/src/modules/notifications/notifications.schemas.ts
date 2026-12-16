@@ -54,6 +54,27 @@ const notificationTargetSchema = z.discriminatedUnion('kind', [
     audios: z.number().int().nonnegative(),
   }),
   z.object({
+    kind: z.literal('memory_activity'),
+    memoryId: z.uuid(),
+    memoryTitle: z.string().meta({ example: 'Viaje a Oaxaca' }),
+    mediaId: z.uuid().nullable(),
+    mediaKind: z.enum(['photo', 'video', 'audio']).nullable(),
+  }),
+  z.object({
+    kind: z.literal('family_invitation'),
+    invitationId: z.uuid(),
+    status: z.enum(['pending', 'accepted', 'declined', 'canceled']),
+    planName: z.string().meta({ example: 'Familiar' }),
+  }),
+  z.object({
+    kind: z.literal('membership'),
+  }),
+  z.object({
+    kind: z.literal('billing'),
+    status: z.enum(['active', 'past_due', 'canceled']),
+    planName: z.string().meta({ example: 'Familiar' }),
+  }),
+  z.object({
     kind: z.literal('unavailable'),
   }),
 ])
@@ -67,6 +88,13 @@ export const notificationItemSchema = z.object({
     'memory_shared',
     'memory_collaboration_invited',
     'memory_media_added',
+    'memory_commented',
+    'memory_liked',
+    'family_invitation_received',
+    'family_invitation_accepted',
+    'family_member_removed',
+    'family_member_left',
+    'subscription_payment_failed',
   ]),
   createdAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),

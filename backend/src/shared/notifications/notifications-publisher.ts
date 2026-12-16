@@ -37,6 +37,50 @@ export type NotificationEvent =
       readonly memoryId: string
       readonly mediaKind: 'photo' | 'video' | 'audio'
     }
+  | {
+      readonly type: 'memory_commented'
+      readonly userId: string
+      readonly actorUserId: string
+      readonly memoryId: string
+      readonly commentId: string
+      readonly mediaId: string | null
+    }
+  | {
+      readonly type: 'memory_liked'
+      readonly userId: string
+      readonly actorUserId: string
+      readonly memoryId: string
+      readonly mediaId: string | null
+    }
+  | {
+      readonly type: 'family_invitation_received'
+      readonly userId: string
+      readonly actorUserId: string
+      readonly invitationId: string
+    }
+  | {
+      readonly type: 'family_invitation_accepted'
+      readonly userId: string
+      readonly actorUserId: string
+      readonly subscriptionId: string
+    }
+  | {
+      readonly type: 'family_member_removed'
+      readonly userId: string
+      readonly actorUserId: string
+      readonly subscriptionId: string
+    }
+  | {
+      readonly type: 'family_member_left'
+      readonly userId: string
+      readonly actorUserId: string
+      readonly subscriptionId: string
+    }
+  | {
+      readonly type: 'subscription_payment_failed'
+      readonly userId: string
+      readonly subscriptionId: string
+    }
 
 export interface NotificationsPublisher {
   publish(event: NotificationEvent): Promise<void>

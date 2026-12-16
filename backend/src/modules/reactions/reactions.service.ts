@@ -1,5 +1,10 @@
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
+import { logger, serializeError } from '../../shared/logger/logger'
+import {
+  NOOP_NOTIFICATIONS_PUBLISHER,
+  type NotificationsPublisher,
+} from '../../shared/notifications/notifications-publisher'
 import {
   applyViewerOverride,
   EMPTY_VIEWER_IDENTITY_RESOLVER,
@@ -16,6 +21,10 @@ export const LIKES_MAX_LIMIT = 50
 export interface LikeStateResult {
   readonly likeCount: number
   readonly likedByMe: boolean
+}
+
+export interface SetLikeRepositoryResult extends LikeStateResult {
+  readonly created: boolean
 }
 
 export interface ListLikesQuery {
@@ -57,6 +66,7 @@ export class ReactionsService {
     private readonly accessResolver: AccessResolver,
     private readonly avatars: FileStorage,
     private readonly identityResolver: ViewerIdentityResolver = EMPTY_VIEWER_IDENTITY_RESOLVER,
+    private readonly notifications: NotificationsPublisher = NOOP_NOTIFICATIONS_PUBLISHER,
   ) {}
 
   async setMemoryLike(userId: string, memoryId: string, liked: boolean): Promise<LikeStateResult> {
@@ -64,19 +74,39 @@ export class ReactionsService {
     if (access === null) {
       throw new AppError('NOT_FOUND', { resource: 'memory' })
     }
-    return await this.repository.setMemoryLike(memoryId, userId, liked)
+    const result = await this.repository.setMemoryLike(memoryId, userId, liked)
+    if (liked && result.created) {
+      await this.notifyRecipients({
+        accountId: access.accountId,
+        actorUserId: userId,
+        memoryId,
+        mediaId: null,
+        mediaUploaderUserId: null,
+      })
+    }
+    return { likeCount: result.likeCount, likedByMe: result.likedByMe }
   }
 
   async setMediaLike(userId: string, mediaId: string, liked: boolean): Promise<LikeStateResult> {
-    const memoryId = await this.repository.findReadyMediaMemoryId(mediaId)
-    if (memoryId === null) {
+    const target = await this.repository.findReadyMediaTarget(mediaId)
+    if (target === null) {
       throw new AppError('NOT_FOUND', { resource: 'media' })
     }
-    const access = await this.accessResolver.resolveMemory(userId, memoryId)
+    const access = await this.accessResolver.resolveMemory(userId, target.memoryId)
     if (access === null) {
       throw new AppError('NOT_FOUND', { resource: 'media' })
     }
-    return await this.repository.setMediaLike(memoryId, mediaId, userId, liked)
+    const result = await this.repository.setMediaLike(target.memoryId, mediaId, userId, liked)
+    if (liked && result.created) {
+      await this.notifyRecipients({
+        accountId: access.accountId,
+        actorUserId: userId,
+        memoryId: target.memoryId,
+        mediaId,
+        mediaUploaderUserId: target.uploadedByUserId,
+      })
+    }
+    return { likeCount: result.likeCount, likedByMe: result.likedByMe }
   }
 
   async listLikes(
@@ -90,8 +120,8 @@ export class ReactionsService {
       throw new AppError('NOT_FOUND', { resource: 'memory' })
     }
     if (query.mediaId !== undefined) {
-      const ownerMemoryId = await this.repository.findReadyMediaMemoryId(query.mediaId)
-      if (ownerMemoryId !== memoryId) {
+      const target = await this.repository.findReadyMediaTarget(query.mediaId)
+      if (target?.memoryId !== memoryId) {
         throw new AppError('NOT_FOUND', { resource: 'media' })
       }
     }
@@ -129,6 +159,50 @@ export class ReactionsService {
         }
       }),
       nextCursor: result.nextCursor,
+    }
+  }
+
+  private async notifyRecipients(params: {
+    readonly accountId: string
+    readonly actorUserId: string
+    readonly memoryId: string
+    readonly mediaId: string | null
+    readonly mediaUploaderUserId: string | null
+  }): Promise<void> {
+    try {
+      const memberIds = await this.repository.listAccountMemberIds(params.accountId)
+      const recipients = new Set<string>(memberIds)
+      if (
+        params.mediaUploaderUserId !== null &&
+        params.mediaUploaderUserId !== params.actorUserId &&
+        !recipients.has(params.mediaUploaderUserId)
+      ) {
+        const uploaderAccess = await this.accessResolver.resolveMemory(
+          params.mediaUploaderUserId,
+          params.memoryId,
+        )
+        if (uploaderAccess !== null) {
+          recipients.add(params.mediaUploaderUserId)
+        }
+      }
+      recipients.delete(params.actorUserId)
+      await Promise.all(
+        [...recipients].map((recipientId) =>
+          this.notifications.publish({
+            type: 'memory_liked',
+            userId: recipientId,
+            actorUserId: params.actorUserId,
+            memoryId: params.memoryId,
+            mediaId: params.mediaId,
+          }),
+        ),
+      )
+    } catch (error: unknown) {
+      logger.warn('Failed to notify memory recipients about new like', {
+        memoryId: params.memoryId,
+        mediaId: params.mediaId,
+        error: serializeError(error),
+      })
     }
   }
 }

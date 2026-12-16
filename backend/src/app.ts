@@ -8,8 +8,10 @@ import { PrismaEntitlementsProvider } from './infra/prisma-entitlements-provider
 import { PrismaViewerIdentityResolver } from './infra/prisma-viewer-identity-resolver'
 import { getPrisma } from './infra/prisma'
 import { ResendEmailSender } from './infra/resend-email-sender'
+import { StripePaymentGateway } from './infra/stripe-payment-gateway'
 import { getSupabaseClient, SupabaseFileStorage } from './infra/supabase-file-storage'
 import { createAccessModule } from './modules/access/access.module'
+import { createBillingModule } from './modules/billing/billing.module'
 import { createCommentsModule } from './modules/comments/comments.module'
 import { createEmailInvitationsModule } from './modules/email-invitations/email-invitations.module'
 import { createFoldersModule } from './modules/folders/folders.module'
@@ -17,6 +19,7 @@ import { createHealthModule } from './modules/health/health.module'
 import { createLinkRequestsModule } from './modules/link-requests/link-requests.module'
 import { createMeModule } from './modules/me/me.module'
 import { createMediaModule } from './modules/media/media.module'
+import { createMembershipModule } from './modules/membership/membership.module'
 import { createMemoriesModule } from './modules/memories/memories.module'
 import { createNotificationsModule } from './modules/notifications/notifications.module'
 import { createPersonsModule } from './modules/persons/persons.module'
@@ -26,6 +29,7 @@ import { createSharedModule } from './modules/shared/shared.module'
 import { createTagsModule } from './modules/tags/tags.module'
 import { createUsersModule } from './modules/users/users.module'
 import { createRequireAccount } from './shared/auth/account-context'
+import { UNCONFIGURED_PAYMENT_GATEWAY, type PaymentGateway } from './shared/billing/payment-gateway'
 import { createEmailHasher } from './shared/crypto/email-hash'
 import { PlanEntitlements } from './shared/entitlements/plan-entitlements'
 import { errorHandler, notFoundHandler } from './shared/errors/error-handler'
@@ -49,6 +53,10 @@ const memoriesStorage = new SupabaseFileStorage(supabaseClient, MEMORIES_BUCKET)
 const emailHasher = createEmailHasher(env.EMAIL_HASH_SECRET)
 const emailSender = new ResendEmailSender(env.RESEND_API_KEY, env.EMAIL_FROM)
 const appUrl = env.APP_URL ?? env.CORS_ORIGINS[0] ?? 'http://localhost:3000'
+const paymentGateway: PaymentGateway =
+  env.STRIPE_SECRET_KEY !== undefined
+    ? new StripePaymentGateway(env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET)
+    : UNCONFIGURED_PAYMENT_GATEWAY
 
 const health = createHealthModule()
 const me = createMeModule({ prisma, avatars, plan, emailHasher })
@@ -97,12 +105,14 @@ const comments = createCommentsModule({
   avatarsStorage: avatars,
   memoriesStorage,
   identityResolver,
+  notifications: notifications.publisher,
 })
 const reactions = createReactionsModule({
   prisma,
   accessResolver,
   avatarsStorage: avatars,
   identityResolver,
+  notifications: notifications.publisher,
 })
 const access = createAccessModule({
   prisma,
@@ -122,6 +132,19 @@ const search = createSearchModule({
   avatarsStorage: avatars,
   identityResolver,
 })
+const membership = createMembershipModule({
+  prisma,
+  avatarsStorage: avatars,
+  identityResolver,
+  notifications: notifications.publisher,
+  gateway: paymentGateway,
+})
+const billing = createBillingModule({
+  prisma,
+  gateway: paymentGateway,
+  appUrl,
+  notifications: notifications.publisher,
+})
 
 const apiRoutes: readonly RouteDefinition[] = [
   ...health.routes,
@@ -140,6 +163,8 @@ const apiRoutes: readonly RouteDefinition[] = [
   ...access.routes,
   ...shared.routes,
   ...search.routes,
+  ...membership.routes,
+  ...billing.routes,
 ]
 
 export const openApiDocument = buildOpenApiDocument(apiRoutes, API_BASE_PATH)
@@ -150,6 +175,19 @@ const app = express()
 
 app.disable('x-powered-by')
 app.use(requestId)
+app.post(
+  `${API_BASE_PATH}/billing/webhook`,
+  express.raw({ type: 'application/json' }),
+  (req, res, next) => {
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from('')
+    void billing.service
+      .handleWebhook(rawBody, req.header('stripe-signature'))
+      .then(() => {
+        res.status(200).json({ received: true })
+      })
+      .catch(next)
+  },
+)
 app.use(cors({ origin: env.CORS_ORIGINS, exposedHeaders: [REQUEST_ID_HEADER] }))
 app.use(express.json())
 
