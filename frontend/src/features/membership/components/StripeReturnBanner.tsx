@@ -18,21 +18,20 @@ type StripeReturnMode = 'checkout_ready' | 'checkout_canceled' | 'addon_confirm'
 
 type StripeReturnBannerProps = {
   mode: StripeReturnMode
-  initialPlanKey: string
   initialExtraBytes: number
 }
 
-export function StripeReturnBanner({
-  mode,
-  initialPlanKey,
-  initialExtraBytes,
-}: StripeReturnBannerProps) {
+export function StripeReturnBanner({ mode, initialExtraBytes }: StripeReturnBannerProps) {
   const router = useRouter()
   const toast = useToast()
   const copy = membershipCopy.stripeReturn
+  const [baselineExtraBytes] = useState(initialExtraBytes)
   const [pollState, setPollState] = useState<'polling' | 'timeout' | 'done'>('polling')
 
   useEffect(() => {
+    if (pollState !== 'polling') {
+      return
+    }
     if (mode !== 'checkout_ready' && mode !== 'addon_confirm') {
       return
     }
@@ -48,14 +47,13 @@ export function StripeReturnBanner({
         return
       }
       if (result.ok) {
-        const planChanged =
-          mode === 'checkout_ready' &&
-          result.data.plan.key !== 'free' &&
-          (result.data.plan.key !== initialPlanKey || initialPlanKey !== 'free')
-        const addonChanged =
-          mode === 'addon_confirm' && result.data.storage.extraBytes > initialExtraBytes
-
-        if (planChanged || addonChanged) {
+        const confirmed =
+          mode === 'checkout_ready'
+            ? result.data.plan.key !== 'free'
+            : result.data.storage.extraBytes > baselineExtraBytes
+        if (confirmed) {
+          active = false
+          window.clearInterval(timer)
           setPollState('done')
           toast.success(
             mode === 'checkout_ready'
@@ -68,27 +66,22 @@ export function StripeReturnBanner({
         }
       }
       if (Date.now() - startedAt >= POLL_TIMEOUT_MS) {
+        active = false
+        window.clearInterval(timer)
         setPollState('timeout')
       }
     }
 
-    void checkOnce()
     const timer = window.setInterval(() => {
-      if (Date.now() - startedAt >= POLL_TIMEOUT_MS) {
-        window.clearInterval(timer)
-        if (active) {
-          setPollState('timeout')
-        }
-        return
-      }
       void checkOnce()
     }, POLL_INTERVAL_MS)
+    void checkOnce()
 
     return () => {
       active = false
       window.clearInterval(timer)
     }
-  }, [mode, initialPlanKey, initialExtraBytes, router, toast, copy])
+  }, [mode, pollState, baselineExtraBytes, router, toast, copy])
 
   if (mode === null || pollState === 'done') {
     return null

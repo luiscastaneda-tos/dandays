@@ -13,9 +13,10 @@ import { personsCopy } from '@/features/persons/copy'
 import {
   createPersonFormState,
   personFormReducer,
+  type PersonFormTextField,
 } from '@/features/persons/hooks/personForm.reducer'
 import { personAvatarUploadMessages, sortTags } from '@/features/persons/schemas'
-import type { PersonItem, TagItem } from '@/features/persons/types'
+import type { PersonItem, PersonLifeStatus, TagItem } from '@/features/persons/types'
 import { useToast } from '@/providers/ToastProvider'
 
 type UsePersonFormArgs = {
@@ -74,6 +75,9 @@ export function usePersonForm({ mode, person, onSaved, onDeleted, onClose }: Use
             nickname: state.nickname,
             relationship: state.relationship,
             birthday: state.birthday,
+            lifeStatus: state.lifeStatus,
+            phone: state.phone,
+            email: state.email,
             ...(uploadedAvatarPath !== undefined ? { avatarPath: uploadedAvatarPath } : {}),
             tagIds: state.tagIds,
           })
@@ -81,6 +85,9 @@ export function usePersonForm({ mode, person, onSaved, onDeleted, onClose }: Use
             nickname: state.nickname,
             relationship: state.relationship,
             birthday: state.birthday,
+            lifeStatus: state.lifeStatus,
+            phone: state.phone,
+            email: state.email,
             avatarPath: uploadedAvatarPath ?? null,
             tagIds: state.tagIds,
           })
@@ -136,8 +143,9 @@ export function usePersonForm({ mode, person, onSaved, onDeleted, onClose }: Use
       const extra = state.addedTags.filter((tag) => !seen.has(tag.id))
       return sortTags([...serverTags, ...extra])
     },
-    setField: (field: 'nickname' | 'relationship' | 'birthday', value: string) =>
+    setField: (field: PersonFormTextField, value: string) =>
       dispatch({ type: 'set-field', field, value }),
+    setLifeStatus: (value: PersonLifeStatus) => dispatch({ type: 'set-life-status', value }),
     setTagIds: (tagIds: string[]) => dispatch({ type: 'set-tags', tagIds }),
     registerCreatedTag: (tag: TagItem) => dispatch({ type: 'add-tag', tag }),
     setFile: (file: File | null) => dispatch({ type: 'set-file', file }),

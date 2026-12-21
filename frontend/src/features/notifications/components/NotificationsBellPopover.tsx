@@ -33,7 +33,7 @@ export function NotificationsBellPopover() {
   const loadLatest = useCallback(async () => {
     dispatch({ type: 'load_start' })
     try {
-      const result = await listNotificationsAction({ filter: 'all', limit: 5 })
+      const result = await listNotificationsAction({ filter: 'unread', limit: 5 })
       if (!result.ok) {
         dispatch({ type: 'load_error' })
         return
@@ -78,7 +78,7 @@ export function NotificationsBellPopover() {
   })
 
   async function handleMarkAllRead() {
-    dispatch({ type: 'mark_all_read', readAt: new Date().toISOString() })
+    dispatch({ type: 'clear_unread' })
     setUnreadCount(0)
     try {
       const result = await markAllNotificationsReadAction()

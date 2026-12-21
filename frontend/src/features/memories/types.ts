@@ -20,6 +20,8 @@ export type MemoryYearItem = MemoryYearsData['items'][number]
 export type MemoryDetail =
   paths['/api/v1/memories/{memoryId}']['get']['responses'][200]['content']['application/json']
 export type MemoryCardAccessSummary = NonNullable<MemorySummary['access']>
+export type MemoryEmotion = NonNullable<MemoryDetail['emotion']>
+
 export type MemoryDetailAccessSummary = NonNullable<MemoryDetail['access']>
 export type FolderAccessSummary = NonNullable<FolderDetail['access']>
 
@@ -100,3 +102,8 @@ export type SearchResponseData =
 export type SearchFolderItem = SearchResponseData['folders']['items'][number]
 export type SearchMemoryItem = SearchResponseData['memories']['items'][number]
 export type SearchMatch = NonNullable<SearchMemoryItem['match']>
+
+export type MemoryPublicLinkResponse =
+  paths['/api/v1/memories/{memoryId}/public-link']['get']['responses'][200]['content']['application/json']
+export type MemoryPublicLink = NonNullable<MemoryPublicLinkResponse['link']>
+export type PublicLinkAccessMode = MemoryPublicLink['accessMode']

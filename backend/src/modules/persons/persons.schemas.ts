@@ -5,7 +5,10 @@ import {
   avatarUploadSchema,
 } from '../../shared/storage/avatar.schemas'
 import {
+  PERSON_EMAIL_MAX_LENGTH,
+  PERSON_LIFE_STATUSES,
   PERSON_NICKNAME_MAX_LENGTH,
+  PERSON_PHONE_MAX_LENGTH,
   PERSON_RELATIONSHIP_MAX_LENGTH,
   PERSON_TAGS_MAX_COUNT,
   PERSONS_DEFAULT_LIMIT,
@@ -39,6 +42,31 @@ const birthdaySchema = z.iso
   .date('Use YYYY-MM-DD format.')
   .meta({ description: 'Optional birthday (YYYY-MM-DD).', example: '1995-04-18' })
 
+const lifeStatusSchema = z.enum(PERSON_LIFE_STATUSES).meta({
+  description: 'Whether the person is alive, deceased or not stated.',
+  example: 'unknown',
+})
+
+const phoneSchema = z
+  .string()
+  .trim()
+  .max(PERSON_PHONE_MAX_LENGTH, `Use at most ${String(PERSON_PHONE_MAX_LENGTH)} characters.`)
+  .refine((value) => value === '' || /^\+?[\d\s().-]{7,}$/.test(value), {
+    error: 'Use a valid phone or WhatsApp number.',
+  })
+  .transform((value) => (value === '' ? null : value))
+  .meta({ description: 'Optional phone or WhatsApp number.', example: '+52 55 1234 5678' })
+
+const emailSchema = z
+  .string()
+  .trim()
+  .max(PERSON_EMAIL_MAX_LENGTH, `Use at most ${String(PERSON_EMAIL_MAX_LENGTH)} characters.`)
+  .refine((value) => value === '' || z.email().safeParse(value).success, {
+    error: 'Use a valid email address.',
+  })
+  .transform((value) => (value === '' ? null : value.toLowerCase()))
+  .meta({ description: 'Optional contact email.', example: 'ana@correo.com' })
+
 const tagIdsSchema = z
   .array(z.uuid())
   .max(PERSON_TAGS_MAX_COUNT, `Assign at most ${String(PERSON_TAGS_MAX_COUNT)} tags.`)
@@ -71,6 +99,9 @@ export const personSchema = z
     nickname: z.string().nullable().meta({ example: 'Ana de la prepa' }),
     relationship: z.string().nullable().meta({ example: 'Prima' }),
     birthday: z.iso.date().nullable().meta({ example: '1995-04-18' }),
+    lifeStatus: lifeStatusSchema,
+    phone: z.string().nullable().meta({ example: '+52 55 1234 5678' }),
+    email: z.string().nullable().meta({ example: 'ana@correo.com' }),
     displayName: z.string().meta({ example: 'Ana de la prepa' }),
     avatarUrl: z.url().nullable(),
     hasCustomAvatar: z.boolean(),
@@ -169,6 +200,9 @@ export const createPersonBodySchema = z.object({
   nickname: nicknameSchema,
   relationship: relationshipSchema.nullable().optional(),
   birthday: birthdaySchema.nullable().optional(),
+  lifeStatus: lifeStatusSchema.optional(),
+  phone: phoneSchema.nullable().optional(),
+  email: emailSchema.nullable().optional(),
   avatarPath: avatarPathSchema,
   tagIds: tagIdsSchema.optional(),
 })
@@ -177,6 +211,9 @@ export const updatePersonBodySchema = z.object({
   nickname: nicknameSchema.nullable().optional(),
   relationship: relationshipSchema.nullable().optional(),
   birthday: birthdaySchema.nullable().optional(),
+  lifeStatus: lifeStatusSchema.optional(),
+  phone: phoneSchema.nullable().optional(),
+  email: emailSchema.nullable().optional(),
   avatarPath: avatarPathSchema,
   tagIds: tagIdsSchema.optional(),
 })

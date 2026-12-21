@@ -216,4 +216,19 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ['src/features/**/*.{ts,tsx}', 'src/app/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/PersonsNetworkCanvas.tsx', '**/CoverArt.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...restrictedSyntaxRules,
+        {
+          selector: 'JSXOpeningElement[name.name="svg"]',
+          message:
+            'Los íconos SVG deben vivir en src/components/atoms/icons.tsx; impórtalos desde @/components/atoms/icons en lugar de declarar <svg> en features/ o app/.',
+        },
+      ],
+    },
+  },
 ])

@@ -13,10 +13,15 @@ import { selectUpcomingBirthdays } from './upcoming-birthdays'
 
 export const PERSON_NICKNAME_MAX_LENGTH = 50
 export const PERSON_RELATIONSHIP_MAX_LENGTH = 50
+export const PERSON_PHONE_MAX_LENGTH = 30
+export const PERSON_EMAIL_MAX_LENGTH = 254
+export const PERSON_LIFE_STATUSES = ['unknown', 'alive', 'deceased'] as const
 export const PERSON_TAGS_MAX_COUNT = 20
 export const PERSONS_DEFAULT_LIMIT = 50
 export const PERSONS_MAX_LIMIT = 100
 export const PERSONS_GRAPH_MAX_NODES = 150
+
+export type PersonLifeStatus = (typeof PERSON_LIFE_STATUSES)[number]
 
 export interface PersonTagSummary {
   readonly id: string
@@ -52,6 +57,9 @@ export interface StoredPerson {
   readonly nickname: string | null
   readonly relationship: string | null
   readonly birthday: string | null
+  readonly lifeStatus: PersonLifeStatus
+  readonly phone: string | null
+  readonly email: string | null
   readonly avatarPath: string | null
   readonly linkedUser: StoredLinkedUser | null
   readonly pendingLink: PendingLinkSummary | null
@@ -65,6 +73,9 @@ export interface Person {
   readonly nickname: string | null
   readonly relationship: string | null
   readonly birthday: string | null
+  readonly lifeStatus: PersonLifeStatus
+  readonly phone: string | null
+  readonly email: string | null
   readonly displayName: string
   readonly avatarUrl: string | null
   readonly hasCustomAvatar: boolean
@@ -118,6 +129,9 @@ export interface CreatePersonInput {
   readonly nickname: string
   readonly relationship: string | null
   readonly birthday: string | null
+  readonly lifeStatus: PersonLifeStatus
+  readonly phone: string | null
+  readonly email: string | null
   readonly avatarPath: string | null
   readonly tagIds: readonly string[]
 }
@@ -126,6 +140,9 @@ export interface UpdatePersonInput {
   readonly nickname?: string | null | undefined
   readonly relationship?: string | null | undefined
   readonly birthday?: string | null | undefined
+  readonly lifeStatus?: PersonLifeStatus | undefined
+  readonly phone?: string | null | undefined
+  readonly email?: string | null | undefined
   readonly avatarPath?: string | null | undefined
   readonly tagIds?: readonly string[] | undefined
 }
@@ -230,6 +247,9 @@ function toPerson(stored: StoredPerson, signedUrls: ReadonlyMap<string, string>)
     nickname: stored.nickname,
     relationship: stored.relationship,
     birthday: stored.birthday,
+    lifeStatus: stored.lifeStatus,
+    phone: stored.phone,
+    email: stored.email,
     displayName,
     avatarUrl: customAvatarUrl ?? linkedAvatarUrl,
     hasCustomAvatar: stored.avatarPath !== null,

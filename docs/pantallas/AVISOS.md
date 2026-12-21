@@ -24,7 +24,8 @@ El código de avisos vive en `features/notifications`. El diálogo de aceptar vi
 
 ## Desplegable (escritorio)
 
-- Muestra los últimos 5 (`GET /notifications?limit=5`).
+- Muestra solo los **no leídos**, hasta 5 (`GET /notifications?filter=unread&limit=5`). La pantalla `/avisos` sigue mostrando todos.
+- «Marcar todo como leído» vacía la lista del desplegable y deja el estado «Estás al día».
 - Arriba: «Avisos» y «Marcar todo como leído».
 - Abajo: «Ver todos los avisos», que lleva a `/avisos`.
 - Cada aviso tiene el `Avatar` del actor, el texto, el tiempo relativo («Hace 5 min») y un punto morado si no está leído.

@@ -59,6 +59,25 @@ enum MediaStatus {
   @@map("media_status")
 }
 
+enum PersonLifeStatus {
+  unknown
+  alive
+  deceased
+
+  @@map("person_life_status")
+}
+
+enum MemoryEmotion {
+  happy
+  sad
+  angry
+  nostalgic
+  grateful
+  excited
+
+  @@map("memory_emotion")
+}
+
 enum ReactionKind {
   like
 
@@ -81,6 +100,13 @@ enum LinkRequestStatus {
   @@map("link_request_status")
 }
 
+enum MemoryPublicLinkAccessMode {
+  view_only
+  contribute
+
+  @@map("memory_public_link_access_mode")
+}
+
 enum NotificationType {
   invitation_received
   invitation_accepted
@@ -95,6 +121,9 @@ enum NotificationType {
   family_member_removed
   family_member_left
   subscription_payment_failed
+  subscription_started
+  subscription_cancel_scheduled
+  subscription_ended
 
   @@map("notification_type")
 }
@@ -130,6 +159,7 @@ model User {
   sentFamilyInvitations     FamilyInvitation[]  @relation("FamilyInvitationFromUser")
   receivedFamilyInvitations FamilyInvitation[]  @relation("FamilyInvitationToUser")
   sentEmailInvitations      EmailInvitation[]   @relation("EmailInvitationFromUser")
+  createdPublicLinks        MemoryPublicLink[]  @relation("PublicLinkCreatedBy")
   notifications             Notification[]
 
   @@index([emailHash])
@@ -355,6 +385,7 @@ model Memory {
   description     String?   @db.Text
   happenedAt      DateTime? @map("happened_at") @db.Date
   place           String?   @db.VarChar(200)
+  emotion         MemoryEmotion?
   extra           Json?     @db.JsonB
   coverMediaId    String?   @map("cover_media_id") @db.Uuid
   createdByUserId String    @map("created_by_user_id") @db.Uuid
@@ -369,6 +400,7 @@ model Memory {
   comments     Comment[]
   reactions    Reaction[]
   accessGrants AccessGrant[]
+  publicLinks  MemoryPublicLink[]
 
   @@unique([id, accountId])
   @@index([accountId])
@@ -378,6 +410,22 @@ model Memory {
   @@index([accountId, happenedAt(sort: Desc)])
   @@index([createdByUserId])
   @@map("memories")
+}
+
+model MemoryPublicLink {
+  id              String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memoryId        String                     @map("memory_id") @db.Uuid
+  token           String                     @unique @db.VarChar(32)
+  accessMode      MemoryPublicLinkAccessMode @default(view_only) @map("access_mode")
+  revokedAt       DateTime?                  @map("revoked_at") @db.Timestamptz(6)
+  createdByUserId String                     @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  memory    Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  createdBy User   @relation("PublicLinkCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([memoryId])
+  @@map("memory_public_links")
 }
 
 model Media {
@@ -410,6 +458,9 @@ model Person {
   nickname     String?
   relationship String?
   birthday     DateTime? @db.Date
+  lifeStatus   PersonLifeStatus @default(unknown) @map("life_status")
+  phone        String?   @db.VarChar(30)
+  email        String?   @db.VarChar(254)
   avatarPath   String?   @map("avatar_path")
   linkedUserId String?   @map("linked_user_id") @db.Uuid
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)

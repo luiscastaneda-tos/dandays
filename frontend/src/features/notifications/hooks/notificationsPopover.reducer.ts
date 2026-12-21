@@ -14,7 +14,7 @@ export type NotificationsPopoverAction =
   | { type: 'load_success'; items: NotificationItem[] }
   | { type: 'load_error' }
   | { type: 'mark_read'; id: string; readAt: string }
-  | { type: 'mark_all_read'; readAt: string }
+  | { type: 'clear_unread' }
   | { type: 'mark_declined'; linkRequestId: string; readAt: string }
   | {
       type: 'mark_family_resolved'
@@ -52,13 +52,8 @@ export function notificationsPopoverReducer(
           item.id === action.id && item.readAt === null ? { ...item, readAt: action.readAt } : item,
         ),
       }
-    case 'mark_all_read':
-      return {
-        ...state,
-        items: state.items.map((item) =>
-          item.readAt === null ? { ...item, readAt: action.readAt } : item,
-        ),
-      }
+    case 'clear_unread':
+      return { ...state, items: [] }
     case 'mark_declined':
       return {
         ...state,

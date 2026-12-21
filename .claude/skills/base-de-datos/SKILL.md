@@ -14,7 +14,7 @@ description: Cómo está modelada y cómo se modifica la base de datos de Danday
 ## Ideas clave del modelo
 
 - **Todo el contenido pertenece a una cuenta**, nunca directo a un usuario. Hoy cada cuenta es personal (un usuario, rol `owner`).
-- **Persona ≠ usuario.** Una persona es el registro que una cuenta hace de alguien (apodo, foto, parentesco, etiquetas). Puede vincularse a un usuario real (`linked_user_id`) cuando este acepta una solicitud de vínculo (`person_link_requests`). Al aceptar, quien acepta elige si vincula a una persona sin cuenta que ya tenía o si crea una persona nueva ya vinculada (o confirma si ya la tenía vinculada).
+- **Persona ≠ usuario.** Una persona es el registro que una cuenta hace de alguien (apodo, foto, parentesco, etiquetas, `life_status` con default `unknown`, `phone` y `email` opcionales y privados de la cuenta). Puede vincularse a un usuario real (`linked_user_id`) cuando este acepta una solicitud de vínculo (`person_link_requests`). Al aceptar, quien acepta elige si vincula a una persona sin cuenta que ya tenía o si crea una persona nueva ya vinculada (o confirma si ya la tenía vinculada).
 - **Los permisos se dan a personas o etiquetas**, sobre carpetas o recuerdos. Vincularse no da acceso a nada; solo los `access_grants` dan acceso.
 - **Herencia**: los permisos de carpeta se heredan y siempre son nivel `comment`. `contribute` solo se da directo en un recuerdo. `inherits_access = false` corta la herencia.
 - **Almacenamiento**: no hay contador; se calcula sumando `media.size_bytes` (status `ready` y `pending`) de los recuerdos de cada cuenta. Siempre se cobra a la cuenta dueña del recuerdo.

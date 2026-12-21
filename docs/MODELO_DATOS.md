@@ -136,6 +136,7 @@ erDiagram
         text description
         date happened_at
         varchar place "opcional, max 200"
+        enum emotion "opcional: happy, sad, angry, nostalgic, grateful, excited"
         jsonb extra
         uuid cover_media_id FK "null = auto; mismo recuerdo"
         uuid created_by_user_id FK
@@ -155,6 +156,9 @@ erDiagram
         string nickname "obligatorio si no esta vinculada"
         string relationship "opcional: tia, mama"
         date birthday "opcional"
+        enum life_status "unknown (default), alive, deceased"
+        varchar phone "opcional, max 30"
+        varchar email "opcional, max 254"
         string avatar_path "opcional"
         uuid linked_user_id FK "null = sin cuenta"
     }

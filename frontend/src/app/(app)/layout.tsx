@@ -12,9 +12,11 @@ import { getUnreadNotificationsCountAction } from '@/features/notifications/acti
 import { MobileNotificationsBellLink } from '@/features/notifications/components/MobileNotificationsBellLink'
 import { NotificationsBellPopover } from '@/features/notifications/components/NotificationsBellPopover'
 import { GlobalAcceptLinkRequestDialog } from '@/features/persons/components/GlobalAcceptLinkRequestDialog'
+import { GlobalCreatePersonDialog } from '@/features/persons/components/GlobalCreatePersonDialog'
 import { ProfileGate } from '@/features/profile/components/ProfileGate'
 import { LinkRequestModalProvider } from '@/providers/LinkRequestModalProvider'
 import { NotificationsProvider } from '@/providers/NotificationsProvider'
+import { PersonQuickCreateProvider } from '@/providers/PersonQuickCreateProvider'
 import { TimezoneSync } from '@/providers/TimezoneSync'
 
 async function ProtectedShell({ children }: { children: ReactNode }) {
@@ -25,16 +27,18 @@ async function ProtectedShell({ children }: { children: ReactNode }) {
     <ProfileGate>
       <NotificationsProvider fetchUnreadCount={getUnreadNotificationsCountAction}>
         <LinkRequestModalProvider>
-          <AppNavigationShell
-            initialSidebarPref={initialSidebarPref}
-            signOutSlot={<SignOutMenuItem />}
-            notificationsDesktopSlot={<NotificationsBellPopover />}
-            notificationsMobileSlot={<MobileNotificationsBellLink />}
-          >
-            {children}
-          </AppNavigationShell>
-          <GlobalAcceptLinkRequestDialog />
-          <TimezoneSync />
+          <PersonQuickCreateProvider dialog={<GlobalCreatePersonDialog />}>
+            <AppNavigationShell
+              initialSidebarPref={initialSidebarPref}
+              signOutSlot={<SignOutMenuItem />}
+              notificationsDesktopSlot={<NotificationsBellPopover />}
+              notificationsMobileSlot={<MobileNotificationsBellLink />}
+            >
+              {children}
+            </AppNavigationShell>
+            <GlobalAcceptLinkRequestDialog />
+            <TimezoneSync />
+          </PersonQuickCreateProvider>
         </LinkRequestModalProvider>
       </NotificationsProvider>
     </ProfileGate>

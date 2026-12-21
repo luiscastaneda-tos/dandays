@@ -221,6 +221,7 @@ export class MemoriesPresenter {
       description: stored.description,
       happenedAt: stored.happenedAt,
       place: stored.place,
+      emotion: stored.emotion,
       folder:
         !isOwner && breadcrumbs.length === 0 ? { id: stored.folder.id, name: null } : stored.folder,
       breadcrumbs,

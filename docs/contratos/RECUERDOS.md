@@ -227,6 +227,7 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
   - `description`: hasta 5000 caracteres; vacío se guarda como `null`.
   - `happenedAt`: fecha sin hora, no futura.
   - `place`: texto de hasta 200 caracteres.
+  - `emotion`: cómo se sintió quien lo sube: `happy`, `sad`, `angry`, `nostalgic`, `grateful` o `excited` (`null` = sin emoción). También se cambia con `PATCH /memories/:memoryId` y lo devuelve el detalle.
   - `mentionPersonIds`: hasta 50.
 - `folderId` debe ser una rama de mi cuenta.
 - `mentionPersonIds` deben ser personas de la cuenta dueña del recuerdo. Si no, `VALIDATION_ERROR` con el campo.

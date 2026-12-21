@@ -9,7 +9,7 @@ Conceptos del negocio y sus reglas confirmadas. Lo que aún no está decidido vi
 | **Carpeta** (rama) | Contenedor jerárquico de recuerdos y otras carpetas. Ej.: Futbol › Familia › Águilas Rojas. |
 | **Recuerdo** | Similar a un post o evento: tiene fotos, audios o videos, y en él se comenta y reacciona. |
 | **Aportación** | Foto, audio o video que alguien sube a un recuerdo. |
-| **Persona** | Alguien que el usuario registra para sus recuerdos (apodo, parentesco, etiquetas, foto de perfil). **No necesita cuenta.** |
+| **Persona** | Alguien que el usuario registra para sus recuerdos (apodo, parentesco, etiquetas, foto de perfil, estado vital, teléfono o WhatsApp y correo). **No necesita cuenta.** Estado vital, teléfono y correo son privados de la cuenta: nunca se muestran a otra cuenta ni al usuario vinculado y no se usan para enviar correos. Las personas con estado «Falleció» no aparecen en «Próximos cumpleaños». |
 | **Etiqueta** | Clasificación de mi relación con una persona (amigo, futbol, fes aragon). Una persona puede tener varias. |
 | **Mención** | Indicar qué personas aparecen en una aportación. **No da acceso.** |
 | **Cuenta** | Dueña del contenido. Hoy solo existe la personal (un usuario, rol owner); la empresarial con varios administradores llegará después. |
@@ -58,7 +58,8 @@ Conceptos del negocio y sus reglas confirmadas. Lo que aún no está decidido vi
 ## Notificaciones
 
 - Tabla global por **usuario** (`notifications`), nunca por cuenta ni acoplada a un solo módulo.
-- Solo dentro de la app. El correo se usa únicamente para invitaciones a unirse (`email_invitations`).
+- Solo dentro de la app. El único correo que envía Dandays es la invitación a unirse (`email_invitations`); el correo de contacto de una Persona es un dato privado de la cuenta y nunca se usa para enviar nada.
+- La campana (desplegable) muestra solo los avisos no leídos; `/avisos` muestra todos.
 - El frontend consulta el conteo de no leídos cada 5 minutos y al volver a la pestaña.
 
 ## Membresías

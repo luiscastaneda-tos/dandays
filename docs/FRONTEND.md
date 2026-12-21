@@ -11,7 +11,7 @@ Next.js 16 con App Router, React 19, TypeScript, Tailwind 4 y Vitest 5, en `fron
 | Formularios | Server Actions + `useActionState` + Zod (a través de `useFormAction` y `parseFormData`). Sin librería de formularios. |
 | Componentes | Atomic Design: `atoms`, `molecules`, `organisms`. Las plantillas son los `layout.tsx`. Variantes visuales siempre como prop de unión cerrada (`variant`, `size`, `tone`), nunca un componente distinto por color/estilo. |
 | Lógica | En hooks. `useReducer` (máximo 3 `useState` vigilado por ESLint) con estado, acciones y función pura en su propio archivo `*.reducer.ts` separado del hook y del componente. |
-| Estado global | Un contexto por responsabilidad, siempre con `value` memoizado (`useMemo`): `ToastProvider` (errores y avisos), `ProfileProvider` (perfil de la app, solo dentro de `(app)`), `NotificationsProvider` (conteo/polling de avisos) y `LinkRequestModalProvider` (modal global de aceptar solicitud). `AuthStateListener` no es contexto: solo escucha los cambios de sesión. |
+| Estado global | Un contexto por responsabilidad, siempre con `value` memoizado (`useMemo`): `ToastProvider` (errores y avisos), `ProfileProvider` (perfil de la app, solo dentro de `(app)`), `NotificationsProvider` (conteo/polling de avisos) `LinkRequestModalProvider` (modal global de aceptar solicitud) y `PersonQuickCreateProvider` (abre el diálogo global «Agregar persona», `GlobalCreatePersonDialog`, desde otras features como el selector de menciones del recuerdo). `AuthStateListener` no es contexto: solo escucha los cambios de sesión. |
 | Backend | `openapi-fetch` tipado con `src/lib/api/schema.d.ts`, generado desde `backend/openapi.json` con `npm run api:types`. Solo se llama desde el servidor. |
 | Estilos | Solo Tailwind. Los colores y fuentes del diseño viven como tokens en `globals.css` (`@theme`). |
 | Testing | Vitest 5 (`vitest.config.mts`) con dos proyectos: `unit` (`*.test.ts` en `node`) y `ui` (`*.test.tsx` en `jsdom` + Testing Library). |
@@ -37,7 +37,7 @@ src/
     organisms/            AppShell, CardScreen, CardWithAsideScreen, SplitScreen, ToastViewport
   features/<dominio>/     account, auth, membership, memories, navigation, notifications, persons, profile (components, hooks, actions, queries, schemas, copy)
   hooks/                  hooks compartidos entre features (useFormAction, useDismissibleLayer, usePasswordRules)
-  providers/              ToastProvider, ProfileProvider, NotificationsProvider, LinkRequestModalProvider, AuthStateListener, TimezoneSync y AppProviders
+  providers/              ToastProvider, ProfileProvider, NotificationsProvider, LinkRequestModalProvider, PersonQuickCreateProvider, AuthStateListener, TimezoneSync y AppProviders
   lib/api/                client.ts (openapi-fetch con el token, server-only), auth-guard.ts (requireAuthenticatedApi / redirectOnAuthError), errors.ts (ApiErrorCode tipado desde OpenAPI), me.ts, schema.d.ts (generado)
   lib/supabase/           server.ts, client.ts, proxy.ts, session.ts, storage.ts
   lib/                    env.ts, routes.ts, action-result.ts, app-copy.ts, app-today.ts, attempt.ts, avatar-upload.ts, brand.ts, format-bytes.ts, format-date.ts, format-money.ts, initials.ts, mask-email.ts, password-rules.ts, today.ts

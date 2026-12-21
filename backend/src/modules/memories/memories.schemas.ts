@@ -3,6 +3,7 @@ import {
   MEMORIES_DEFAULT_LIMIT,
   MEMORIES_MAX_LIMIT,
   MEMORY_DESCRIPTION_MAX_LENGTH,
+  MEMORY_EMOTIONS,
   MEMORY_MENTIONS_MAX_COUNT,
   MEMORY_PLACE_MAX_LENGTH,
   MEMORY_TITLE_MAX_LENGTH,
@@ -23,6 +24,11 @@ const optionalText = (max: number) =>
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional()
+
+const emotionSchema = z.enum(MEMORY_EMOTIONS).meta({
+  description: 'How the author felt about this memory.',
+  example: 'happy',
+})
 
 const happenedAtSchema = z.iso.date('Use YYYY-MM-DD format.').nullable().optional()
 
@@ -73,6 +79,7 @@ export const createMemoryBodySchema = z.object({
   description: optionalText(MEMORY_DESCRIPTION_MAX_LENGTH),
   happenedAt: happenedAtSchema,
   place: optionalText(MEMORY_PLACE_MAX_LENGTH),
+  emotion: emotionSchema.nullable().optional(),
   mentionPersonIds: z.array(z.uuid()).max(MEMORY_MENTIONS_MAX_COUNT).optional(),
 })
 
@@ -83,6 +90,7 @@ export const updateMemoryBodySchema = z
     description: optionalText(MEMORY_DESCRIPTION_MAX_LENGTH),
     happenedAt: happenedAtSchema,
     place: optionalText(MEMORY_PLACE_MAX_LENGTH),
+    emotion: emotionSchema.nullable().optional(),
   })
   .refine(
     (data) =>
@@ -90,7 +98,8 @@ export const updateMemoryBodySchema = z
       data.title !== undefined ||
       data.description !== undefined ||
       data.happenedAt !== undefined ||
-      data.place !== undefined,
+      data.place !== undefined ||
+      data.emotion !== undefined,
     { error: 'Send at least one field to update.' },
   )
 
@@ -214,6 +223,7 @@ export const memoryDetailSchema = z.object({
   description: z.string().nullable(),
   happenedAt: z.iso.date().nullable(),
   place: z.string().nullable(),
+  emotion: emotionSchema.nullable(),
   folder: z.object({ id: z.uuid(), name: z.string().nullable() }),
   breadcrumbs: z.array(z.object({ id: z.uuid(), name: z.string() })),
   owner: z.object({

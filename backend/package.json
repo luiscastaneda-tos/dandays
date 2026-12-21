@@ -10,6 +10,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "openapi:generate": "tsx scripts/generate-openapi.ts",
     "postinstall": "prisma generate"
   },

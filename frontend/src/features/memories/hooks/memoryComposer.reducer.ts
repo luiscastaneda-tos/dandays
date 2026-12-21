@@ -1,8 +1,8 @@
 import type { FieldErrors } from '@/lib/action-result'
 import type { MediaKind } from '@/features/memories/media-validation'
-import type { MemoryDetail, PersonChoice } from '@/features/memories/types'
+import type { MemoryDetail, MemoryEmotion, PersonChoice } from '@/features/memories/types'
 
-export type ComposerPanel = 'folder' | 'date' | 'place' | 'persons' | null
+export type ComposerPanel = 'folder' | 'date' | 'place' | 'persons' | 'emotion' | null
 
 export type SelectedComposerFile = {
   id: string
@@ -18,6 +18,7 @@ export type MemoryComposerState = {
   description: string
   happenedAt: string
   place: string
+  emotion: MemoryEmotion | null
   mentions: PersonChoice[]
   files: SelectedComposerFile[]
   openPanel: ComposerPanel
@@ -33,7 +34,9 @@ export type MemoryComposerAction =
   | { type: 'set_description'; value: string }
   | { type: 'set_happened_at'; value: string }
   | { type: 'set_place'; value: string }
+  | { type: 'set_emotion'; value: MemoryEmotion | null }
   | { type: 'toggle_mention'; person: PersonChoice }
+  | { type: 'add_mention'; person: PersonChoice }
   | { type: 'clear_mentions' }
   | { type: 'add_files'; items: SelectedComposerFile[] }
   | { type: 'remove_file'; id: string }
@@ -54,6 +57,7 @@ export function createInitialComposerState(init: {
       description: init.memory.description ?? '',
       happenedAt: init.memory.happenedAt ?? '',
       place: init.memory.place ?? '',
+      emotion: init.memory.emotion,
       mentions: (init.memory.mentions ?? []).map((mention) => ({
         id: mention.personId,
         displayName: mention.displayName,
@@ -73,6 +77,7 @@ export function createInitialComposerState(init: {
     description: '',
     happenedAt: '',
     place: '',
+    emotion: null,
     mentions: [],
     files: [],
     openPanel: null,
@@ -119,6 +124,12 @@ export function memoryComposerReducer(
         place: action.value,
         fieldErrors: { ...state.fieldErrors, place: undefined },
       }
+    case 'set_emotion':
+      return {
+        ...state,
+        emotion: action.value,
+        openPanel: state.openPanel === 'emotion' ? null : state.openPanel,
+      }
     case 'toggle_mention': {
       const exists = state.mentions.some((item) => item.id === action.person.id)
       return {
@@ -128,6 +139,10 @@ export function memoryComposerReducer(
           : [...state.mentions, action.person],
       }
     }
+    case 'add_mention':
+      return state.mentions.some((item) => item.id === action.person.id)
+        ? state
+        : { ...state, mentions: [...state.mentions, action.person] }
     case 'clear_mentions':
       return { ...state, mentions: [] }
     case 'add_files':

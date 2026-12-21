@@ -20,6 +20,7 @@ import {
 import type {
   AccountFilter,
   PersonItem,
+  PersonLifeStatus,
   PersonMemoriesData,
   PersonMemoriesFilter,
   PersonsListData,
@@ -77,6 +78,9 @@ export async function createPersonAction(input: {
   nickname: string
   relationship: string
   birthday: string
+  lifeStatus: PersonLifeStatus
+  phone: string
+  email: string
   avatarPath: string | null
   tagIds: string[]
 }): Promise<ActionResult<PersonItem>> {
@@ -105,6 +109,9 @@ export async function updatePersonAction(
     nickname?: string
     relationship?: string
     birthday?: string
+    lifeStatus?: PersonLifeStatus
+    phone?: string
+    email?: string
     avatarPath?: string | null
     tagIds?: string[]
   },

@@ -20,6 +20,9 @@ describe('persons schemas', () => {
       nickname: '  Firulais  ',
       relationship: '  Mascota ',
       birthday: '2021-05-10',
+      lifeStatus: 'alive',
+      phone: ' +52 55 1234 5678 ',
+      email: ' ana@correo.com ',
       avatarPath: null,
       tagIds: [],
     })
@@ -29,6 +32,9 @@ describe('persons schemas', () => {
         nickname: 'Firulais',
         relationship: 'Mascota',
         birthday: '2021-05-10',
+        lifeStatus: 'alive',
+        phone: '+52 55 1234 5678',
+        email: 'ana@correo.com',
         avatarPath: null,
         tagIds: [],
       })
@@ -38,6 +44,9 @@ describe('persons schemas', () => {
       nickname: 'Lupita',
       relationship: '   ',
       birthday: '',
+      lifeStatus: 'unknown',
+      phone: '',
+      email: '',
       avatarPath: null,
       tagIds: [],
     })
@@ -45,13 +54,30 @@ describe('persons schemas', () => {
     if (emptyOptionals.success) {
       expect(emptyOptionals.data.relationship).toBeNull()
       expect(emptyOptionals.data.birthday).toBeNull()
+      expect(emptyOptionals.data.phone).toBeNull()
+      expect(emptyOptionals.data.email).toBeNull()
     }
+
+    const invalidContact = createPersonInputSchema.safeParse({
+      nickname: 'Lupita',
+      relationship: '',
+      birthday: '',
+      lifeStatus: 'unknown',
+      phone: 'llámame',
+      email: 'ana@',
+      avatarPath: null,
+      tagIds: [],
+    })
+    expect(invalidContact.success).toBe(false)
 
     expect(
       createPersonInputSchema.safeParse({
         nickname: '   ',
         relationship: '',
         birthday: '',
+        lifeStatus: 'unknown',
+        phone: '',
+        email: '',
         avatarPath: null,
         tagIds: [],
       }).success,

@@ -81,6 +81,21 @@ export type NotificationEvent =
       readonly userId: string
       readonly subscriptionId: string
     }
+  | {
+      readonly type: 'subscription_started'
+      readonly userId: string
+      readonly subscriptionId: string
+    }
+  | {
+      readonly type: 'subscription_cancel_scheduled'
+      readonly userId: string
+      readonly subscriptionId: string
+    }
+  | {
+      readonly type: 'subscription_ended'
+      readonly userId: string
+      readonly subscriptionId: string
+    }
 
 export interface NotificationsPublisher {
   publish(event: NotificationEvent): Promise<void>

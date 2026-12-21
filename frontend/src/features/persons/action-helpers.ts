@@ -7,6 +7,8 @@ const messageByApiField: Partial<Record<string, { field: string; message: string
   nickname: { field: 'nickname', message: validation.nicknameRequired },
   relationship: { field: 'relationship', message: validation.relationshipTooLong },
   birthday: { field: 'birthday', message: validation.birthdayInvalid },
+  phone: { field: 'phone', message: validation.phoneInvalid },
+  email: { field: 'email', message: validation.emailInvalid },
   avatarPath: { field: 'avatar', message: validation.avatarInvalid },
   name: { field: 'name', message: validation.tagTooLong },
 }

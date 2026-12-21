@@ -81,20 +81,43 @@ describe('proxy route protection', () => {
     expect(await proxy(requestFor(routes.newPassword))).toBe(authedResponse)
   })
 
-  it('redirects anonymous visitors of home to plain login without next', async () => {
+  it('rewrites anonymous visitors of home to /landing preserving cookies and passes authenticated users through', async () => {
+    const anonResponse = NextResponse.next()
+    anonResponse.cookies.set('sb-anon', 'cookie-val', { httpOnly: true, path: '/' })
     refreshSessionMock.mockResolvedValueOnce({
-      response: NextResponse.next(),
+      response: anonResponse,
       isAuthenticated: false,
     })
     const anon = await proxy(requestFor('/'))
-    expect(anon.headers.get('location')).toBe('http://localhost:3000/entrar')
+    expect(anon.headers.get('location')).toBeNull()
+    expect(anon.headers.get('x-middleware-rewrite')).toBe('http://localhost:3000/landing')
+    expect(anon.cookies.get('sb-anon')?.value).toBe('cookie-val')
 
     const authedResponse = NextResponse.next()
     refreshSessionMock.mockResolvedValueOnce({ response: authedResponse, isAuthenticated: true })
     expect(await proxy(requestFor('/'))).toBe(authedResponse)
   })
 
-  it.each(['/bienvenida', '/recuerdos/123?foto=abc', '/auth'])(
+  it('allows anonymous visitors of /landing and redirects authenticated users to home', async () => {
+    const anonResponse = NextResponse.next()
+    refreshSessionMock.mockResolvedValueOnce({
+      response: anonResponse,
+      isAuthenticated: false,
+    })
+    expect(await proxy(requestFor('/landing'))).toBe(anonResponse)
+
+    const authResponse = NextResponse.next()
+    authResponse.cookies.set('sb-session', 'refreshed', { httpOnly: true, path: '/' })
+    refreshSessionMock.mockResolvedValueOnce({
+      response: authResponse,
+      isAuthenticated: true,
+    })
+    const authed = await proxy(requestFor('/landing'))
+    expect(authed.headers.get('location')).toBe('http://localhost:3000/')
+    expect(authed.cookies.get('sb-session')?.value).toBe('refreshed')
+  })
+
+  it.each(['/personas', '/bienvenida', '/recuerdos/123?foto=abc', '/auth'])(
     'protects route %s by redirecting anonymous users to login with ?next=',
     async (path) => {
       refreshSessionMock.mockResolvedValueOnce({

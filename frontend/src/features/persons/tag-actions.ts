@@ -28,6 +28,19 @@ function mapTagMutationError(errorBody: unknown): ActionResult<never> {
   return failure(appCopy.errors.unexpected)
 }
 
+export async function listTagsAction(): Promise<ActionResult<TagItem[]>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() => api.GET('/api/v1/tags'))
+  if (result === null) {
+    return failure(appCopy.errors.unexpected)
+  }
+  if (result.data === undefined) {
+    redirectOnAuthError(result.response.status, result.error)
+    return failure(appCopy.errors.unexpected)
+  }
+  return success(result.data.items)
+}
+
 export async function createTagAction(name: string): Promise<ActionResult<TagItem>> {
   const parsed = tagNameSchema.safeParse(name)
   if (!parsed.success) {

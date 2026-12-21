@@ -157,6 +157,9 @@ export function buildNotificationPayload(
         subscriptionId: event.subscriptionId,
       })
     case 'subscription_payment_failed':
+    case 'subscription_started':
+    case 'subscription_cancel_scheduled':
+    case 'subscription_ended':
       return subscriptionPaymentFailedPayloadSchema.parse({
         subscriptionId: event.subscriptionId,
       })

@@ -5,6 +5,8 @@ export type PersonsListData =
 
 export type PersonItem = PersonsListData['items'][number]
 
+export type PersonLifeStatus = PersonItem['lifeStatus']
+
 export type TagsListData =
   paths['/api/v1/tags']['get']['responses'][200]['content']['application/json']
 

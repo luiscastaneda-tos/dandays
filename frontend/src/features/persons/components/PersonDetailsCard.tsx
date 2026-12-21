@@ -23,7 +23,7 @@ export function PersonDetailsCard({
   onOpenInviteModal,
   onCancelPendingLink,
 }: PersonDetailsCardProps) {
-  const { profile, card } = personsCopy
+  const { profile, card, form } = personsCopy
   const birthdayFull = formatBirthdayFull(person.birthday)
   const addedLabel = formatAddedDate(person.createdAt)
 
@@ -87,6 +87,24 @@ export function PersonDetailsCard({
           <dt className="text-muted">{profile.labelBirthday}</dt>
           <dd className="m-0 text-right font-medium text-ink">
             {birthdayFull ?? profile.emptyValue}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="text-muted">{profile.labelLifeStatus}</dt>
+          <dd className="m-0 text-right font-medium text-ink">
+            {form.lifeStatusOptions[person.lifeStatus]}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="text-muted">{profile.labelPhone}</dt>
+          <dd className="m-0 text-right font-medium break-all text-ink">
+            {person.phone ?? profile.emptyValue}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-4">
+          <dt className="text-muted">{profile.labelEmail}</dt>
+          <dd className="m-0 text-right font-medium break-all text-ink">
+            {person.email ?? profile.emptyValue}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-4">

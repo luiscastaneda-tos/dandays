@@ -23,6 +23,7 @@ import { createMembershipModule } from './modules/membership/membership.module'
 import { createMemoriesModule } from './modules/memories/memories.module'
 import { createNotificationsModule } from './modules/notifications/notifications.module'
 import { createPersonsModule } from './modules/persons/persons.module'
+import { createPublicLinksModule } from './modules/public-links/public-links.module'
 import { createReactionsModule } from './modules/reactions/reactions.module'
 import { createSearchModule } from './modules/search/search.module'
 import { createSharedModule } from './modules/shared/shared.module'
@@ -145,6 +146,13 @@ const billing = createBillingModule({
   appUrl,
   notifications: notifications.publisher,
 })
+const publicLinks = createPublicLinksModule({
+  prisma,
+  accessResolver,
+  memoriesStorage,
+  appUrl,
+  mediaUrlTtlSeconds: env.PUBLIC_MEDIA_READ_URL_TTL_SECONDS,
+})
 
 const apiRoutes: readonly RouteDefinition[] = [
   ...health.routes,
@@ -165,6 +173,7 @@ const apiRoutes: readonly RouteDefinition[] = [
   ...search.routes,
   ...membership.routes,
   ...billing.routes,
+  ...publicLinks.routes,
 ]
 
 export const openApiDocument = buildOpenApiDocument(apiRoutes, API_BASE_PATH)

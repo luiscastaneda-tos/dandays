@@ -67,6 +67,8 @@
                   "CANNOT_REMOVE_OWNER",
                   "BILLING_UNAVAILABLE",
                   "PAYMENT_FAILED",
+                  "PUBLIC_LINK_MODE_UNAVAILABLE",
+                  "RATE_LIMITED",
                   "INTERNAL_ERROR"
                 ]
               },
@@ -1633,6 +1635,30 @@
                             "format": "date",
                             "example": "1995-04-18"
                           },
+                          "lifeStatus": {
+                            "type": "string",
+                            "enum": [
+                              "unknown",
+                              "alive",
+                              "deceased"
+                            ],
+                            "description": "Whether the person is alive, deceased or not stated.",
+                            "example": "unknown"
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "example": "+52 55 1234 5678"
+                          },
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "example": "ana@correo.com"
+                          },
                           "displayName": {
                             "type": "string",
                             "example": "Ana de la prepa"
@@ -1757,6 +1783,9 @@
                           "nickname",
                           "relationship",
                           "birthday",
+                          "lifeStatus",
+                          "phone",
+                          "email",
                           "displayName",
                           "avatarUrl",
                           "hasCustomAvatar",
@@ -1894,6 +1923,34 @@
                     "description": "Optional birthday (YYYY-MM-DD).",
                     "example": "1995-04-18"
                   },
+                  "lifeStatus": {
+                    "type": "string",
+                    "enum": [
+                      "unknown",
+                      "alive",
+                      "deceased"
+                    ],
+                    "description": "Whether the person is alive, deceased or not stated.",
+                    "example": "unknown"
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 30,
+                    "description": "Optional phone or WhatsApp number.",
+                    "example": "+52 55 1234 5678"
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 254,
+                    "description": "Optional contact email.",
+                    "example": "ana@correo.com"
+                  },
                   "avatarPath": {
                     "type": [
                       "string",
@@ -1951,6 +2008,30 @@
                       ],
                       "format": "date",
                       "example": "1995-04-18"
+                    },
+                    "lifeStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unknown",
+                        "alive",
+                        "deceased"
+                      ],
+                      "description": "Whether the person is alive, deceased or not stated.",
+                      "example": "unknown"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "+52 55 1234 5678"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "ana@correo.com"
                     },
                     "displayName": {
                       "type": "string",
@@ -2076,6 +2157,9 @@
                     "nickname",
                     "relationship",
                     "birthday",
+                    "lifeStatus",
+                    "phone",
+                    "email",
                     "displayName",
                     "avatarUrl",
                     "hasCustomAvatar",
@@ -2359,6 +2443,30 @@
                                 "format": "date",
                                 "example": "1995-04-18"
                               },
+                              "lifeStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "unknown",
+                                  "alive",
+                                  "deceased"
+                                ],
+                                "description": "Whether the person is alive, deceased or not stated.",
+                                "example": "unknown"
+                              },
+                              "phone": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "example": "+52 55 1234 5678"
+                              },
+                              "email": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "example": "ana@correo.com"
+                              },
                               "displayName": {
                                 "type": "string",
                                 "example": "Ana de la prepa"
@@ -2483,6 +2591,9 @@
                               "nickname",
                               "relationship",
                               "birthday",
+                              "lifeStatus",
+                              "phone",
+                              "email",
                               "displayName",
                               "avatarUrl",
                               "hasCustomAvatar",
@@ -2802,6 +2913,30 @@
                       "format": "date",
                       "example": "1995-04-18"
                     },
+                    "lifeStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unknown",
+                        "alive",
+                        "deceased"
+                      ],
+                      "description": "Whether the person is alive, deceased or not stated.",
+                      "example": "unknown"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "+52 55 1234 5678"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "ana@correo.com"
+                    },
                     "displayName": {
                       "type": "string",
                       "example": "Ana de la prepa"
@@ -2926,6 +3061,9 @@
                     "nickname",
                     "relationship",
                     "birthday",
+                    "lifeStatus",
+                    "phone",
+                    "email",
                     "displayName",
                     "avatarUrl",
                     "hasCustomAvatar",
@@ -3039,6 +3177,34 @@
                     "description": "Optional birthday (YYYY-MM-DD).",
                     "example": "1995-04-18"
                   },
+                  "lifeStatus": {
+                    "type": "string",
+                    "enum": [
+                      "unknown",
+                      "alive",
+                      "deceased"
+                    ],
+                    "description": "Whether the person is alive, deceased or not stated.",
+                    "example": "unknown"
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 30,
+                    "description": "Optional phone or WhatsApp number.",
+                    "example": "+52 55 1234 5678"
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 254,
+                    "description": "Optional contact email.",
+                    "example": "ana@correo.com"
+                  },
                   "avatarPath": {
                     "type": [
                       "string",
@@ -3093,6 +3259,30 @@
                       ],
                       "format": "date",
                       "example": "1995-04-18"
+                    },
+                    "lifeStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unknown",
+                        "alive",
+                        "deceased"
+                      ],
+                      "description": "Whether the person is alive, deceased or not stated.",
+                      "example": "unknown"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "+52 55 1234 5678"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "ana@correo.com"
                     },
                     "displayName": {
                       "type": "string",
@@ -3218,6 +3408,9 @@
                     "nickname",
                     "relationship",
                     "birthday",
+                    "lifeStatus",
+                    "phone",
+                    "email",
                     "displayName",
                     "avatarUrl",
                     "hasCustomAvatar",
@@ -4486,7 +4679,10 @@
                               "family_invitation_accepted",
                               "family_member_removed",
                               "family_member_left",
-                              "subscription_payment_failed"
+                              "subscription_payment_failed",
+                              "subscription_started",
+                              "subscription_cancel_scheduled",
+                              "subscription_ended"
                             ]
                           },
                           "createdAt": {
@@ -6858,6 +7054,23 @@
                     ],
                     "maxLength": 200
                   },
+                  "emotion": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "happy",
+                      "sad",
+                      "angry",
+                      "nostalgic",
+                      "grateful",
+                      "excited",
+                      null
+                    ],
+                    "description": "How the author felt about this memory.",
+                    "example": "happy"
+                  },
                   "mentionPersonIds": {
                     "type": "array",
                     "items": {
@@ -6908,6 +7121,23 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "emotion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "happy",
+                        "sad",
+                        "angry",
+                        "nostalgic",
+                        "grateful",
+                        "excited",
+                        null
+                      ],
+                      "description": "How the author felt about this memory.",
+                      "example": "happy"
                     },
                     "folder": {
                       "type": "object",
@@ -7295,6 +7525,7 @@
                     "description",
                     "happenedAt",
                     "place",
+                    "emotion",
                     "folder",
                     "breadcrumbs",
                     "owner",
@@ -8532,6 +8763,23 @@
                         "null"
                       ]
                     },
+                    "emotion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "happy",
+                        "sad",
+                        "angry",
+                        "nostalgic",
+                        "grateful",
+                        "excited",
+                        null
+                      ],
+                      "description": "How the author felt about this memory.",
+                      "example": "happy"
+                    },
                     "folder": {
                       "type": "object",
                       "properties": {
@@ -8918,6 +9166,7 @@
                     "description",
                     "happenedAt",
                     "place",
+                    "emotion",
                     "folder",
                     "breadcrumbs",
                     "owner",
@@ -9037,6 +9286,23 @@
                       "null"
                     ],
                     "maxLength": 200
+                  },
+                  "emotion": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "happy",
+                      "sad",
+                      "angry",
+                      "nostalgic",
+                      "grateful",
+                      "excited",
+                      null
+                    ],
+                    "description": "How the author felt about this memory.",
+                    "example": "happy"
                   }
                 }
               }
@@ -9076,6 +9342,23 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "emotion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "happy",
+                        "sad",
+                        "angry",
+                        "nostalgic",
+                        "grateful",
+                        "excited",
+                        null
+                      ],
+                      "description": "How the author felt about this memory.",
+                      "example": "happy"
                     },
                     "folder": {
                       "type": "object",
@@ -9463,6 +9746,7 @@
                     "description",
                     "happenedAt",
                     "place",
+                    "emotion",
                     "folder",
                     "breadcrumbs",
                     "owner",
@@ -17124,6 +17408,727 @@
           },
           "503": {
             "description": "Error. Possible codes: BILLING_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memories/{memoryId}/public-link": {
+      "get": {
+        "summary": "Get active public link for a memory",
+        "tags": [
+          "Public Links"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "memoryId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active public link or null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "token": {
+                          "type": "string",
+                          "example": "k7Qm2xPa9RfT4wLb8nZc3v"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "example": "https://dandays.app/r/k7Qm2xPa9RfT4wLb8nZc3v"
+                        },
+                        "accessMode": {
+                          "type": "string",
+                          "enum": [
+                            "view_only",
+                            "contribute"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "token",
+                        "url",
+                        "accessMode",
+                        "createdAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Possible codes: FORBIDDEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Enable or update a memory public link",
+        "tags": [
+          "Public Links"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "memoryId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accessMode": {
+                    "type": "string",
+                    "enum": [
+                      "view_only",
+                      "contribute"
+                    ],
+                    "default": "view_only"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Active public link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "token": {
+                          "type": "string",
+                          "example": "k7Qm2xPa9RfT4wLb8nZc3v"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "example": "https://dandays.app/r/k7Qm2xPa9RfT4wLb8nZc3v"
+                        },
+                        "accessMode": {
+                          "type": "string",
+                          "enum": [
+                            "view_only",
+                            "contribute"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "token",
+                        "url",
+                        "accessMode",
+                        "createdAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Possible codes: FORBIDDEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error. Possible codes: PUBLIC_LINK_MODE_UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Disable the active public link for a memory",
+        "tags": [
+          "Public Links"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "memoryId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Public link disabled."
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Possible codes: FORBIDDEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memories/{memoryId}/public-link/rotate": {
+      "post": {
+        "summary": "Revoke current public link and generate a new token",
+        "tags": [
+          "Public Links"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "memoryId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "New active public link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "token": {
+                          "type": "string",
+                          "example": "k7Qm2xPa9RfT4wLb8nZc3v"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri",
+                          "example": "https://dandays.app/r/k7Qm2xPa9RfT4wLb8nZc3v"
+                        },
+                        "accessMode": {
+                          "type": "string",
+                          "enum": [
+                            "view_only",
+                            "contribute"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "token",
+                        "url",
+                        "accessMode",
+                        "createdAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Possible codes: FORBIDDEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/memories/{token}": {
+      "get": {
+        "summary": "Read a publicly shared memory without authentication",
+        "tags": [
+          "Public Links"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "default": 24
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public memory details and signed media.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "memory": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "example": "Los 60 de mamá"
+                        },
+                        "happenedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "example": "2025-12-14"
+                        },
+                        "place": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "example": "Casa de la abuela, Toluca"
+                        },
+                        "emotion": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "happy",
+                            "sad",
+                            "angry",
+                            "nostalgic",
+                            "grateful",
+                            "excited",
+                            null
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sharedBy": {
+                          "type": "object",
+                          "properties": {
+                            "displayName": {
+                              "type": "string",
+                              "example": "Ana Ruiz"
+                            }
+                          },
+                          "required": [
+                            "displayName"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "happenedAt",
+                        "place",
+                        "emotion",
+                        "description",
+                        "sharedBy"
+                      ]
+                    },
+                    "media": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "photo",
+                                  "video",
+                                  "audio"
+                                ]
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "expiresAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "url",
+                              "expiresAt"
+                            ]
+                          }
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "total",
+                        "nextCursor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "memory",
+                    "media"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error. Possible codes: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
             "content": {
               "application/json": {
                 "schema": {

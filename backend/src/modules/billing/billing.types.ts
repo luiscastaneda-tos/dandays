@@ -51,9 +51,14 @@ export interface ManageSubscriptionAddonContext {
   } | null
 }
 
+export type SubscriptionLifecycleNotificationType =
+  'subscription_started' | 'subscription_cancel_scheduled' | 'subscription_ended'
+
 export interface SyncSubscriptionOutcome {
   readonly duplicate: boolean
   readonly subscriptionId: string | null
+  readonly ownerUserId: string | null
+  readonly notificationType: SubscriptionLifecycleNotificationType | null
 }
 
 export interface PaymentFailedOutcome {

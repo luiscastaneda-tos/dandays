@@ -5,7 +5,9 @@ export type NotificationsListData =
 
 export type NotificationItem = NotificationsListData['items'][number]
 
-export type NotificationFilterParam = 'all' | 'unread' | 'requests'
+export type NotificationFilterParam = NonNullable<
+  NonNullable<paths['/api/v1/notifications']['get']['parameters']['query']>['filter']
+>
 
 export type NotificationUrlFilter = 'todos' | 'sin-leer' | 'solicitudes'
 

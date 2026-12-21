@@ -1,11 +1,22 @@
 import { z } from 'zod'
 import { memoriesCopy } from '@/features/memories/copy'
-import type { MemorySort, SearchScope } from '@/features/memories/types'
+import type { MemoryEmotion, MemorySort, SearchScope } from '@/features/memories/types'
 
 const { validation } = memoriesCopy
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export const MEMORY_EMOTIONS = [
+  'happy',
+  'sad',
+  'angry',
+  'nostalgic',
+  'grateful',
+  'excited',
+] as const satisfies readonly MemoryEmotion[]
+
+const memoryEmotionSchema = z.enum(MEMORY_EMOTIONS).nullable()
 
 export const folderNameSchema = z
   .string()
@@ -35,6 +46,7 @@ export const createMemoryInputSchema = z.object({
     .trim()
     .max(200, validation.memoryPlaceTooLong)
     .transform((value) => (value === '' ? null : value)),
+  emotion: memoryEmotionSchema,
   mentionPersonIds: z.array(z.string().regex(UUID_PATTERN)),
 })
 
@@ -60,6 +72,7 @@ export const updateMemoryInputSchema = z.object({
     .trim()
     .max(200, validation.memoryPlaceTooLong)
     .transform((value) => (value === '' ? null : value)),
+  emotion: memoryEmotionSchema,
 })
 
 type RawSearchParams = Record<string, string | string[] | undefined>

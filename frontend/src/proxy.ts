@@ -15,6 +15,20 @@ function isPublic(pathname: string): boolean {
   )
 }
 
+function rewriteKeepingSession(target: URL, refreshed: NextResponse): NextResponse {
+  const rewrite = NextResponse.rewrite(target)
+  for (const cookie of refreshed.cookies.getAll()) {
+    rewrite.cookies.set(cookie)
+  }
+  for (const header of ['cache-control', 'expires', 'pragma']) {
+    const value = refreshed.headers.get(header)
+    if (value !== null) {
+      rewrite.headers.set(header, value)
+    }
+  }
+  return rewrite
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
@@ -23,6 +37,18 @@ export async function proxy(request: NextRequest) {
   }
 
   const { response, isAuthenticated } = await refreshSession(request)
+
+  if (pathname === routes.home) {
+    return isAuthenticated
+      ? response
+      : rewriteKeepingSession(new URL(routes.landing, request.url), response)
+  }
+
+  if (pathname === routes.landing) {
+    return isAuthenticated
+      ? redirectKeepingSession(new URL(routes.home, request.url), response)
+      : response
+  }
 
   if (guestOnlyRoutes.includes(pathname)) {
     if (!isAuthenticated) {

@@ -49,6 +49,8 @@ const KNOWN_API_ERROR_CODES: Record<KnownApiErrorCode, true> = {
   CANNOT_REMOVE_OWNER: true,
   BILLING_UNAVAILABLE: true,
   PAYMENT_FAILED: true,
+  PUBLIC_LINK_MODE_UNAVAILABLE: true,
+  RATE_LIMITED: true,
   INTERNAL_ERROR: true,
 }
 

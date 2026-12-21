@@ -191,6 +191,8 @@ Depende del módulo de recuerdos (carpetas, recuerdos, permisos y menciones), qu
 - **Editar.** Cambias o quitas la foto. Si la persona está vinculada, "Usar la suya" pone `avatarPath: null` y se muestra la de su perfil.
   - Apodo: obligatorio si no está vinculada, opcional si lo está.
   - Parentesco y cumpleaños: opcionales.
+  - Estado (`lifeStatus`): `unknown` («No indicado», por defecto), `alive` («Vive») o `deceased` («Falleció»).
+  - Teléfono o WhatsApp (`phone`, hasta 30 caracteres: números, espacios, `+`, `-`, `()` y `.`) y correo (`email`, hasta 254, se guarda en minúsculas): opcionales; vacío se guarda como `null`. Son datos de contacto privados del dueño de la cuenta; no envían invitaciones.
   - Etiquetas: se escriben con autocompletado, y "Crear etiqueta «x»" crea una al vuelo.
   - "Quitar de mis personas" pide confirmación.
 - **Agregar · Sin cuenta.** Mismo formulario, con el apodo obligatorio.

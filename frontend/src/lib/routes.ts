@@ -2,6 +2,7 @@ export type MemoriesSearchScopeParam = 'mios' | 'compartidos'
 
 export const routes = {
   home: '/',
+  landing: '/landing',
   persons: '/personas',
   personsWithTag: (tagId?: string) => {
     if (tagId === undefined || tagId === '') {
@@ -48,6 +49,7 @@ export const routes = {
   resetRequest: '/restaurar-contrasena',
   newPassword: '/nueva-contrasena',
   linkExpired: '/enlace-vencido',
+  publicMemory: (token: string) => `/r/${token}`,
   onboarding: '/bienvenida',
   authConfirm: '/auth/confirm',
   authCallback: '/auth/callback',
@@ -58,7 +60,7 @@ export const guestOnlyRoutes: readonly string[] = [routes.login, routes.signup, 
 
 export const publicRoutes: readonly string[] = [routes.linkExpired]
 
-export const publicRoutePrefixes: readonly string[] = ['/auth/']
+export const publicRoutePrefixes: readonly string[] = ['/auth/', '/r/']
 
 const BLOCKED_REDIRECT_PATHS: readonly string[] = [
   routes.authSignOut,

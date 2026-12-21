@@ -192,6 +192,9 @@ class FakePersonsRepository implements PersonsRepository {
       nickname: input.nickname,
       relationship: input.relationship,
       birthday: input.birthday,
+      lifeStatus: input.lifeStatus,
+      phone: input.phone,
+      email: input.email,
       avatarPath: input.avatarPath,
       linkedUser: null,
       pendingLink: null,
@@ -226,6 +229,9 @@ class FakePersonsRepository implements PersonsRepository {
       relationship:
         input.relationship === undefined ? entry.person.relationship : input.relationship,
       birthday: input.birthday === undefined ? entry.person.birthday : input.birthday,
+      lifeStatus: input.lifeStatus ?? entry.person.lifeStatus,
+      phone: input.phone === undefined ? entry.person.phone : input.phone,
+      email: input.email === undefined ? entry.person.email : input.email,
       avatarPath: input.avatarPath === undefined ? entry.person.avatarPath : input.avatarPath,
       tags:
         input.tagIds === undefined
@@ -274,9 +280,15 @@ describe('PersonsService', () => {
       nickname: 'Firulais',
       relationship: 'Mascota',
       birthday: '2021-05-10',
+      lifeStatus: 'deceased',
+      phone: '+52 55 1234 5678',
+      email: 'ana@correo.com',
       avatarPath,
       tagIds: [TAG_FAMILIA, TAG_FAMILIA],
     })
+    expect(person.lifeStatus).toBe('deceased')
+    expect(person.phone).toBe('+52 55 1234 5678')
+    expect(person.email).toBe('ana@correo.com')
 
     expect(person.displayName).toBe('Firulais')
     expect(person.birthday).toBe('2021-05-10')
@@ -294,6 +306,9 @@ describe('PersonsService', () => {
         nickname: 'Ana',
         relationship: null,
         birthday: null,
+        lifeStatus: 'unknown',
+        phone: null,
+        email: null,
         avatarPath: null,
         tagIds: [TAG_FOREIGN],
       }),
@@ -304,6 +319,9 @@ describe('PersonsService', () => {
       nickname: 'Ana',
       relationship: null,
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -319,6 +337,9 @@ describe('PersonsService', () => {
         nickname: 'Ana',
         relationship: null,
         birthday: null,
+        lifeStatus: 'unknown',
+        phone: null,
+        email: null,
         avatarPath: `persons/${ACCOUNT_B}/${AVATAR_FILE_1}`,
         tagIds: [],
       }),
@@ -329,6 +350,9 @@ describe('PersonsService', () => {
       nickname: 'Ana',
       relationship: null,
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -346,6 +370,9 @@ describe('PersonsService', () => {
       nickname: 'Tía Ana',
       relationship: 'Tía',
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -362,6 +389,9 @@ describe('PersonsService', () => {
       nickname: 'Ana de la prepa',
       relationship: 'Amiga',
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: customPath,
       linkedUser: {
         id: 'user-ana',
@@ -390,6 +420,9 @@ describe('PersonsService', () => {
       nickname: 'Firulais',
       relationship: 'Mascota',
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: customPath,
       tagIds: [TAG_FAMILIA],
     })
@@ -398,6 +431,9 @@ describe('PersonsService', () => {
       nickname: null,
       relationship: 'Prima',
       birthday: '1995-04-18',
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       linkedUser: {
         id: 'user-ana',
@@ -434,6 +470,9 @@ describe('PersonsService', () => {
       nickname: 'Ana',
       relationship: null,
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: firstPath,
       tagIds: [],
     })
@@ -476,6 +515,9 @@ describe('PersonsService', () => {
       nickname: 'Ana',
       relationship: null,
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -496,6 +538,9 @@ describe('PersonsService', () => {
       nickname: 'Mamá',
       relationship: null,
       birthday: '1965-12-16',
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -503,6 +548,9 @@ describe('PersonsService', () => {
       nickname: 'Diego',
       relationship: null,
       birthday: '1992-12-28',
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -510,6 +558,9 @@ describe('PersonsService', () => {
       nickname: 'Sin fecha',
       relationship: null,
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -517,6 +568,9 @@ describe('PersonsService', () => {
       nickname: 'Otra cuenta',
       relationship: null,
       birthday: '1990-12-17',
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       tagIds: [],
     })
@@ -542,6 +596,9 @@ describe('PersonsService', () => {
       nickname: 'Pau',
       relationship: 'Prima',
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       linkedUser: {
         id: 'user-pau',
@@ -559,6 +616,9 @@ describe('PersonsService', () => {
       nickname: 'Diego',
       relationship: 'Hermano',
       birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
       avatarPath: null,
       linkedUser: {
         id: 'user-diego',

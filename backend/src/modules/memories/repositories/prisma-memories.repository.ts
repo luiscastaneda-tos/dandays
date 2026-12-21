@@ -692,6 +692,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         description: true,
         happenedAt: true,
         place: true,
+        emotion: true,
         coverMediaId: true,
         createdAt: true,
         updatedAt: true,
@@ -811,6 +812,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       description: row.description,
       happenedAt: formatDateOnly(row.happenedAt),
       place: row.place,
+      emotion: row.emotion,
       folder: row.folder,
       owner: {
         userId: ownerUser.id,
@@ -873,6 +875,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           description: params.description,
           happenedAt: parseDateOnly(params.happenedAt),
           place: params.place,
+          emotion: params.emotion,
           ...(params.mentionPersonIds.length === 0
             ? {}
             : {
@@ -924,6 +927,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
             ? {}
             : { happenedAt: parseDateOnly(input.happenedAt) }),
           ...(input.place === undefined ? {} : { place: input.place }),
+          ...(input.emotion === undefined ? {} : { emotion: input.emotion }),
         },
       })
       if (nextFolderId !== null && oldAncestors.length > 0) {

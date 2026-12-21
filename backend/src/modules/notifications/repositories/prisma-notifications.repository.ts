@@ -109,7 +109,11 @@ type ParsedNotificationRow =
     }
   | {
       readonly id: string
-      readonly type: 'subscription_payment_failed'
+      readonly type:
+        | 'subscription_payment_failed'
+        | 'subscription_started'
+        | 'subscription_cancel_scheduled'
+        | 'subscription_ended'
       readonly createdAt: string
       readonly readAt: string | null
       readonly actorUserId: null
@@ -132,6 +136,9 @@ function parseRow(row: {
     | 'family_member_removed'
     | 'family_member_left'
     | 'subscription_payment_failed'
+    | 'subscription_started'
+    | 'subscription_cancel_scheduled'
+    | 'subscription_ended'
   payload: Prisma.JsonValue
   createdAt: Date
   readAt: Date | null
@@ -274,14 +281,17 @@ function parseRow(row: {
         subscriptionId: parsed.data.subscriptionId,
       }
     }
-    case 'subscription_payment_failed': {
+    case 'subscription_payment_failed':
+    case 'subscription_started':
+    case 'subscription_cancel_scheduled':
+    case 'subscription_ended': {
       const parsed = subscriptionPaymentFailedPayloadSchema.safeParse(row.payload)
       if (!parsed.success) {
         return null
       }
       return {
         id: row.id,
-        type: 'subscription_payment_failed',
+        type: row.type,
         createdAt,
         readAt,
         actorUserId: null,
@@ -512,7 +522,10 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
         rows.flatMap((row) =>
           row.type === 'family_invitation_accepted' ||
           row.type === 'family_member_left' ||
-          row.type === 'subscription_payment_failed'
+          row.type === 'subscription_payment_failed' ||
+          row.type === 'subscription_started' ||
+          row.type === 'subscription_cancel_scheduled' ||
+          row.type === 'subscription_ended'
             ? [row.subscriptionId]
             : [],
         ),
@@ -799,11 +812,14 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
           kind: 'membership',
           available: true,
         }
-      case 'subscription_payment_failed': {
+      case 'subscription_payment_failed':
+      case 'subscription_started':
+      case 'subscription_cancel_scheduled':
+      case 'subscription_ended': {
         const sub = subscriptionsById.get(row.subscriptionId)
         return {
           kind: 'billing',
-          status: sub?.status ?? 'past_due',
+          status: sub?.status ?? (row.type === 'subscription_ended' ? 'canceled' : 'active'),
           planName: sub?.planName ?? 'Familiar',
           available: sub?.isOwner === true,
         }

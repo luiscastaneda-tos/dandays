@@ -225,6 +225,36 @@ export class BillingService {
     await this.repository.setSubscriptionAddonCancelAtPeriodEnd(subscriptionAddonId, false)
   }
 
+  private async publishSyncNotification(outcome: {
+    readonly duplicate: boolean
+    readonly subscriptionId: string | null
+    readonly ownerUserId: string | null
+    readonly notificationType:
+      'subscription_started' | 'subscription_cancel_scheduled' | 'subscription_ended' | null
+  }): Promise<void> {
+    if (
+      outcome.duplicate ||
+      outcome.notificationType === null ||
+      outcome.ownerUserId === null ||
+      outcome.subscriptionId === null
+    ) {
+      return
+    }
+    try {
+      await this.notifications.publish({
+        type: outcome.notificationType,
+        userId: outcome.ownerUserId,
+        subscriptionId: outcome.subscriptionId,
+      })
+    } catch (error) {
+      logger.warn('Failed to publish subscription lifecycle notification', {
+        type: outcome.notificationType,
+        subscriptionId: outcome.subscriptionId,
+        error: serializeError(error),
+      })
+    }
+  }
+
   async handleWebhook(rawBody: Buffer, signature: string | undefined): Promise<void> {
     this.assertConfigured()
     if (signature === undefined || signature.length === 0) {
@@ -246,21 +276,23 @@ export class BillingService {
           return
         }
         const snapshot = await this.gateway.retrieveSubscription(event.subscriptionId)
-        await this.repository.syncSubscriptionFromWebhook({
+        const outcome = await this.repository.syncSubscriptionFromWebhook({
           eventId: event.id,
           snapshot,
           fallbackAccountId: event.accountId,
         })
+        await this.publishSyncNotification(outcome)
         return
       }
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted': {
         const snapshot = await this.gateway.retrieveSubscription(event.subscriptionId)
-        await this.repository.syncSubscriptionFromWebhook({
+        const outcome = await this.repository.syncSubscriptionFromWebhook({
           eventId: event.id,
           snapshot,
         })
+        await this.publishSyncNotification(outcome)
         return
       }
       case 'invoice.paid': {
@@ -269,10 +301,11 @@ export class BillingService {
           return
         }
         const snapshot = await this.gateway.retrieveSubscription(event.subscriptionId)
-        await this.repository.syncSubscriptionFromWebhook({
+        const outcome = await this.repository.syncSubscriptionFromWebhook({
           eventId: event.id,
           snapshot,
         })
+        await this.publishSyncNotification(outcome)
         return
       }
       case 'invoice.payment_failed': {

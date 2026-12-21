@@ -35,6 +35,7 @@ const envSchema = z.object({
     .transform((value) => (value === undefined || value === '' ? DEFAULT_EMAIL_FROM : value)),
   STRIPE_SECRET_KEY: z.string().trim().optional().transform(emptyToUndefined),
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional().transform(emptyToUndefined),
+  PUBLIC_MEDIA_READ_URL_TTL_SECONDS: z.coerce.number().int().positive().default(600),
 })
 
 export type Env = z.output<typeof envSchema>

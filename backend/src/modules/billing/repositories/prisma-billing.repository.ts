@@ -278,9 +278,10 @@ export class PrismaBillingRepository implements BillingRepository {
     params: SyncSubscriptionParams,
   ): Promise<SyncSubscriptionOutcome> {
     return await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`stripe-subscription:${params.snapshot.stripeSubscriptionId}`}))`
       const claimed = await claimStripeEvent(tx, params.eventId)
       if (!claimed) {
-        return { duplicate: true, subscriptionId: null }
+        return { duplicate: true, subscriptionId: null, ownerUserId: null, notificationType: null }
       }
 
       const { snapshot } = params
@@ -291,6 +292,8 @@ export class PrismaBillingRepository implements BillingRepository {
         select: {
           id: true,
           ownerAccountId: true,
+          status: true,
+          cancelAtPeriodEnd: true,
           accounts: { select: { accountId: true } },
         },
       })
@@ -309,11 +312,18 @@ export class PrismaBillingRepository implements BillingRepository {
         null
 
       if (ownerAccountId === null) {
-        return { duplicate: false, subscriptionId: null }
+        return { duplicate: false, subscriptionId: null, ownerUserId: null, notificationType: null }
       }
+
+      const ownerMember = await tx.accountMember.findFirst({
+        where: { accountId: ownerAccountId, role: 'owner' },
+        select: { userId: true },
+      })
+      const ownerUserId = ownerMember?.userId ?? null
 
       if (mappedStatus === 'canceled') {
         if (existingByStripe !== null) {
+          const wasActive = existingByStripe.status !== 'canceled'
           await tx.familyInvitation.updateMany({
             where: { subscriptionId: existingByStripe.id, status: 'pending' },
             data: { status: 'canceled' },
@@ -337,9 +347,14 @@ export class PrismaBillingRepository implements BillingRepository {
           for (const affectedAccountId of affectedAccountIds) {
             await moveAccountToFreePlan(tx, affectedAccountId)
           }
-          return { duplicate: false, subscriptionId: existingByStripe.id }
+          return {
+            duplicate: false,
+            subscriptionId: existingByStripe.id,
+            ownerUserId,
+            notificationType: wasActive ? 'subscription_ended' : null,
+          }
         }
-        return { duplicate: false, subscriptionId: null }
+        return { duplicate: false, subscriptionId: null, ownerUserId: null, notificationType: null }
       }
 
       const priceIds = snapshot.items.map((item) => item.priceId)
@@ -364,7 +379,12 @@ export class PrismaBillingRepository implements BillingRepository {
         planPrice?.planId === undefined ||
         planPrice.plan === null
       ) {
-        return { duplicate: false, subscriptionId: existingByStripe?.id ?? null }
+        return {
+          duplicate: false,
+          subscriptionId: existingByStripe?.id ?? null,
+          ownerUserId: null,
+          notificationType: null,
+        }
       }
 
       const planId = planPrice.planId
@@ -485,7 +505,16 @@ export class PrismaBillingRepository implements BillingRepository {
         }
       }
 
-      return { duplicate: false, subscriptionId }
+      const notificationType =
+        existingByStripe === null && mappedStatus === 'active'
+          ? 'subscription_started'
+          : existingByStripe !== null &&
+              !existingByStripe.cancelAtPeriodEnd &&
+              snapshot.cancelAtPeriodEnd
+            ? 'subscription_cancel_scheduled'
+            : null
+
+      return { duplicate: false, subscriptionId, ownerUserId, notificationType }
     })
   }
 
@@ -495,6 +524,9 @@ export class PrismaBillingRepository implements BillingRepository {
     readonly stripeSubscriptionId: string | null
   }): Promise<PaymentFailedOutcome> {
     return await this.prisma.$transaction(async (tx) => {
+      if (params.stripeSubscriptionId !== null) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`stripe-subscription:${params.stripeSubscriptionId}`}))`
+      }
       const claimed = await claimStripeEvent(tx, params.eventId)
       if (!claimed) {
         return { duplicate: true, subscriptionId: null, ownerUserId: null }

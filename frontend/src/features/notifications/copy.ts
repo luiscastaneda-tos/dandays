@@ -64,6 +64,11 @@ export const notificationsCopy = {
       ' te quitó de su plan Familiar. Pasaste al plan Gratis; tus recuerdos siguen aquí.',
     billingPaymentFailed: (planName: string) =>
       `No pudimos cobrar tu plan ${planName}. Actualiza tu tarjeta para no perderlo.`,
+    billingSubscriptionStarted: (planName: string) => `Tu plan ${planName} ya está activo.`,
+    billingSubscriptionCancelScheduled: (planName: string) =>
+      `Tu plan ${planName} se cancelará al final del periodo.`,
+    billingSubscriptionEnded: (planName: string) =>
+      `Tu plan ${planName} terminó y volviste al plan Gratis.`,
     mediaUnits: {
       photo: ['una foto', 'fotos'],
       video: ['un video', 'videos'],
@@ -91,7 +96,7 @@ export const notificationsCopy = {
     emptyRequestsTitle: 'No tienes solicitudes pendientes',
     emptyRequestsText: 'Cuando alguien quiera conectar contigo, aparecerá aquí.',
     popoverEmptyTitle: 'Estás al día',
-    popoverEmptyText: 'Aquí verás solicitudes y avisos recientes.',
+    popoverEmptyText: 'No tienes avisos sin leer. Revisa todos en «Ver todos los avisos».',
     errorTitle: 'No pudimos cargar tus avisos',
     errorText: 'Revisa tu conexión e inténtalo de nuevo.',
     retry: 'Reintentar',

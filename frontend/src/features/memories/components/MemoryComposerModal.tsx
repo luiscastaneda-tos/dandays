@@ -16,10 +16,12 @@ import {
   CalendarIcon,
   CloseIcon,
   FolderIcon,
+  LockIcon,
   MapPinIcon,
   MicIcon,
   PhotoIcon,
   PlusIcon,
+  SmileIcon,
   UsersIcon,
   VideoIcon,
 } from '@/components/atoms/icons'
@@ -35,6 +37,7 @@ import { createMemoryAction, updateMemoryAction } from '@/features/memories/acti
 import { ComposerUploadStage } from '@/features/memories/components/ComposerUploadStage'
 import { MentionPickerPanel } from '@/features/memories/components/MentionPickerPanel'
 import { memoriesCopy } from '@/features/memories/copy'
+import { MEMORY_EMOTIONS } from '@/features/memories/schemas'
 import {
   createInitialComposerState,
   memoryComposerReducer,
@@ -139,6 +142,7 @@ export function MemoryComposerModal({
         description: state.description,
         happenedAt: state.happenedAt,
         place: state.place,
+        emotion: state.emotion,
         mentionPersonIds: state.mentions.map((person) => person.id),
       })
       if (!result.ok) {
@@ -176,6 +180,7 @@ export function MemoryComposerModal({
       description: state.description,
       happenedAt: state.happenedAt,
       place: state.place,
+      emotion: state.emotion,
       mentionPersonIds: state.mentions.map((person) => person.id),
     })
     if (!result.ok) {
@@ -221,6 +226,11 @@ export function MemoryComposerModal({
   const visibleFiles = state.files.slice(0, 5)
   const overflowFiles = Math.max(0, state.files.length - visibleFiles.length)
   const folderAccess = selectedFolder?.access ?? null
+  const audienceSource =
+    mode === 'edit' && !isMovingFolder ? (initialMemory?.access ?? null) : folderAccess
+  const audienceNames = audienceSource?.preview.map((person) => person.displayName) ?? []
+  const audienceCount = audienceSource?.peopleCount ?? 0
+  const selectedEmotion = state.emotion === null ? null : composer.emotions[state.emotion]
 
   return (
     <Modal
@@ -275,6 +285,26 @@ export function MemoryComposerModal({
           </div>
         </div>
 
+        <div className="flex items-start gap-2 rounded-2xl bg-canvas/70 px-3 py-2 text-xs text-ink-soft">
+          {audienceCount === 0 ? (
+            <LockIcon size={14} className="mt-px flex-none text-muted" />
+          ) : (
+            <UsersIcon size={14} className="mt-px flex-none text-primary" />
+          )}
+          <p className="m-0">
+            <span className="font-semibold text-ink">
+              {audienceCount === 0
+                ? composer.privacyPrivate
+                : composer.privacyAudience(privacy.viewersInline(audienceNames, audienceCount))}
+            </span>{' '}
+            {mode === 'create'
+              ? composer.privacyCreateHint
+              : isMovingFolder
+                ? composer.privacyMoveHint
+                : composer.privacyEditHint}
+          </p>
+        </div>
+
         {state.openPanel === 'folder' ? (
           <div className="flex flex-col gap-2 rounded-2xl border border-line-soft bg-canvas/70 p-3">
             <Select
@@ -323,7 +353,10 @@ export function MemoryComposerModal({
           <FieldError id="memory-description-error" message={state.fieldErrors.description?.[0]} />
         </div>
 
-        {formattedDate !== null || state.place.trim() !== '' || state.mentions.length > 0 ? (
+        {formattedDate !== null ||
+        state.place.trim() !== '' ||
+        state.mentions.length > 0 ||
+        selectedEmotion !== null ? (
           <div className="flex flex-wrap gap-2">
             {formattedDate !== null ? (
               <RemovableChip
@@ -340,6 +373,14 @@ export function MemoryComposerModal({
                 label={state.place.trim()}
                 removeLabel={composer.removeChip(state.place.trim())}
                 onRemove={() => dispatch({ type: 'set_place', value: '' })}
+              />
+            ) : null}
+
+            {selectedEmotion !== null ? (
+              <RemovableChip
+                label={composer.emotionChip(selectedEmotion.emoji, selectedEmotion.label)}
+                removeLabel={composer.removeChip(selectedEmotion.label)}
+                onRemove={() => dispatch({ type: 'set_emotion', value: null })}
               />
             ) : null}
 
@@ -442,10 +483,37 @@ export function MemoryComposerModal({
           </div>
         ) : null}
 
+        {state.openPanel === 'emotion' ? (
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-line-soft bg-canvas/70 p-3">
+            <p className="m-0 text-xs font-medium text-ink-soft">{composer.emotionHeading}</p>
+            <div role="group" aria-label={composer.emotionHeading} className="flex flex-wrap gap-2">
+              {MEMORY_EMOTIONS.map((emotion) => {
+                const option = composer.emotions[emotion]
+                const selected = state.emotion === emotion
+                return (
+                  <Chip
+                    key={emotion}
+                    size="sm"
+                    selected={selected}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      dispatch({ type: 'set_emotion', value: selected ? null : emotion })
+                    }
+                  >
+                    <span aria-hidden="true">{option.emoji}</span>
+                    {option.label}
+                  </Chip>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
         {state.openPanel === 'persons' ? (
           <MentionPickerPanel
             selectedIds={selectedMentionIds}
             onToggle={(person) => dispatch({ type: 'toggle_mention', person })}
+            onCreated={(person) => dispatch({ type: 'add_mention', person })}
           />
         ) : null}
 
@@ -494,6 +562,16 @@ export function MemoryComposerModal({
               onClick={() => dispatch({ type: 'toggle_panel', panel: 'place' })}
             >
               <MapPinIcon size={18} />
+            </IconButton>
+
+            <IconButton
+              aria-label={composer.addEmotion}
+              title={composer.addEmotion}
+              aria-pressed={state.openPanel === 'emotion' || state.emotion !== null}
+              active={state.openPanel === 'emotion' || state.emotion !== null}
+              onClick={() => dispatch({ type: 'toggle_panel', panel: 'emotion' })}
+            >
+              <SmileIcon size={18} />
             </IconButton>
 
             <IconButton

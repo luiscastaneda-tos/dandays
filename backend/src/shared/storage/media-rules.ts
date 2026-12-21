@@ -2,6 +2,7 @@ export type MediaKindValue = 'photo' | 'audio' | 'video'
 
 export const MEDIA_MAX_BATCH_FILES = 20
 export const MEDIA_READ_URL_TTL_SECONDS = 3600
+export const PUBLIC_MEDIA_READ_URL_TTL_SECONDS = 600
 export const MEMORY_EXCERPT_MAX_LENGTH = 80
 export const MEDIA_SIZE_TOLERANCE_RATIO = 0.01
 

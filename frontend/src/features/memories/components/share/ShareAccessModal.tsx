@@ -15,6 +15,7 @@ import { Modal } from '@/components/molecules/Modal'
 import { SearchInput } from '@/components/molecules/SearchInput'
 import { initialsOf } from '@/lib/initials'
 import { memoriesCopy } from '@/features/memories/copy'
+import { PublicLinkSection } from '@/features/memories/components/PublicLinkSection'
 import {
   INITIAL_SHARE_ACCESS_STATE,
   shareAccessReducer,
@@ -44,6 +45,10 @@ type ShareAccessModalProps =
       memoryId: string
       folderId: string
       resourceTitle: string
+      canShare?: boolean
+      ownerName?: string | null
+      memoryDateLabel?: string | null
+      memoryPlace?: string | null
       onClose: () => void
       onSaved: () => void
     }
@@ -403,6 +408,18 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
               </div>
             </>
           )}
+
+          {props.resourceType === 'memory' && props.canShare !== false ? (
+            <PublicLinkSection
+              open={open}
+              memoryId={props.memoryId}
+              memoryTitle={resourceTitle}
+              canShare={props.canShare ?? true}
+              ownerName={props.ownerName}
+              memoryDateLabel={props.memoryDateLabel}
+              memoryPlace={props.memoryPlace}
+            />
+          ) : null}
         </div>
       </Modal>
 

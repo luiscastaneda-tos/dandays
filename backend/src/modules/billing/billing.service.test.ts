@@ -248,6 +248,8 @@ describe('BillingService', () => {
     repo.syncSubscriptionFromWebhook.mockResolvedValueOnce({
       duplicate: false,
       subscriptionId: SUB_ID,
+      ownerUserId: OWNER_USER_ID,
+      notificationType: 'subscription_cancel_scheduled',
     })
 
     await service.handleWebhook(Buffer.from('payload'), 't=1,v1=ok')
@@ -256,6 +258,46 @@ describe('BillingService', () => {
       eventId: 'evt_sub_1',
       snapshot: SAMPLE_SNAPSHOT,
     })
+    expect(published).toEqual([
+      {
+        type: 'subscription_cancel_scheduled',
+        userId: OWNER_USER_ID,
+        subscriptionId: SUB_ID,
+      },
+    ])
+
+    gateway.verifyWebhookEvent.mockReturnValueOnce({
+      id: 'evt_checkout_1',
+      type: 'checkout.session.completed',
+      subscriptionId: 'sub_123',
+      customerId: 'cus_123',
+      accountId: ACCOUNT_ID,
+    })
+    gateway.retrieveSubscription.mockResolvedValueOnce(SAMPLE_SNAPSHOT)
+    repo.syncSubscriptionFromWebhook.mockResolvedValueOnce({
+      duplicate: false,
+      subscriptionId: SUB_ID,
+      ownerUserId: OWNER_USER_ID,
+      notificationType: 'subscription_started',
+    })
+
+    await service.handleWebhook(Buffer.from('payload'), 't=1,v1=ok')
+
+    gateway.verifyWebhookEvent.mockReturnValueOnce({
+      id: 'evt_del_1',
+      type: 'customer.subscription.deleted',
+      subscriptionId: 'sub_123',
+      customerId: 'cus_123',
+    })
+    gateway.retrieveSubscription.mockResolvedValueOnce(SAMPLE_SNAPSHOT)
+    repo.syncSubscriptionFromWebhook.mockResolvedValueOnce({
+      duplicate: false,
+      subscriptionId: SUB_ID,
+      ownerUserId: OWNER_USER_ID,
+      notificationType: 'subscription_ended',
+    })
+
+    await service.handleWebhook(Buffer.from('payload'), 't=1,v1=ok')
 
     gateway.verifyWebhookEvent.mockReturnValueOnce({
       id: 'evt_fail_1',
@@ -272,6 +314,21 @@ describe('BillingService', () => {
 
     await service.handleWebhook(Buffer.from('payload'), 't=1,v1=ok')
     expect(published).toEqual([
+      {
+        type: 'subscription_cancel_scheduled',
+        userId: OWNER_USER_ID,
+        subscriptionId: SUB_ID,
+      },
+      {
+        type: 'subscription_started',
+        userId: OWNER_USER_ID,
+        subscriptionId: SUB_ID,
+      },
+      {
+        type: 'subscription_ended',
+        userId: OWNER_USER_ID,
+        subscriptionId: SUB_ID,
+      },
       {
         type: 'subscription_payment_failed',
         userId: OWNER_USER_ID,
@@ -293,6 +350,6 @@ describe('BillingService', () => {
     })
 
     await service.handleWebhook(Buffer.from('payload'), 't=1,v1=ok')
-    expect(published).toHaveLength(1)
+    expect(published).toHaveLength(4)
   })
 })

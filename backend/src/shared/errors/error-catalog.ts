@@ -1,7 +1,7 @@
 import type { LimitKey } from '../entitlements/entitlement-keys'
 import { formatBytes } from '../format/bytes'
 
-export type ErrorStatus = 400 | 401 | 402 | 403 | 404 | 409 | 413 | 429 | 500 | 502 | 503
+export type ErrorStatus = 400 | 401 | 402 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 502 | 503
 
 export interface ErrorDefinition<Params> {
   readonly status: ErrorStatus
@@ -238,6 +238,14 @@ export const ERROR_CATALOG = {
   PAYMENT_FAILED: defineError({
     status: 402,
     message: () => 'Your card was declined. Nothing was charged.',
+  }),
+  PUBLIC_LINK_MODE_UNAVAILABLE: defineError({
+    status: 422,
+    message: () => 'This public link mode is not available yet.',
+  }),
+  RATE_LIMITED: defineError({
+    status: 429,
+    message: () => 'Too many requests. Wait a moment and try again.',
   }),
   INTERNAL_ERROR: defineError({
     status: 500,

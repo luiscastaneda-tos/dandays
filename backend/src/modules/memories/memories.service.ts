@@ -241,6 +241,7 @@ export class MemoriesService {
       description: input.description,
       happenedAt: input.happenedAt,
       place: input.place,
+      emotion: input.emotion,
       mentionPersonIds: [...new Set(input.mentionPersonIds)],
     })
     switch (outcome.status) {

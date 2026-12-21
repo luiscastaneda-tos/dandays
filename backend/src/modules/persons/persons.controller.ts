@@ -5,6 +5,7 @@ import type {
   ListPersonsResult,
   Person,
   PersonsGraph,
+  PersonLifeStatus,
   PersonsGraphQuery,
   PersonsService,
   UpcomingBirthdayItem,
@@ -16,6 +17,9 @@ export interface CreatePersonBody {
   readonly nickname: string
   readonly relationship?: string | null | undefined
   readonly birthday?: string | null | undefined
+  readonly lifeStatus?: PersonLifeStatus | undefined
+  readonly phone?: string | null | undefined
+  readonly email?: string | null | undefined
   readonly avatarPath?: string | null | undefined
   readonly tagIds?: readonly string[] | undefined
 }
@@ -46,6 +50,9 @@ export class PersonsController {
       nickname: body.nickname,
       relationship: body.relationship ?? null,
       birthday: body.birthday ?? null,
+      lifeStatus: body.lifeStatus ?? 'unknown',
+      phone: body.phone ?? null,
+      email: body.email ?? null,
       avatarPath: body.avatarPath ?? null,
       tagIds: body.tagIds ?? [],
     })

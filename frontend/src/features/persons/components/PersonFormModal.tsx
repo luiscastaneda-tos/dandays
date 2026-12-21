@@ -7,6 +7,7 @@ import { Chip } from '@/components/atoms/Chip'
 import { AvatarPicker } from '@/components/molecules/AvatarPicker'
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { DateField } from '@/components/molecules/DateField'
+import { SelectField } from '@/components/molecules/SelectField'
 import { Modal } from '@/components/molecules/Modal'
 import { TextField } from '@/components/molecules/TextField'
 import { avatarContentTypes } from '@/lib/avatar-upload'
@@ -15,7 +16,12 @@ import { TagSelector } from '@/features/persons/components/TagSelector'
 import { UserSearchPanel } from '@/features/persons/components/UserSearchPanel'
 import { personsCopy } from '@/features/persons/copy'
 import { usePersonForm } from '@/features/persons/hooks/usePersonForm'
-import type { PersonItem, TagItem } from '@/features/persons/types'
+import { PERSON_LIFE_STATUSES } from '@/features/persons/schemas'
+import type { PersonItem, PersonLifeStatus, TagItem } from '@/features/persons/types'
+
+function isPersonLifeStatus(value: string): value is PersonLifeStatus {
+  return PERSON_LIFE_STATUSES.some((status) => status === value)
+}
 
 type PersonFormModalProps = {
   open: boolean
@@ -46,6 +52,7 @@ export function PersonFormModal({
     isBusy,
     mergeTags,
     setField,
+    setLifeStatus,
     setTagIds,
     registerCreatedTag,
     setFile,
@@ -182,6 +189,54 @@ export function PersonFormModal({
                     value={state.birthday}
                     onValueChange={(value) => setField('birthday', value)}
                     error={state.fieldErrors.birthday?.[0]}
+                  />
+                </div>
+
+                <SelectField
+                  id="person-life-status"
+                  name="lifeStatus"
+                  label={form.lifeStatus}
+                  value={state.lifeStatus}
+                  onChange={(event) => {
+                    if (isPersonLifeStatus(event.target.value)) {
+                      setLifeStatus(event.target.value)
+                    }
+                  }}
+                >
+                  {PERSON_LIFE_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {form.lifeStatusOptions[status]}
+                    </option>
+                  ))}
+                </SelectField>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <TextField
+                    id="person-phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    label={form.phone}
+                    placeholder={form.phonePlaceholder}
+                    maxLength={30}
+                    value={state.phone}
+                    onChange={(event) => setField('phone', event.target.value)}
+                    error={state.fieldErrors.phone?.[0]}
+                  />
+
+                  <TextField
+                    id="person-email"
+                    name="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="off"
+                    label={form.email}
+                    placeholder={form.emailPlaceholder}
+                    maxLength={254}
+                    value={state.email}
+                    onChange={(event) => setField('email', event.target.value)}
+                    error={state.fieldErrors.email?.[0]}
                   />
                 </div>
 

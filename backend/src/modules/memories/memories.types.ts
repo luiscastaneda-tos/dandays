@@ -4,6 +4,15 @@ import type { OnThisDayEmptyReason, OnThisDayMatch } from './on-this-day'
 export const MEMORY_TITLE_MAX_LENGTH = 120
 export const MEMORY_DESCRIPTION_MAX_LENGTH = 5000
 export const MEMORY_PLACE_MAX_LENGTH = 200
+export const MEMORY_EMOTIONS = [
+  'happy',
+  'sad',
+  'angry',
+  'nostalgic',
+  'grateful',
+  'excited',
+] as const
+export type MemoryEmotion = (typeof MEMORY_EMOTIONS)[number]
 export const MEMORY_MENTIONS_MAX_COUNT = 50
 export const MEMORIES_DEFAULT_LIMIT = 20
 export const MEMORIES_MAX_LIMIT = 50
@@ -234,6 +243,7 @@ export interface StoredMemoryDetail {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
+  readonly emotion: MemoryEmotion | null
   readonly folder: { readonly id: string; readonly name: string }
   readonly owner: {
     readonly userId: string
@@ -265,6 +275,7 @@ export interface MemoryDetail {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
+  readonly emotion: MemoryEmotion | null
   readonly folder: { readonly id: string; readonly name: string | null }
   readonly breadcrumbs: readonly { readonly id: string; readonly name: string }[]
   readonly owner: {
@@ -294,6 +305,7 @@ export interface CreateMemoryInput {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
+  readonly emotion: MemoryEmotion | null
   readonly mentionPersonIds: readonly string[]
 }
 
@@ -303,6 +315,7 @@ export interface UpdateMemoryInput {
   readonly description?: string | null | undefined
   readonly happenedAt?: string | null | undefined
   readonly place?: string | null | undefined
+  readonly emotion?: MemoryEmotion | null | undefined
 }
 
 export type CreateMemoryOutcome =

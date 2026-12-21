@@ -93,6 +93,30 @@ describe('notificationDestination', () => {
         ),
       ),
     ).toEqual({ kind: 'page', href: '/cuenta/membresia' })
+    expect(
+      notificationDestination(
+        itemWith(
+          { kind: 'billing', status: 'active', planName: 'Personal' },
+          'subscription_started',
+        ),
+      ),
+    ).toEqual({ kind: 'page', href: '/cuenta/membresia' })
+    expect(
+      notificationDestination(
+        itemWith(
+          { kind: 'billing', status: 'active', planName: 'Familiar' },
+          'subscription_cancel_scheduled',
+        ),
+      ),
+    ).toEqual({ kind: 'page', href: '/cuenta/membresia' })
+    expect(
+      notificationDestination(
+        itemWith(
+          { kind: 'billing', status: 'canceled', planName: 'Familiar' },
+          'subscription_ended',
+        ),
+      ),
+    ).toEqual({ kind: 'page', href: '/cuenta/membresia' })
   })
 
   it('goes nowhere when the target is no longer available', () => {

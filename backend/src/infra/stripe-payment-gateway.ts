@@ -514,7 +514,7 @@ export class StripePaymentGateway implements PaymentGateway {
       interval: firstItem?.interval ?? null,
       currentPeriodStart: firstItem?.currentPeriodStart ?? null,
       currentPeriodEnd: firstItem?.currentPeriodEnd ?? null,
-      cancelAtPeriodEnd: subscription.cancel_at_period_end,
+      cancelAtPeriodEnd: subscription.cancel_at_period_end || subscription.cancel_at !== null,
       metadataAccountId: subscription.metadata.accountId ?? null,
       items,
     }

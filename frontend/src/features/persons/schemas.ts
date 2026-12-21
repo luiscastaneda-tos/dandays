@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { createAvatarUploadSchema } from '@/lib/avatar-upload'
 import { personsCopy } from '@/features/persons/copy'
-import type { AccountFilter, PersonsFilters, TagItem } from '@/features/persons/types'
+import type {
+  AccountFilter,
+  PersonLifeStatus,
+  PersonsFilters,
+  TagItem,
+} from '@/features/persons/types'
 
 const { validation, toasts } = personsCopy
 
@@ -31,6 +36,32 @@ export const optionalBirthdaySchema = z
   })
   .transform((value) => (value === '' ? null : value))
 
+export const PERSON_LIFE_STATUSES = [
+  'unknown',
+  'alive',
+  'deceased',
+] as const satisfies readonly PersonLifeStatus[]
+
+const lifeStatusSchema = z.enum(PERSON_LIFE_STATUSES)
+
+const optionalPhoneSchema = z
+  .string()
+  .trim()
+  .max(30, { error: validation.phoneInvalid })
+  .refine((value) => value === '' || /^\+?[\d\s().-]{7,}$/.test(value), {
+    error: validation.phoneInvalid,
+  })
+  .transform((value) => (value === '' ? null : value))
+
+const optionalEmailSchema = z
+  .string()
+  .trim()
+  .max(254, { error: validation.emailInvalid })
+  .refine((value) => value === '' || z.email().safeParse(value).success, {
+    error: validation.emailInvalid,
+  })
+  .transform((value) => (value === '' ? null : value))
+
 export const createPersonInputSchema = z.object({
   nickname: z
     .string({ error: validation.nicknameRequired })
@@ -39,6 +70,9 @@ export const createPersonInputSchema = z.object({
     .max(50, { error: validation.nicknameTooLong }),
   relationship: optionalTrimmedText(50, validation.relationshipTooLong),
   birthday: optionalBirthdaySchema,
+  lifeStatus: lifeStatusSchema,
+  phone: optionalPhoneSchema,
+  email: optionalEmailSchema,
   avatarPath: z.string().min(1).nullable(),
   tagIds: z.array(z.uuid()).max(20),
 })
@@ -47,6 +81,9 @@ export const updatePersonInputSchema = z.object({
   nickname: optionalTrimmedText(50, validation.nicknameTooLong).optional(),
   relationship: optionalTrimmedText(50, validation.relationshipTooLong).optional(),
   birthday: optionalBirthdaySchema.optional(),
+  lifeStatus: lifeStatusSchema.optional(),
+  phone: optionalPhoneSchema.optional(),
+  email: optionalEmailSchema.optional(),
   avatarPath: z.string().min(1).nullable().optional(),
   tagIds: z.array(z.uuid()).max(20).optional(),
 })

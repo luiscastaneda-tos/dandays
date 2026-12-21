@@ -102,18 +102,21 @@ Es una ventana (`Modal`; en celular, a pantalla completa). Tiene tres estados en
 **Composición:**
 - Arriba: avatar y nombre del usuario. Debajo, la **rama como botón** (como el "público" de una publicación), que abre el selector de ramas. Viene precargada con la rama actual, o con la última usada si se abre desde la raíz.
 - Al lado de la rama, las caritas de quién la ve, para que se entienda quién verá el recuerdo.
+- **Línea de privacidad:** debajo, «Solo tú lo verás.» o «Lo verán: Diego, Lupita y 3 más.», con la nota de que hereda de la rama y que al crearlo se puede compartir con más personas desde «Privacidad». No se eligen permisos dentro de la ventana: quién lo ve depende de la rama y se amplía después en el detalle.
 - **Título:** campo sin borde, en letra serif grande, con el texto de ejemplo "Ponle un título". Es obligatorio.
 - **Descripción:** campo sin borde, con el texto de ejemplo "¿Qué pasó ese día, Ana? (opcional)". **Siempre visible.**
-- **Barra "Agrega a tu recuerdo":** cuatro botones de solo ícono, cada uno con su `aria-label` y su tooltip:
+- **Barra "Agrega a tu recuerdo":** cinco botones de solo ícono, cada uno con su `aria-label` y su tooltip:
   - **Fotos:** abre el selector de archivos del sistema, con `multiple`, y acepta los tipos del contrato. Los archivos elegidos se ven como miniaturas, con "+N" si son muchos y un botón + para agregar más.
   - **Fecha:** muestra un selector de fecha. Al elegirla aparece la ficha "14 dic 2025 ✕".
   - **Lugar:** campo de texto (sin Google Maps por ahora). Aparece la ficha "📍 Casa de la abuela ✕".
+  - **Emoción:** «¿Cómo te sentiste?» con fichas 😊 Feliz, 😢 Triste, 😠 Enojado, 🥹 Nostálgico, 🙏 Agradecido y 🤩 Emocionado (una sola). Aparece la ficha "😊 Feliz ✕" y en el detalle se muestra «Se sintió feliz».
   - **Personas:** buscador de mis personas (`GET /persons?q=`) con selección múltiple. Aparece la ficha "Mamá, Diego y Lupita ✕".
+    - Abajo: «¿No está en tu lista? · Agregar persona nueva». Abre encima el mismo diálogo «Agregar persona» de `/personas` (vía `PersonQuickCreateProvider` + `GlobalCreatePersonDialog` en el layout, para no importar `features/persons` desde `features/memories`). Al guardarla queda etiquetada en el recuerdo.
 - Al quitar una ficha, ese dato se borra y su botón de la barra se desmarca.
 - **"Crear recuerdo":** deshabilitado mientras no haya título. Si hay archivos elegidos, dice "Crear recuerdo · 5 archivos".
 
 **Al crear:**
-1. `POST /memories` con título, descripción, fecha, lugar y `mentionPersonIds`.
+1. `POST /memories` con título, descripción, fecha, lugar, `emotion` y `mentionPersonIds`.
 2. Si no hay archivos: se cierra la ventana, aviso emergente "Recuerdo creado" y se navega al detalle.
 3. Si hay archivos, la ventana cambia al panel **"Subiendo a «…»"** (sección 6).
 
@@ -128,7 +131,7 @@ Es una ventana (`Modal`; en celular, a pantalla completa). Tiene tres estados en
 
 ## 5. Detalle del recuerdo (`/recuerdos/[memoryId]`) · `Recuerdo`, `M-Recuerdo`
 
-- **Arriba:** migas de pan y los botones Compartir, Agregar fotos y ⋯, según `viewer.can*`.
+- **Arriba:** migas de pan y los botones Privacidad (solo dueño: candado o personas + «Solo tú» / «Diego, Lupita y 3 más»), Compartir, Agregar fotos y ⋯, según `viewer.can*`. Privacidad y Compartir abren el mismo diálogo de quién lo ve.
 - **Menú ⋯ (dueño):** Editar, Elegir portada, Mover a otra rama y Eliminar recuerdo (`ConfirmDialog`: "Se borrarán sus fotos, comentarios y me gusta").
 - **Tarjeta principal:**
   - Título en serif.

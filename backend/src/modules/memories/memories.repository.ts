@@ -1,6 +1,7 @@
 import type {
   CreateMemoryOutcome,
   MemoriesSortMode,
+  MemoryEmotion,
   MemoryYearCount,
   PersonMemoriesFilter,
   RemoveMemoryOutcome,
@@ -39,6 +40,7 @@ export interface CreateMemoryParams {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
+  readonly emotion: MemoryEmotion | null
   readonly mentionPersonIds: readonly string[]
 }
 

@@ -19,6 +19,9 @@ const PERSON_SELECT = {
   nickname: true,
   relationship: true,
   birthday: true,
+  lifeStatus: true,
+  phone: true,
+  email: true,
   avatarPath: true,
   createdAt: true,
   updatedAt: true,
@@ -72,6 +75,9 @@ function mapPerson(row: PersonRow): StoredPerson {
     nickname: row.nickname,
     relationship: row.relationship,
     birthday: formatBirthday(row.birthday),
+    lifeStatus: row.lifeStatus,
+    phone: row.phone,
+    email: row.email,
     avatarPath: row.avatarPath,
     linkedUser: row.linkedUser,
     pendingLink:
@@ -140,7 +146,7 @@ export class PrismaPersonsRepository implements PersonsRepository {
 
   async listWithBirthday(accountId: string): Promise<readonly StoredPerson[]> {
     const rows = await this.prisma.person.findMany({
-      where: { accountId, birthday: { not: null } },
+      where: { accountId, birthday: { not: null }, lifeStatus: { not: 'deceased' } },
       select: PERSON_SELECT,
     })
     return rows.map(mapPerson)
@@ -280,6 +286,9 @@ export class PrismaPersonsRepository implements PersonsRepository {
           nickname: input.nickname,
           relationship: input.relationship,
           birthday: parseBirthday(input.birthday),
+          lifeStatus: input.lifeStatus,
+          phone: input.phone,
+          email: input.email,
           avatarPath: input.avatarPath,
           ...(input.tagIds.length === 0
             ? {}
@@ -326,6 +335,9 @@ export class PrismaPersonsRepository implements PersonsRepository {
         ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
         ...(input.relationship === undefined ? {} : { relationship: input.relationship }),
         ...(input.birthday === undefined ? {} : { birthday: parseBirthday(input.birthday) }),
+        ...(input.lifeStatus === undefined ? {} : { lifeStatus: input.lifeStatus }),
+        ...(input.phone === undefined ? {} : { phone: input.phone }),
+        ...(input.email === undefined ? {} : { email: input.email }),
         ...(input.avatarPath === undefined ? {} : { avatarPath: input.avatarPath }),
         ...(input.tagIds === undefined || input.tagIds.length === 0
           ? {}

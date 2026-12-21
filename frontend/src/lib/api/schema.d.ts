@@ -1083,6 +1083,16 @@ export interface paths {
                                  * @example 1995-04-18
                                  */
                                 birthday: string | null;
+                                /**
+                                 * @description Whether the person is alive, deceased or not stated.
+                                 * @example unknown
+                                 * @enum {string}
+                                 */
+                                lifeStatus: "unknown" | "alive" | "deceased";
+                                /** @example +52 55 1234 5678 */
+                                phone: string | null;
+                                /** @example ana@correo.com */
+                                email: string | null;
                                 /** @example Ana de la prepa */
                                 displayName: string;
                                 /** Format: uri */
@@ -1202,6 +1212,22 @@ export interface paths {
                          * @example 1995-04-18
                          */
                         birthday?: string | null;
+                        /**
+                         * @description Whether the person is alive, deceased or not stated.
+                         * @example unknown
+                         * @enum {string}
+                         */
+                        lifeStatus?: "unknown" | "alive" | "deceased";
+                        /**
+                         * @description Optional phone or WhatsApp number.
+                         * @example +52 55 1234 5678
+                         */
+                        phone?: string | null;
+                        /**
+                         * @description Optional contact email.
+                         * @example ana@correo.com
+                         */
+                        email?: string | null;
                         /** @description Path returned by the avatar-upload endpoint after uploading the image. Omit it or send null for no avatar. */
                         avatarPath?: string | null;
                         tagIds?: string[];
@@ -1227,6 +1253,16 @@ export interface paths {
                              * @example 1995-04-18
                              */
                             birthday: string | null;
+                            /**
+                             * @description Whether the person is alive, deceased or not stated.
+                             * @example unknown
+                             * @enum {string}
+                             */
+                            lifeStatus: "unknown" | "alive" | "deceased";
+                            /** @example +52 55 1234 5678 */
+                            phone: string | null;
+                            /** @example ana@correo.com */
+                            email: string | null;
                             /** @example Ana de la prepa */
                             displayName: string;
                             /** Format: uri */
@@ -1470,6 +1506,16 @@ export interface paths {
                                      * @example 1995-04-18
                                      */
                                     birthday: string | null;
+                                    /**
+                                     * @description Whether the person is alive, deceased or not stated.
+                                     * @example unknown
+                                     * @enum {string}
+                                     */
+                                    lifeStatus: "unknown" | "alive" | "deceased";
+                                    /** @example +52 55 1234 5678 */
+                                    phone: string | null;
+                                    /** @example ana@correo.com */
+                                    email: string | null;
                                     /** @example Ana de la prepa */
                                     displayName: string;
                                     /** Format: uri */
@@ -1709,6 +1755,16 @@ export interface paths {
                              * @example 1995-04-18
                              */
                             birthday: string | null;
+                            /**
+                             * @description Whether the person is alive, deceased or not stated.
+                             * @example unknown
+                             * @enum {string}
+                             */
+                            lifeStatus: "unknown" | "alive" | "deceased";
+                            /** @example +52 55 1234 5678 */
+                            phone: string | null;
+                            /** @example ana@correo.com */
+                            email: string | null;
                             /** @example Ana de la prepa */
                             displayName: string;
                             /** Format: uri */
@@ -1882,6 +1938,22 @@ export interface paths {
                          * @example 1995-04-18
                          */
                         birthday?: string | null;
+                        /**
+                         * @description Whether the person is alive, deceased or not stated.
+                         * @example unknown
+                         * @enum {string}
+                         */
+                        lifeStatus?: "unknown" | "alive" | "deceased";
+                        /**
+                         * @description Optional phone or WhatsApp number.
+                         * @example +52 55 1234 5678
+                         */
+                        phone?: string | null;
+                        /**
+                         * @description Optional contact email.
+                         * @example ana@correo.com
+                         */
+                        email?: string | null;
                         /** @description Path returned by the avatar-upload endpoint after uploading the image. Omit it or send null for no avatar. */
                         avatarPath?: string | null;
                         tagIds?: string[];
@@ -1907,6 +1979,16 @@ export interface paths {
                              * @example 1995-04-18
                              */
                             birthday: string | null;
+                            /**
+                             * @description Whether the person is alive, deceased or not stated.
+                             * @example unknown
+                             * @enum {string}
+                             */
+                            lifeStatus: "unknown" | "alive" | "deceased";
+                            /** @example +52 55 1234 5678 */
+                            phone: string | null;
+                            /** @example ana@correo.com */
+                            email: string | null;
                             /** @example Ana de la prepa */
                             displayName: string;
                             /** Format: uri */
@@ -2756,7 +2838,7 @@ export interface paths {
                                 /** Format: uuid */
                                 id: string;
                                 /** @enum {string} */
-                                type: "invitation_received" | "invitation_accepted" | "folder_shared" | "memory_shared" | "memory_collaboration_invited" | "memory_media_added" | "memory_commented" | "memory_liked" | "family_invitation_received" | "family_invitation_accepted" | "family_member_removed" | "family_member_left" | "subscription_payment_failed";
+                                type: "invitation_received" | "invitation_accepted" | "folder_shared" | "memory_shared" | "memory_collaboration_invited" | "memory_media_added" | "memory_commented" | "memory_liked" | "family_invitation_received" | "family_invitation_accepted" | "family_member_removed" | "family_member_left" | "subscription_payment_failed" | "subscription_started" | "subscription_cancel_scheduled" | "subscription_ended";
                                 /** Format: date-time */
                                 createdAt: string;
                                 /** Format: date-time */
@@ -4045,6 +4127,12 @@ export interface paths {
                         /** Format: date */
                         happenedAt?: string | null;
                         place?: string | null;
+                        /**
+                         * @description How the author felt about this memory.
+                         * @example happy
+                         * @enum {string|null}
+                         */
+                        emotion?: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
                         mentionPersonIds?: string[];
                     };
                 };
@@ -4064,6 +4152,12 @@ export interface paths {
                             /** Format: date */
                             happenedAt: string | null;
                             place: string | null;
+                            /**
+                             * @description How the author felt about this memory.
+                             * @example happy
+                             * @enum {string|null}
+                             */
+                            emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
                             folder: {
                                 /** Format: uuid */
                                 id: string;
@@ -4725,6 +4819,12 @@ export interface paths {
                             /** Format: date */
                             happenedAt: string | null;
                             place: string | null;
+                            /**
+                             * @description How the author felt about this memory.
+                             * @example happy
+                             * @enum {string|null}
+                             */
+                            emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
                             folder: {
                                 /** Format: uuid */
                                 id: string;
@@ -4953,6 +5053,12 @@ export interface paths {
                         /** Format: date */
                         happenedAt?: string | null;
                         place?: string | null;
+                        /**
+                         * @description How the author felt about this memory.
+                         * @example happy
+                         * @enum {string|null}
+                         */
+                        emotion?: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
                     };
                 };
             };
@@ -4971,6 +5077,12 @@ export interface paths {
                             /** Format: date */
                             happenedAt: string | null;
                             place: string | null;
+                            /**
+                             * @description How the author felt about this memory.
+                             * @example happy
+                             * @enum {string|null}
+                             */
+                            emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
                             folder: {
                                 /** Format: uuid */
                                 id: string;
@@ -9239,6 +9351,488 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/memories/{memoryId}/public-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get active public link for a memory */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active public link or null. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            link: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @example k7Qm2xPa9RfT4wLb8nZc3v */
+                                token: string;
+                                /**
+                                 * Format: uri
+                                 * @example https://dandays.app/r/k7Qm2xPa9RfT4wLb8nZc3v
+                                 */
+                                url: string;
+                                /** @enum {string} */
+                                accessMode: "view_only" | "contribute";
+                                /** Format: date-time */
+                                createdAt: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FORBIDDEN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Enable or update a memory public link */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default view_only
+                         * @enum {string}
+                         */
+                        accessMode?: "view_only" | "contribute";
+                    };
+                };
+            };
+            responses: {
+                /** @description Active public link. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            link: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @example k7Qm2xPa9RfT4wLb8nZc3v */
+                                token: string;
+                                /**
+                                 * Format: uri
+                                 * @example https://dandays.app/r/k7Qm2xPa9RfT4wLb8nZc3v
+                                 */
+                                url: string;
+                                /** @enum {string} */
+                                accessMode: "view_only" | "contribute";
+                                /** Format: date-time */
+                                createdAt: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FORBIDDEN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PUBLIC_LINK_MODE_UNAVAILABLE. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Disable the active public link for a memory */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Public link disabled. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FORBIDDEN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memories/{memoryId}/public-link/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke current public link and generate a new token */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description New active public link. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            link: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @example k7Qm2xPa9RfT4wLb8nZc3v */
+                                token: string;
+                                /**
+                                 * Format: uri
+                                 * @example https://dandays.app/r/k7Qm2xPa9RfT4wLb8nZc3v
+                                 */
+                                url: string;
+                                /** @enum {string} */
+                                accessMode: "view_only" | "contribute";
+                                /** Format: date-time */
+                                createdAt: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FORBIDDEN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/memories/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a publicly shared memory without authentication */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Public memory details and signed media. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            memory: {
+                                /** @example Los 60 de mamá */
+                                title: string;
+                                /** @example 2025-12-14 */
+                                happenedAt: string | null;
+                                /** @example Casa de la abuela, Toluca */
+                                place: string | null;
+                                /** @enum {string|null} */
+                                emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
+                                description: string | null;
+                                sharedBy: {
+                                    /** @example Ana Ruiz */
+                                    displayName: string;
+                                };
+                            };
+                            media: {
+                                items: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "photo" | "video" | "audio";
+                                    /** Format: uri */
+                                    url: string;
+                                    /** Format: date-time */
+                                    expiresAt: string;
+                                }[];
+                                total: number;
+                                /** Format: uuid */
+                                nextCursor: string | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: RATE_LIMITED. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9246,7 +9840,7 @@ export interface components {
         ErrorResponse: {
             error: {
                 /** @enum {string} */
-                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUESTS_PAUSED" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "NOT_SUBSCRIPTION_OWNER" | "ALREADY_IN_PLAN" | "ALREADY_IN_ANOTHER_FAMILY" | "PERSON_NOT_LINKED" | "FAMILY_INVITATION_PENDING" | "FAMILY_INVITATION_NOT_PENDING" | "HAS_PAID_PLAN" | "CANNOT_REMOVE_OWNER" | "BILLING_UNAVAILABLE" | "PAYMENT_FAILED" | "INTERNAL_ERROR";
+                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUESTS_PAUSED" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "NOT_SUBSCRIPTION_OWNER" | "ALREADY_IN_PLAN" | "ALREADY_IN_ANOTHER_FAMILY" | "PERSON_NOT_LINKED" | "FAMILY_INVITATION_PENDING" | "FAMILY_INVITATION_NOT_PENDING" | "HAS_PAID_PLAN" | "CANNOT_REMOVE_OWNER" | "BILLING_UNAVAILABLE" | "PAYMENT_FAILED" | "PUBLIC_LINK_MODE_UNAVAILABLE" | "RATE_LIMITED" | "INTERNAL_ERROR";
                 /** @description What happened and what the user can do about it. */
                 message: string;
                 /** @description Extra data for some codes, such as the invalid fields. */

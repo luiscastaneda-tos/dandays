@@ -11,17 +11,24 @@ import {
   CalendarIcon,
   ChevronRightIcon,
   FolderIcon,
+  LockIcon,
   MapPinIcon,
   PhotoIcon,
   PlusIcon,
   ShareIcon,
+  UsersIcon,
 } from '@/components/atoms/icons'
 import { AvatarStack } from '@/components/molecules/AvatarStack'
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/molecules/Breadcrumbs'
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { DropdownMenu, type DropdownMenuItem } from '@/components/molecules/DropdownMenu'
 import { callServerAction } from '@/lib/action-result'
-import { formatAddedDate, formatCalendarDateShort } from '@/lib/format-date'
+import {
+  formatAddedDate,
+  formatBirthdayFull,
+  formatCalendarDateShort,
+  formatLongDate,
+} from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
 import { deleteMemoryAction } from '@/features/memories/actions'
@@ -54,7 +61,7 @@ export function MemoryDetailView({
 }: MemoryDetailViewProps) {
   const router = useRouter()
   const toast = useToast()
-  const { breadcrumbs, folderDialogs, memoryDetail, privacy, toasts } = memoriesCopy
+  const { breadcrumbs, composer, folderDialogs, memoryDetail, privacy, toasts } = memoriesCopy
   const [dialog, setDialog] = useState<DetailDialog>(null)
   const [deleting, setDeleting] = useState(false)
   const [commentCountDelta, setCommentCountDelta] = useState(0)
@@ -93,6 +100,7 @@ export function MemoryDetailView({
   const activeFolderCrumb = memory.breadcrumbs.at(-1)
   const folderName = activeFolderCrumb?.name ?? ''
   const dateLabel = formatCalendarDateShort(memory.happenedAt) ?? formatAddedDate(memory.createdAt)
+  const longDateLabel = formatBirthdayFull(memory.happenedAt) ?? formatLongDate(memory.createdAt)
 
   function openLightbox(mediaId: string) {
     router.replace(`${routes.memoryDetail(memory.id)}?foto=${mediaId}`, { scroll: false })
@@ -146,6 +154,16 @@ export function MemoryDetailView({
     : []
 
   const access = memory.access
+  const emotion = memory.emotion === null ? null : composer.emotions[memory.emotion]
+  const privacySummary =
+    access === null
+      ? null
+      : access.peopleCount === 0
+        ? privacy.private
+        : privacy.viewersInline(
+            access.preview.map((person) => person.displayName),
+            access.peopleCount,
+          )
 
   return (
     <div className="flex flex-1 flex-col gap-5 pb-10">
@@ -153,6 +171,21 @@ export function MemoryDetailView({
         <Breadcrumbs items={breadcrumbItems} ariaLabel={breadcrumbs.ariaLabel} />
 
         <div className="flex flex-wrap items-center gap-2">
+          {memory.viewer.canShare && access !== null && privacySummary !== null ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={memoryDetail.privacyButtonAria(privacySummary)}
+              onClick={() => setDialog('share')}
+            >
+              {access.peopleCount === 0 ? <LockIcon size={15} /> : <UsersIcon size={15} />}
+              <span>{memoryDetail.privacyButton}</span>
+              <span className="max-w-[160px] truncate font-normal text-muted">
+                {privacySummary}
+              </span>
+            </Button>
+          ) : null}
+
           {memory.viewer.canShare ? (
             <Button variant="secondary" size="sm" onClick={() => setDialog('share')}>
               <ShareIcon size={15} />
@@ -195,6 +228,13 @@ export function MemoryDetailView({
                   <span className="inline-flex items-center gap-1.5">
                     <MapPinIcon size={14} />
                     {memory.place}
+                  </span>
+                ) : null}
+
+                {emotion !== null ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true">{emotion.emoji}</span>
+                    {memoryDetail.emotionLabel(emotion.label)}
                   </span>
                 ) : null}
 
@@ -477,6 +517,10 @@ export function MemoryDetailView({
           memoryId={memory.id}
           folderId={memory.folder.id}
           resourceTitle={memory.title}
+          canShare={memory.viewer.canShare}
+          ownerName={memory.owner.displayName}
+          memoryDateLabel={longDateLabel}
+          memoryPlace={memory.place}
           onClose={() => setDialog(null)}
           onSaved={refresh}
         />

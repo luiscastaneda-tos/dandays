@@ -261,7 +261,6 @@ export function MembershipView({
 
       <StripeReturnBanner
         mode={stripeReturnMode}
-        initialPlanKey={membership.plan.key}
         initialExtraBytes={membership.storage.extraBytes}
       />
 

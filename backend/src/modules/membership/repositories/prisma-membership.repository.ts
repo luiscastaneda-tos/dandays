@@ -249,6 +249,24 @@ export class PrismaMembershipRepository implements MembershipRepository {
       })
     }
 
+    if (ownerIdentity.userId === '') {
+      const ownerMember = await this.prisma.accountMember.findFirst({
+        where: { accountId: sub.ownerAccountId, role: 'owner' },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          user: { select: { id: true, username: true, displayName: true, avatarPath: true } },
+        },
+      })
+      if (ownerMember !== null) {
+        ownerIdentity = {
+          userId: ownerMember.user.id,
+          username: ownerMember.user.username,
+          displayName: ownerMember.user.displayName,
+          avatarPath: ownerMember.user.avatarPath,
+        }
+      }
+    }
+
     const isPaidActive =
       sub.plan.key !== 'free' && (sub.status === 'active' || sub.status === 'past_due')
     const blockedReason: ReceivedInvitationBlockedReason = !isOwner

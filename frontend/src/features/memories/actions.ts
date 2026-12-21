@@ -29,6 +29,8 @@ import type {
   MediaUploadBatchResponse,
   MemoriesListData,
   MemoryDetail,
+  MemoryEmotion,
+  MemoryPublicLink,
   MemorySort,
   OnThisDayData,
   PersonChoice,
@@ -253,6 +255,7 @@ export async function createMemoryAction(input: {
   description: string
   happenedAt: string
   place: string
+  emotion: MemoryEmotion | null
   mentionPersonIds: string[]
 }): Promise<ActionResult<MemoryDetail>> {
   const parsed = createMemoryInputSchema.safeParse(input)
@@ -269,6 +272,7 @@ export async function createMemoryAction(input: {
         description: parsed.data.description,
         happenedAt: parsed.data.happenedAt,
         place: parsed.data.place,
+        emotion: parsed.data.emotion,
         mentionPersonIds: parsed.data.mentionPersonIds,
       },
     }),
@@ -305,6 +309,7 @@ export async function updateMemoryAction(
     description: string
     happenedAt: string
     place: string
+    emotion: MemoryEmotion | null
     mentionPersonIds: string[]
   },
 ): Promise<ActionResult<MemoryDetail>> {
@@ -581,4 +586,76 @@ export async function showAnotherOnThisDayAction(input: {
     return failure(memoriesCopy.onThisDay.showAnotherError)
   }
   return success(result.data)
+}
+
+export async function getMemoryPublicLinkAction(
+  memoryId: string,
+): Promise<ActionResult<MemoryPublicLink | null>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.GET('/api/v1/memories/{memoryId}/public-link', {
+      params: { path: { memoryId } },
+    }),
+  )
+  if (result === null || result.data === undefined) {
+    if (result !== null) {
+      redirectOnAuthError(result.response.status, result.error)
+    }
+    return failure(memoriesCopy.share.publicLink.loadError)
+  }
+  return success(result.data.link)
+}
+
+export async function enableMemoryPublicLinkAction(
+  memoryId: string,
+): Promise<ActionResult<MemoryPublicLink>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.PUT('/api/v1/memories/{memoryId}/public-link', {
+      params: { path: { memoryId } },
+      body: { accessMode: 'view_only' },
+    }),
+  )
+  if (result === null || result.data === undefined || result.data.link === null) {
+    if (result !== null) {
+      redirectOnAuthError(result.response.status, result.error)
+    }
+    return failure(memoriesCopy.share.publicLink.updateError)
+  }
+  return success(result.data.link)
+}
+
+export async function rotateMemoryPublicLinkAction(
+  memoryId: string,
+): Promise<ActionResult<MemoryPublicLink>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.POST('/api/v1/memories/{memoryId}/public-link/rotate', {
+      params: { path: { memoryId } },
+    }),
+  )
+  if (result === null || result.data === undefined || result.data.link === null) {
+    if (result !== null) {
+      redirectOnAuthError(result.response.status, result.error)
+    }
+    return failure(memoriesCopy.share.publicLink.updateError)
+  }
+  return success(result.data.link)
+}
+
+export async function disableMemoryPublicLinkAction(memoryId: string): Promise<ActionResult<null>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.DELETE('/api/v1/memories/{memoryId}/public-link', {
+      params: { path: { memoryId } },
+    }),
+  )
+  if (result === null) {
+    return failure(memoriesCopy.share.publicLink.updateError)
+  }
+  if (!result.response.ok) {
+    redirectOnAuthError(result.response.status, result.error)
+    return failure(memoriesCopy.share.publicLink.updateError)
+  }
+  return success(null)
 }

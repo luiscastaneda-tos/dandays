@@ -1,5 +1,7 @@
 import type { FieldErrors } from '@/lib/action-result'
-import type { PersonItem, TagItem } from '@/features/persons/types'
+import type { PersonItem, PersonLifeStatus, TagItem } from '@/features/persons/types'
+
+export type PersonFormTextField = 'nickname' | 'relationship' | 'birthday' | 'phone' | 'email'
 
 export type PersonFormStatus = 'idle' | 'submitting' | 'confirm-delete' | 'deleting'
 
@@ -7,6 +9,9 @@ export type PersonFormState = {
   nickname: string
   relationship: string
   birthday: string
+  lifeStatus: PersonLifeStatus
+  phone: string
+  email: string
   tagIds: string[]
   addedTags: TagItem[]
   selectedFile: File | null
@@ -16,7 +21,8 @@ export type PersonFormState = {
 }
 
 export type PersonFormAction =
-  | { type: 'set-field'; field: 'nickname' | 'relationship' | 'birthday'; value: string }
+  | { type: 'set-field'; field: PersonFormTextField; value: string }
+  | { type: 'set-life-status'; value: PersonLifeStatus }
   | { type: 'set-tags'; tagIds: string[] }
   | { type: 'add-tag'; tag: TagItem }
   | { type: 'set-file'; file: File | null }
@@ -29,6 +35,9 @@ export function createPersonFormState(person: PersonItem | undefined): PersonFor
     nickname: person?.nickname ?? '',
     relationship: person?.relationship ?? '',
     birthday: person?.birthday ?? '',
+    lifeStatus: person?.lifeStatus ?? 'unknown',
+    phone: person?.phone ?? '',
+    email: person?.email ?? '',
     tagIds: person === undefined ? [] : person.tags.map((tag) => tag.id),
     addedTags: [],
     selectedFile: null,
@@ -49,6 +58,8 @@ export function personFormReducer(
         [action.field]: action.value,
         fieldErrors: { ...state.fieldErrors, [action.field]: undefined },
       }
+    case 'set-life-status':
+      return { ...state, lifeStatus: action.value }
     case 'set-tags':
       return { ...state, tagIds: action.tagIds }
     case 'add-tag':

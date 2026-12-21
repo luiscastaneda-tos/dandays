@@ -79,6 +79,7 @@ describe('MemoriesService', () => {
         description: null,
         happenedAt: '2026-12-16',
         place: null,
+        emotion: null,
         mentionPersonIds: [],
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
@@ -103,6 +104,7 @@ describe('MemoriesService', () => {
       description: 'Gran día',
       happenedAt: '2025-12-14',
       place: 'Toluca',
+      emotion: 'happy',
       folder: { id: FOLDER_ID, name: 'Privada' },
       owner: { userId: 'owner-1', displayName: 'Ana Ruiz', username: 'ana.ruiz', avatarPath: null },
       cover: null,

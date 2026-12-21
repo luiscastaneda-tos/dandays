@@ -3,21 +3,25 @@
 import { useEffect, useState } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
-import { CheckIcon } from '@/components/atoms/icons'
+import { Button } from '@/components/atoms/Button'
+import { CheckIcon, PlusIcon } from '@/components/atoms/icons'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { SearchInput } from '@/components/molecules/SearchInput'
 import { initialsOf } from '@/lib/initials'
 import { searchMentionPersonsAction } from '@/features/memories/actions'
 import { memoriesCopy } from '@/features/memories/copy'
 import type { PersonChoice } from '@/features/memories/types'
+import { usePersonQuickCreate } from '@/providers/PersonQuickCreateProvider'
 
 type MentionPickerPanelProps = {
   selectedIds: ReadonlySet<string>
   onToggle: (person: PersonChoice) => void
+  onCreated: (person: PersonChoice) => void
 }
 
-export function MentionPickerPanel({ selectedIds, onToggle }: MentionPickerPanelProps) {
+export function MentionPickerPanel({ selectedIds, onToggle, onCreated }: MentionPickerPanelProps) {
   const { composer } = memoriesCopy
+  const { requestPersonCreation } = usePersonQuickCreate()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PersonChoice[]>([])
   const [loading, setLoading] = useState(true)
@@ -83,6 +87,19 @@ export function MentionPickerPanel({ selectedIds, onToggle }: MentionPickerPanel
           })}
         </div>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-divider-soft pt-2.5">
+        <span className="text-xs text-muted">{composer.personsMissingHint}</span>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => requestPersonCreation(onCreated)}
+          className="min-h-0 px-3 py-1.5 text-xs"
+        >
+          <PlusIcon size={14} />
+          {composer.personsCreate}
+        </Button>
+      </div>
     </div>
   )
 }

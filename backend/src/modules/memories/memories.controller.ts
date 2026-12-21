@@ -5,6 +5,7 @@ import type {
   MemoriesSortMode,
   MemoryCover,
   MemoryDetail,
+  MemoryEmotion,
   MemoryMention,
   MemoryYearCount,
   OnThisDayQuery,
@@ -20,6 +21,7 @@ export interface CreateMemoryBody {
   readonly description?: string | null | undefined
   readonly happenedAt?: string | null | undefined
   readonly place?: string | null | undefined
+  readonly emotion?: MemoryEmotion | null | undefined
   readonly mentionPersonIds?: readonly string[] | undefined
 }
 
@@ -77,6 +79,7 @@ export class MemoriesController {
       description: body.description ?? null,
       happenedAt: body.happenedAt ?? null,
       place: body.place ?? null,
+      emotion: body.emotion ?? null,
       mentionPersonIds: body.mentionPersonIds ?? [],
     })
 

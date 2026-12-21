@@ -1,10 +1,11 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
-import { AlertIcon } from '@/components/atoms/icons'
+import { AlertIcon, CheckIcon, ClockIcon, CreditCardIcon } from '@/components/atoms/icons'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { formatRelativeTime } from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
@@ -51,6 +52,9 @@ function buildBodyText(item: NotificationItem): string {
         case 'family_member_removed':
         case 'family_member_left':
         case 'subscription_payment_failed':
+        case 'subscription_started':
+        case 'subscription_cancel_scheduled':
+        case 'subscription_ended':
           return items.memorySharedWithTitle(item.target.memoryTitle)
       }
     case 'memory_media':
@@ -75,6 +79,9 @@ function buildBodyText(item: NotificationItem): string {
         case 'family_member_removed':
         case 'family_member_left':
         case 'subscription_payment_failed':
+        case 'subscription_started':
+        case 'subscription_cancel_scheduled':
+        case 'subscription_ended':
           return mediaLabel === null
             ? items.likedMemory(item.target.memoryTitle)
             : items.likedMedia(mediaLabel, item.target.memoryTitle)
@@ -99,12 +106,77 @@ function buildBodyText(item: NotificationItem): string {
         case 'memory_liked':
         case 'family_invitation_received':
         case 'subscription_payment_failed':
+        case 'subscription_started':
+        case 'subscription_cancel_scheduled':
+        case 'subscription_ended':
           return items.familyMemberRemoved
       }
     case 'billing':
-      return items.billingPaymentFailed(item.target.planName)
+      switch (item.type) {
+        case 'subscription_started':
+          return items.billingSubscriptionStarted(item.target.planName)
+        case 'subscription_cancel_scheduled':
+          return items.billingSubscriptionCancelScheduled(item.target.planName)
+        case 'subscription_ended':
+          return items.billingSubscriptionEnded(item.target.planName)
+        case 'subscription_payment_failed':
+        case 'invitation_received':
+        case 'invitation_accepted':
+        case 'folder_shared':
+        case 'memory_shared':
+        case 'memory_collaboration_invited':
+        case 'memory_media_added':
+        case 'memory_commented':
+        case 'memory_liked':
+        case 'family_invitation_received':
+        case 'family_invitation_accepted':
+        case 'family_member_removed':
+        case 'family_member_left':
+          return items.billingPaymentFailed(item.target.planName)
+      }
     case 'unavailable':
       return items.targetUnavailable
+  }
+}
+
+function billingBadgeFor(
+  type: NotificationItem['type'],
+  compact: boolean,
+): { toneClass: string; icon: ReactNode } {
+  const iconSize = compact ? 15 : 18
+  switch (type) {
+    case 'subscription_started':
+      return {
+        toneClass: 'bg-success-soft text-success',
+        icon: <CheckIcon size={iconSize} />,
+      }
+    case 'subscription_cancel_scheduled':
+      return {
+        toneClass: 'bg-warning-soft text-warning',
+        icon: <ClockIcon size={iconSize} />,
+      }
+    case 'subscription_ended':
+      return {
+        toneClass: 'bg-surface-hover text-ink-soft',
+        icon: <CreditCardIcon size={iconSize} />,
+      }
+    case 'subscription_payment_failed':
+    case 'invitation_received':
+    case 'invitation_accepted':
+    case 'folder_shared':
+    case 'memory_shared':
+    case 'memory_collaboration_invited':
+    case 'memory_media_added':
+    case 'memory_commented':
+    case 'memory_liked':
+    case 'family_invitation_received':
+    case 'family_invitation_accepted':
+    case 'family_member_removed':
+    case 'family_member_left':
+      return {
+        toneClass: 'bg-danger-soft text-danger',
+        icon: <AlertIcon size={iconSize} />,
+      }
   }
 }
 
@@ -136,6 +208,7 @@ export function NotificationRow({
   const [busyAction, setBusyAction] = useState<RowBusyAction>('none')
 
   const isSystemBilling = item.target.kind === 'billing'
+  const billingBadge = isSystemBilling ? billingBadgeFor(item.type, compact) : null
   const actorName = item.actor?.displayName ?? items.someone
   const actorToneKey = item.actor?.userId ?? item.id
   const isUnread = item.readAt === null
@@ -186,14 +259,14 @@ export function NotificationRow({
           onClick={() => onSelect(item)}
           className="flex min-w-0 flex-1 items-start gap-3 text-left"
         >
-          {isSystemBilling ? (
+          {billingBadge !== null ? (
             <span
               aria-hidden="true"
-              className={`mt-0.5 inline-flex flex-none items-center justify-center rounded-full bg-danger-soft text-danger ${
+              className={`mt-0.5 inline-flex flex-none items-center justify-center rounded-full ${billingBadge.toneClass} ${
                 compact ? 'size-8' : 'size-10'
               }`}
             >
-              <AlertIcon size={compact ? 15 : 18} />
+              {billingBadge.icon}
             </span>
           ) : (
             <Avatar
