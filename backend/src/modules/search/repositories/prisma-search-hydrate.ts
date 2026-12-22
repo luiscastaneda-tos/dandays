@@ -84,6 +84,7 @@ async function hydrateSearchFolders(
     where: { id: { in: folderIds } },
     select: {
       id: true,
+      coverStorageKey: true,
       coverMedia: { select: { id: true, storageKey: true, kind: true, status: true } },
       _count: { select: { children: true, memories: true } },
     },
@@ -95,7 +96,11 @@ async function hydrateSearchFolders(
 
   const rowById = new Map(rows.map((row) => [row.id, row]))
   const needingAutoCover = rows
-    .filter((row) => row.coverMedia?.kind !== 'photo' || row.coverMedia.status !== 'ready')
+    .filter(
+      (row) =>
+        row.coverStorageKey === null &&
+        (row.coverMedia?.kind !== 'photo' || row.coverMedia.status !== 'ready'),
+    )
     .map((row) => row.id)
   const autoCovers = await findFolderAutoCovers(prisma, needingAutoCover)
 
@@ -105,9 +110,11 @@ async function hydrateSearchFolders(
       return []
     }
     const explicitCover: StoredSearchCover | null =
-      row.coverMedia?.kind === 'photo' && row.coverMedia.status === 'ready'
-        ? { mediaId: row.coverMedia.id, storageKey: row.coverMedia.storageKey, isAuto: false }
-        : null
+      row.coverStorageKey !== null
+        ? { mediaId: null, storageKey: row.coverStorageKey, isAuto: false }
+        : row.coverMedia?.kind === 'photo' && row.coverMedia.status === 'ready'
+          ? { mediaId: row.coverMedia.id, storageKey: row.coverMedia.storageKey, isAuto: false }
+          : null
     return [
       {
         id: candidate.id,
@@ -143,6 +150,7 @@ async function hydrateSearchMemories(
       select: {
         id: true,
         coverMediaId: true,
+        coverStorageKey: true,
         media: {
           where: { status: 'ready' },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -178,6 +186,10 @@ async function hydrateSearchMemories(
       return []
     }
     const summary = summarizeMemoryMedia(row.media, row.coverMediaId)
+    const cover: StoredSearchCover | null =
+      row.coverStorageKey !== null
+        ? { mediaId: null, storageKey: row.coverStorageKey, isAuto: false }
+        : summary.cover
     return [
       {
         card: {
@@ -187,7 +199,7 @@ async function hydrateSearchMemories(
           happenedAt: formatDateOnly(candidate.happenedAt),
           place: candidate.place,
           folder: { id: candidate.folderId, path: candidate.folderPath },
-          cover: summary.cover,
+          cover,
           counts: {
             photos: summary.photos,
             videos: summary.videos,

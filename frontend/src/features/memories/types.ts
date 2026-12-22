@@ -20,7 +20,8 @@ export type MemoryYearItem = MemoryYearsData['items'][number]
 export type MemoryDetail =
   paths['/api/v1/memories/{memoryId}']['get']['responses'][200]['content']['application/json']
 export type MemoryCardAccessSummary = NonNullable<MemorySummary['access']>
-export type MemoryEmotion = NonNullable<MemoryDetail['emotion']>
+export type ReactionKind = NonNullable<LikeStateData['myReaction']>
+export type ReactionCounts = LikeStateData['reactionCounts']
 
 export type MemoryDetailAccessSummary = NonNullable<MemoryDetail['access']>
 export type FolderAccessSummary = NonNullable<FolderDetail['access']>

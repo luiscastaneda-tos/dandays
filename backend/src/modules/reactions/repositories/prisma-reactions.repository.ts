@@ -1,4 +1,8 @@
 import { Prisma, type PrismaClient } from '../../../generated/prisma/client'
+import {
+  createEmptyReactionCounts,
+  type ReactionKindValue,
+} from '../../../shared/reactions/reaction-kinds'
 import type { ReactionsRepository, ReadyMediaReactionTarget } from '../reactions.repository'
 import type {
   ListLikesQuery,
@@ -31,73 +35,79 @@ export class PrismaReactionsRepository implements ReactionsRepository {
     return members.map((member) => member.userId)
   }
 
-  async setMemoryLike(
+  setMemoryReaction(
     memoryId: string,
     userId: string,
-    liked: boolean,
+    kind: ReactionKindValue | null,
   ): Promise<SetLikeRepositoryResult> {
-    let created = false
-    if (liked) {
-      const existing = await this.prisma.reaction.findFirst({
-        where: { memoryId, mediaId: null, userId, kind: 'like' },
-        select: { id: true },
-      })
-      if (existing === null) {
-        try {
-          await this.prisma.reaction.create({
-            data: { memoryId, mediaId: null, userId, kind: 'like' },
-          })
-          created = true
-        } catch (error) {
-          if (!isUniqueViolation(error)) {
-            throw error
-          }
-        }
-      }
-    } else {
-      await this.prisma.reaction.deleteMany({
-        where: { memoryId, mediaId: null, userId, kind: 'like' },
-      })
-    }
-    const likeCount = await this.prisma.reaction.count({
-      where: { memoryId, mediaId: null, kind: 'like' },
-    })
-    return { likeCount, likedByMe: liked, created }
+    return this.setReaction(memoryId, null, userId, kind)
   }
 
-  async setMediaLike(
+  setMediaReaction(
     memoryId: string,
     mediaId: string,
     userId: string,
-    liked: boolean,
+    kind: ReactionKindValue | null,
+  ): Promise<SetLikeRepositoryResult> {
+    return this.setReaction(memoryId, mediaId, userId, kind)
+  }
+
+  private async setReaction(
+    memoryId: string,
+    mediaId: string | null,
+    userId: string,
+    kind: ReactionKindValue | null,
   ): Promise<SetLikeRepositoryResult> {
     let created = false
-    if (liked) {
+    if (kind !== null) {
       const existing = await this.prisma.reaction.findFirst({
-        where: { memoryId, mediaId, userId, kind: 'like' },
-        select: { id: true },
+        where: { memoryId, mediaId, userId },
+        select: { id: true, kind: true },
       })
       if (existing === null) {
         try {
           await this.prisma.reaction.create({
-            data: { memoryId, mediaId, userId, kind: 'like' },
+            data: { memoryId, mediaId, userId, kind },
           })
           created = true
         } catch (error) {
           if (!isUniqueViolation(error)) {
             throw error
           }
+          await this.prisma.reaction.updateMany({
+            where: { memoryId, mediaId, userId },
+            data: { kind },
+          })
         }
+      } else if (existing.kind !== kind) {
+        await this.prisma.reaction.update({
+          where: { id: existing.id },
+          data: { kind },
+        })
       }
     } else {
       await this.prisma.reaction.deleteMany({
-        where: { memoryId, mediaId, userId, kind: 'like' },
+        where: { memoryId, mediaId, userId },
       })
     }
-    const likeCount = await this.prisma.reaction.count({
-      where: { memoryId, mediaId, kind: 'like' },
+    const grouped = await this.prisma.reaction.groupBy({
+      by: ['kind'],
+      where: { memoryId, mediaId },
+      _count: { _all: true },
     })
-    return { likeCount, likedByMe: liked, created }
+    const reactionCounts = createEmptyReactionCounts()
+    let likeCount = 0
+    for (const row of grouped) {
+      reactionCounts[row.kind] = row._count._all
+      likeCount += row._count._all
+    }
+    return {
+      likeCount,
+      likedByMe: kind !== null,
+      myReaction: kind,
+      reactionCounts,
+      created,
+    }
   }
 
   async listLikes(memoryId: string, query: ListLikesQuery): Promise<StoredListLikesResult> {
@@ -105,13 +115,13 @@ export class PrismaReactionsRepository implements ReactionsRepository {
       where: {
         memoryId,
         mediaId: query.mediaId ?? null,
-        kind: 'like',
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       ...(query.cursor === undefined ? {} : { cursor: { id: query.cursor }, skip: 1 }),
       take: query.limit + 1,
       select: {
         id: true,
+        kind: true,
         createdAt: true,
         user: { select: { id: true, displayName: true, username: true, avatarPath: true } },
       },
@@ -125,6 +135,7 @@ export class PrismaReactionsRepository implements ReactionsRepository {
         displayName: row.user.displayName,
         username: row.user.username,
         avatarPath: row.user.avatarPath,
+        kind: row.kind,
         createdAt: row.createdAt.toISOString(),
       })),
       nextCursor: hasMore ? (pageRows.at(-1)?.id ?? null) : null,

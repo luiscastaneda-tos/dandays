@@ -401,6 +401,7 @@ export class PrismaSharedRepository implements SharedRepository {
             select: {
               id: true,
               name: true,
+              coverStorageKey: true,
               coverMedia: { select: { id: true, storageKey: true, status: true, kind: true } },
               _count: { select: { memories: true } },
             },
@@ -417,6 +418,7 @@ export class PrismaSharedRepository implements SharedRepository {
               happenedAt: true,
               place: true,
               coverMediaId: true,
+              coverStorageKey: true,
               createdAt: true,
               media: {
                 where: { status: 'ready' },
@@ -437,7 +439,9 @@ export class PrismaSharedRepository implements SharedRepository {
 
     const needingAutoCover = folders
       .filter(
-        (folder) => folder.coverMedia?.kind !== 'photo' || folder.coverMedia.status !== 'ready',
+        (folder) =>
+          folder.coverStorageKey === null &&
+          (folder.coverMedia?.kind !== 'photo' || folder.coverMedia.status !== 'ready'),
       )
       .map((folder) => folder.id)
     const autoCovers = await findFolderAutoCovers(this.prisma, needingAutoCover)
@@ -454,15 +458,17 @@ export class PrismaSharedRepository implements SharedRepository {
           continue
         }
         const explicitCover: StoredSharedCover | null =
-          folder.coverMedia !== null &&
-          folder.coverMedia.status === 'ready' &&
-          folder.coverMedia.kind === 'photo'
-            ? {
-                mediaId: folder.coverMedia.id,
-                storageKey: folder.coverMedia.storageKey,
-                isAuto: false,
-              }
-            : null
+          folder.coverStorageKey !== null
+            ? { mediaId: null, storageKey: folder.coverStorageKey, isAuto: false }
+            : folder.coverMedia !== null &&
+                folder.coverMedia.status === 'ready' &&
+                folder.coverMedia.kind === 'photo'
+              ? {
+                  mediaId: folder.coverMedia.id,
+                  storageKey: folder.coverMedia.storageKey,
+                  isAuto: false,
+                }
+              : null
         items.push({
           id: item.cursorKey,
           type: 'folder',
@@ -481,6 +487,10 @@ export class PrismaSharedRepository implements SharedRepository {
           continue
         }
         const summary = summarizeMemoryMedia(memory.media, memory.coverMediaId)
+        const cover: StoredSharedCover | null =
+          memory.coverStorageKey !== null
+            ? { mediaId: null, storageKey: memory.coverStorageKey, isAuto: false }
+            : summary.cover
         items.push({
           id: item.cursorKey,
           type: 'memory',
@@ -491,7 +501,7 @@ export class PrismaSharedRepository implements SharedRepository {
             happenedAt: formatDateOnly(memory.happenedAt),
             place: memory.place,
             folder: { id: memory.folderId, path: null },
-            cover: summary.cover,
+            cover,
             counts: {
               photos: summary.photos,
               videos: summary.videos,

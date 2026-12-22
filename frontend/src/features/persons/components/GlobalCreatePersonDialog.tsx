@@ -35,6 +35,7 @@ export function GlobalCreatePersonDialog() {
     <PersonFormModal
       open
       mode="create"
+      variant="short"
       tags={tags}
       onClose={closePersonCreation}
       onSaved={(person) => {

@@ -11,7 +11,7 @@ Estas pantallas son para quien las implementa en el frontend.
 |---|---|
 | Campana en el sidebar (escritorio) | Abre el **desplegable**. |
 | Campana en barra superior móvil | Lleva directo a `/avisos`. No hay desplegable. |
-| `/avisos?filtro=todos\|sin-leer\|solicitudes` | Pantalla completa. |
+| `/avisos?filtro=todos\|sin-leer\|solicitudes\|enviadas` | Pantalla completa. `enviadas` es del rediseño (sin implementar). |
 | Diálogo «Aceptar solicitud» | Se abre sobre la pantalla actual (desde Avisos o desde Buscar en Dandays cuando hay solicitud entrante). En móvil es una hoja que sube desde abajo. |
 
 El código de avisos vive en `features/notifications`. El diálogo de aceptar vive en `features/persons` porque crea o vincula personas. El aviso solo expone `target.kind` y `linkRequestId`; `app/` compone ambas features sin violar `local/feature-boundaries`.
@@ -37,7 +37,7 @@ El código de avisos vive en `features/notifications`. El diálogo de aceptar vi
 
 ## Pantalla `/avisos`
 
-- Filtros: **Todos**, **Sin leer · N** y **Solicitudes · N** (los números vienen en `counts: { unread, pendingRequests }` de `GET /notifications`). Son chips que actualizan `?filtro=` en la URL.
+- Filtros: **Todos**, **Sin leer · N**, **Solicitudes · N** y, con el rediseño, **Enviadas · N** (sección siguiente) (los números vienen en `counts: { unread, pendingRequests }` de `GET /notifications`). Son chips que actualizan `?filtro=` en la URL.
 - Grupos por fecha local: **Hoy**, **Esta semana** y **Antes**.
 - Botón «Ver más avisos» / carga incremental por cursor.
 - «Marcar todo como leído» arriba a la derecha.
@@ -45,6 +45,30 @@ El código de avisos vive en `features/notifications`. El diálogo de aceptar vi
   - Todos: «Aún no tienes avisos».
   - Sin leer: «Estás al día».
   - Solicitudes: «No tienes solicitudes pendientes».
+
+## Pestaña «Enviadas» (rediseño) · `Avisos-Enviadas`, `M-Avisos-Enviadas`, `Avisos-Enviadas-Estados`
+
+**Diseñado, sin implementar.** El contrato está en `docs/contratos/AVISOS.md` §4.1. Hay que aprobar el cambio en `email_invitations` antes de construirlo.
+
+- **Chip «Enviadas · N»** después de «Solicitudes», con `?filtro=enviadas`. N sale de `counts.sent`. En celular los chips se desplazan de lado y el elegido queda a la vista. En esta pestaña no aparece «Marcar todo como leído», porque no son avisos.
+- **Solicitudes de vínculo · N:**
+  - avatar con un clip morado, «**Lupita Ruiz** @lupitar» y «Para vincular con tu registro «Lupita» · enviada hace 2 días»;
+  - la píldora amarilla «Pendiente» y el botón «Cancelar».
+- **Invitaciones por correo · N:**
+  - ícono de sobre, el correo enmascarado «t•••@correo.com» y «Invitación para «Abuela Tere» · enviada hoy a las 10:30»;
+  - «Reenviar» y «Cancelar».
+  - Si todavía no se puede reenviar, «Reenviar» va deshabilitado con «Podrás reenviar mañana a las 10:30» debajo, a partir de `canResendAt`.
+- **Nota al final:** «Por privacidad no te avisamos cuando alguien crea su cuenta con tu invitación. Cuando la tenga, búscala por su @usuario para vincularla».
+- **Celular:** cada fila pone el texto arriba y los botones abajo, a lo ancho.
+- **Confirmaciones:**
+  - **Cancelar solicitud:** «¿Cancelar la solicitud a @lupitar?» y «Lupita Ruiz ya no la verá en sus avisos y tu registro «Lupita» vuelve a quedar sin cuenta. Puedes enviarla otra vez después». Botones «Volver» y el rojo «Cancelar solicitud». Al confirmar: aviso emergente «Solicitud cancelada» y la fila desaparece.
+  - **Cancelar invitación:** «¿Quitar esta invitación?» y «Dejará de aparecer en «Enviadas» y no podrás reenviarla desde aquí. **El correo que ya le llegó no se puede borrar**». Botón rojo «Quitar invitación».
+  - **Reenviar:** si `needsEmailToResend`, se abre «Reenviar a «Pau»» con «Por privacidad no guardamos el correo completo. Escríbelo otra vez», el campo «Correo de Pau» y la ayuda «Debe coincidir con p•••@correo.com». Si no, se reenvía directo. En los dos casos aparece el aviso emergente neutro «Si aún no tiene cuenta, le reenviamos la invitación».
+- **Límite alcanzado** (`429 EMAIL_INVITATION_LIMIT_REACHED`): un aviso en línea, amarillo para el límite por destinatario («Ya enviaste una invitación a t•••@correo.com en las últimas 24 horas. Para evitar spam, podrás reenviarla mañana a las 10:30») y rojo para el de 20 por día («Llegaste al límite de 20 invitaciones por correo de hoy»).
+- **Estados:**
+  - Cargando: tres filas esqueleto.
+  - Vacío: «No tienes invitaciones pendientes enviadas», «Aquí verás las solicitudes de vínculo y las invitaciones por correo que mandes» y el botón «Ir a Personas».
+  - Error: «No pudimos cargar tus enviadas» y «Reintentar».
 
 ## Al tocar un aviso
 

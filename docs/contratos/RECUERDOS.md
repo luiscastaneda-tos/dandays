@@ -51,6 +51,8 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
 - La función principal es `resolve(userId, { memoryId } | { folderId })`, que devuelve `{ role: 'owner' | 'contribute' | 'comment', accountId } | null`.
 - Para las listas, una versión en lote: `filterAccessible(userId, ids)`.
 
+**Rediseño (sección 9.1):** el recuerdo ganará `view_mode` y `upload_mode`, y «Solo yo» o «Solo algunos» cortarán la herencia de la rama. Lo que dice esta sección sigue siendo el comportamiento implementado.
+
 **El dueño ve los permisos; el invitado no.** Las respuestas para invitados nunca incluyen quién más tiene acceso, ni las ramas de arriba a las que no tienen acceso.
 
 ---
@@ -227,7 +229,7 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
   - `description`: hasta 5000 caracteres; vacío se guarda como `null`.
   - `happenedAt`: fecha sin hora, no futura.
   - `place`: texto de hasta 200 caracteres.
-  - `emotion`: cómo se sintió quien lo sube: `happy`, `sad`, `angry`, `nostalgic`, `grateful` o `excited` (`null` = sin emoción). También se cambia con `PATCH /memories/:memoryId` y lo devuelve el detalle.
+  - `emotions`: cómo se sintió quien lo sube, hasta 5 claves del catálogo de 50 emociones (`backend/src/shared/memories/emotions.ts`, por ejemplo `alegria`, `gratitud`); `[]` = sin emoción. También se cambia con `PATCH /memories/:memoryId` y lo devuelve el detalle. (Migración 17; reemplaza al antiguo `emotion` de 6 valores.)
   - `mentionPersonIds`: hasta 50.
 - `folderId` debe ser una rama de mi cuenta.
 - `mentionPersonIds` deben ser personas de la cuenta dueña del recuerdo. Si no, `VALIDATION_ERROR` con el campo.
@@ -236,6 +238,8 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
 - `created_by_user_id` es el usuario autenticado.
 - Al cambiar de rama, el recuerdo toma los permisos heredados de la nueva. Si era la portada de alguna rama de arriba anterior, esa portada se limpia.
 - Borrar un recuerdo libera su espacio. Los objetos del storage se borran **después** de confirmar la transacción; si eso falla, se registra en el log y no se revierte.
+
+**Privacidad al crear (rediseño, sección 9.1):** `POST /memories` acepta un bloque opcional `privacy` con quién ve y quién sube. Sin él, el recuerdo hereda de la rama y solo el dueño sube, como hoy.
 
 **Subir archivos al crear:** el frontend crea el recuerdo con `POST /memories` y después pide las subidas con la sección 6. Son dos llamadas, pero el usuario lo vive como un solo paso: la ventana de subida muestra el progreso.
 
@@ -416,7 +420,55 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
 
 ---
 
+## 8.1 Reacciones múltiples y acciones rápidas en la galería (rediseño)
+
+Estado: **En curso en el código (sin commit).** La base de datos está en la migración 17 y la API ya acepta `kind`; faltan los conteos por archivo de la galería y la pantalla. Tableros: `Galeria-Reacciones` y `M-Galeria-Reacciones`, sección del lienzo "Dandays nuevo · Reacciones en la galería y Avisos «Enviadas»".
+
+**Tipos de reacción** (`reaction_kind`):
+
+| Valor | Emoji | Etiqueta |
+|---|---|---|
+| `like` | 👍 | Me gusta (los «me gusta» actuales quedan como este) |
+| `love` | ❤️ | Me encanta |
+| `haha` | 😂 | Me divierte |
+| `sad` | 😢 | Me entristece |
+| `wow` | 😮 | Me asombra |
+
+**Reglas:**
+- **Una reacción por persona** en cada recuerdo y en cada foto. Elegir otra la cambia; tocar la misma la quita.
+- Quién puede reaccionar no cambia: cualquier usuario con acceso, de cualquier nivel.
+- En comentarios todavía no hay reacciones (sigue en Pendientes).
+
+**Base de datos: ya escrita en la migración `17_emotions_reactions_independent_covers`** (pendiente de `prisma migrate deploy`; la misma migración trae `memories.emotions` y las portadas independientes):
+1. `ALTER TYPE "reaction_kind" ADD VALUE` para `'love'`, `'haha'`, `'sad'` y `'wow'`. Los valores nuevos no se usan dentro de esa migración, así que pueden ir en la misma transacción.
+2. Se borran los únicos parciales `reactions_memory_user_kind_key` y `reactions_media_user_kind_key` (que incluían `kind` y permitían las 5 reacciones a la vez) y se crean `reactions_memory_user_key (memory_id, user_id) WHERE media_id IS NULL` y `reactions_media_user_key (media_id, user_id) WHERE media_id IS NOT NULL`.
+   - Los datos actuales son todos `like`, así que no hay choques.
+
+**Endpoints (en curso en el código, sin commit: se reutilizan las rutas `…/like`):**
+
+| Endpoint | Uso |
+|---|---|
+| `PUT /memories/:memoryId/like` · `DELETE /memories/:memoryId/like` | Body opcional `{ kind }` (por defecto `like`). Crea o cambia la reacción al recuerdo. `DELETE` la quita. Idempotentes. |
+| `PUT /media/:mediaId/like` · `DELETE /media/:mediaId/like` | Igual, en una foto, video o audio. |
+| `GET /memories/:memoryId/likes?mediaId=&cursor=&limit=` | Quién reaccionó; cada item trae `kind`. Para las pestañas por tipo del diálogo «Reacciones» se filtra en el frontend, o se agrega `kind` al query (ver Pendientes). |
+
+**Estado que devuelven el `PUT` y el `DELETE`** (y el detalle del recuerdo, que gana `myReaction` y `reactionCounts`):
+```json
+{ "likeCount": 15, "likedByMe": true, "myReaction": "love", "reactionCounts": { "like": 6, "love": 5, "haha": 3, "sad": 0, "wow": 1 } }
+```
+- La pantalla calcula los hasta 3 emojis más usados a partir de `reactionCounts`; los empates se resuelven en el orden de la tabla.
+- `myReaction` es `null` si no reaccioné. `likeCount` es el total de reacciones de cualquier tipo.
+- **Falta para la galería:** que cada archivo de `GET /memories/:memoryId/media` (o de la galería del detalle) traiga `myReaction`, `reactionCounts` y `commentCount`, para pintar la píldora de cada miniatura sin una llamada por foto.
+
+**Comentario rápido desde la miniatura:** usa el endpoint que ya existe, `POST /memories/:memoryId/comments` con `mediaId`, y `GET …/comments?mediaId=&limit=2` para mostrar los últimos dos. No hay endpoint nuevo.
+
+**Avisos:** `memory_liked` se mantiene como tipo. En el código actual solo se avisa al **crear** una reacción, no al cambiarla ni al quitarla, con la misma ventana antispam de 24 horas, y el aviso no dice el tipo. Propuesta: que su `payload` gane `kind` para que el texto sea «‹Actor› reaccionó con ❤️ a «‹título›»». Ver Pendientes.
+
+---
+
 ## 9. Compartir
+
+> **Rediseño pendiente para recuerdos:** la parte de recuerdo de esta sección se reemplaza por la **sección 9.1** (Privacidad y Compartir separados). El diálogo de rama no cambia.
 
 **Pantallas:** `Compartir`, con dos diálogos: rama y recuerdo.
 
@@ -476,6 +528,130 @@ Toda lectura y escritura pasa por un único servicio compartido, `AccessResolver
 - Si una persona llega por varios caminos, recibe un solo aviso.
 - Al leer los avisos (`GET /notifications`), si el acceso ya se quitó o el recurso se borró, el aviso se devuelve con `target.kind = "unavailable"` y sin título.
 - Rutas en el frontend: `folder_shared` lleva a `/recuerdos/ramas/[folderId]`; los otros dos, a `/recuerdos/[memoryId]`.
+
+---
+
+## 9.1 Privacidad y Compartir del recuerdo (rediseño)
+
+Estado: **Diseñado; el código actual tiene el comportamiento anterior** (sección 9 + `docs/contratos/ENLACE_PUBLICO.md`). Tableros del lienzo, sección "Dandays nuevo · Recuerdo: Privacidad y Compartir separados": `Privacidad-Recuerdo`, `M-Privacidad-Recuerdo`, `Privacidad-Recuerdo-Dialogos`, `Recuerdo-Acciones`, `Compartir-Recuerdo`, `M-Compartir-Recuerdo` y `Recuerdo-Nuevo-Privacidad`.
+
+**Qué cambia respecto a lo implementado:**
+
+| Hoy | Después |
+|---|---|
+| «Privacidad» y «Compartir» abren el mismo diálogo de quién lo ve. | **Privacidad** decide quién ve y quién sube. **Compartir** solo envía el enlace y el QR. |
+| El recuerdo siempre hereda de su rama y se le suman permisos. | Cinco opciones excluyentes para ver y cinco para subir (abajo). «Solo yo» y «Solo algunos» **cortan** la herencia. |
+| El interruptor «Enlace público y QR» vive en Compartir. | «Público» es una opción de Privacidad. Compartir conserva el QR, copiar, descargar, imprimir, crear enlace nuevo y desactivar. |
+| Nuevo recuerdo solo muestra un texto informativo de privacidad. | Nuevo recuerdo tiene una fila «Privacidad» que abre el mismo selector. Se guarda al crear. |
+| Las etiquetas solo pueden ver y comentar. | Las etiquetas también pueden subir (ver Pendientes: hay que quitar un CHECK). |
+
+**Lo que no cambia:** el diálogo Compartir de una **rama** (sección 9), la página pública `/r/[token]` y los endpoints de `public-link` (los sigue usando el diálogo Compartir).
+
+### Opciones
+
+**¿Quién puede ver?** (`memories.view_mode`):
+
+| Valor | Etiqueta | Quién ve dentro de Dandays |
+|---|---|---|
+| `only_me` | Solo yo | Nadie más. |
+| `inherit` | Heredar de la rama | Quien ve la rama (cadena de `inherits_access`, como hoy), **más** las personas o etiquetas sumadas aquí («Agregar a alguien más»). Es el comportamiento actual y el valor por defecto. |
+| `contacts` | Todos mis contactos | Toda persona de mi lista con `linked_user_id`. Se calcula **al leer**: quien vincule después, lo verá. |
+| `selected` | Solo algunos | Solo las personas o etiquetas elegidas aquí. No hereda de la rama. |
+| — | Público (todos con el enlace o QR) | **No es un valor de `view_mode`.** Es un enlace activo en `memory_public_links`. Al elegirlo, la pantalla pide además «Dentro de Dandays lo ven» (uno de los 4 valores de arriba; por defecto `contacts`), que es a lo que vuelve el recuerdo al quitar el enlace. |
+
+**¿Quién puede subir fotos, videos o audios?** (`memories.upload_mode`):
+
+| Valor | Etiqueta | Quién sube |
+|---|---|---|
+| `only_me` | Solo yo | Nadie más. Valor por defecto. |
+| `inherit` | Heredar de la rama | Quien puede subir en la rama. **Hoy nadie:** las ramas solo dan `comment`, así que equivale a «Solo yo» hasta que las ramas tengan su propia sección de subir. La pantalla lo dice («En «Cumpleaños» hoy solo tú subes»). |
+| `contacts` | Todos mis contactos | Toda persona vinculada de mi lista. |
+| `selected` | Solo algunos | Las personas o etiquetas elegidas aquí. |
+| — | Cualquiera con cuenta desde el QR | **Próximamente.** Es el `access_mode = 'contribute'` del enlace público; la API lo sigue rechazando con `PUBLIC_LINK_MODE_UNAVAILABLE`. |
+
+### Regla de consistencia: quien sube siempre ve
+
+- **Lectores efectivos = los de `view_mode` ∪ los de `upload_mode`.** El servidor los une solo: no hace falta repetir a alguien en las dos listas.
+- Con `upload_mode = selected`, las personas que suben aparecen en la pantalla dentro de «Solo algunos» como fila fija «Sube · también ve». Para quitarlas de ver, primero se quitan de subir.
+- Con `upload_mode = contacts`, `view_mode` debe ser `contacts` (o «Público» con base `contacts`). Si llega otro valor, `VALIDATION_ERROR` en `viewMode`. La pantalla bloquea las opciones más privadas con el motivo «Quien puede subir también ve: elige «Todos mis contactos» o «Público»».
+- Con `upload_mode = inherit`, quien sube en la rama también ve el recuerdo aunque `view_mode` sea más privado (hoy no hay nadie así).
+
+### Base de datos (migración `18` o la siguiente libre)
+
+- Enum `memory_view_mode`: `only_me`, `inherit`, `contacts`, `selected`.
+- Enum `memory_upload_mode`: `only_me`, `inherit`, `contacts`, `selected`.
+- `memories.view_mode memory_view_mode NOT NULL DEFAULT 'inherit'`.
+- `memories.upload_mode memory_upload_mode NOT NULL DEFAULT 'only_me'`.
+- **Relleno en la misma migración** (no cambia el acceso de nadie):
+  - `view_mode = 'inherit'` para todos los recuerdos existentes;
+  - `upload_mode = 'selected'` si el recuerdo tiene algún `access_grants.level = 'contribute'`; si no, `only_me`.
+- `access_grants` no cambia de forma: `comment` es la lista de «ver» (extras de `inherit` o lista de `selected`) y `contribute` es la lista de «subir».
+- **Los permisos se guardan aparte de las opciones.** Cambiar de opción no borra a nadie de la lista: si vuelves a «Solo algunos», las personas siguen ahí. Solo cuentan las listas que aplican a la opción elegida.
+- **Pendiente de aprobar:** quitar el CHECK que hoy limita las etiquetas a `comment`, para que una etiqueta pueda subir.
+
+### `AccessResolver`
+
+`resolve(userId, { memoryId })` calcula, para quien no es dueño:
+- **Puede subir** si:
+  - `upload_mode = contacts` y el usuario es una persona vinculada de la cuenta, o
+  - `upload_mode = selected` y tiene un `contribute` directo (por persona o etiqueta), o
+  - `upload_mode = inherit` y la rama le da subir (hoy, nunca).
+- **Puede ver** si puede subir, o si:
+  - `view_mode = inherit`: la regla actual (rama, ramas de arriba y permisos directos);
+  - `view_mode = contacts`: es una persona vinculada de la cuenta;
+  - `view_mode = selected`: tiene un permiso directo del recuerdo, de cualquier nivel;
+  - `view_mode = only_me`: nunca.
+- El rol resultante sigue siendo `contribute` o `comment`, y el resto del sistema no cambia. `filterAccessible` necesita la misma lógica en lote: «Compartidos conmigo», búsqueda, línea de tiempo y «Un día como hoy».
+- El enlace público **no** da acceso dentro de la app: solo sirve en `/r/[token]`.
+
+### Endpoints
+
+| Endpoint | Estado | Uso |
+|---|---|---|
+| `GET /memories/:memoryId/access` | Existe · cambiar | Nueva forma de la respuesta (abajo). |
+| `PUT /memories/:memoryId/access` | Existe · cambiar | Nuevo cuerpo. Reemplaza las dos listas y las dos opciones en una transacción, y crea o revoca el enlace público. |
+| `POST /memories` | Existe · cambiar | Gana el bloque opcional `privacy`. |
+| `GET /memories/:memoryId` | Existe · cambiar | `access` (solo dueño) gana `viewMode`, `uploadMode` e `isPublic` para el botón «Privacidad». |
+| `GET/PUT/DELETE /memories/:memoryId/public-link`, `POST …/rotate` | Existe | Sin cambios. Los usa Compartir. |
+
+**Respuesta de `GET /memories/:memoryId/access`:**
+```json
+{
+  "viewMode": "inherit",
+  "uploadMode": "selected",
+  "public": { "active": false, "link": null },
+  "inherited": { "fromFolder": { "id": "uuid", "name": "Familia › Cumpleaños" }, "count": 5, "preview": [ { "type": "person", "id": "uuid", "displayName": "Mamá", "avatarUrl": null, "linked": true } ] },
+  "viewGrants": [ { "target": { "type": "person", "id": "uuid", "displayName": "Sofía", "avatarUrl": null, "linked": true } } ],
+  "uploadGrants": [ { "target": { "type": "person", "id": "uuid", "displayName": "Diego", "avatarUrl": null, "linked": true } } ],
+  "contactsCount": 23,
+  "effective": { "viewers": 8, "uploaders": 2 }
+}
+```
+- `inherited` va siempre, para que la pantalla diga qué pasaría al elegir «Heredar».
+- `effective` cuenta usuarios distintos con cuenta, ya unidos (ver ∪ subir).
+
+**Cuerpo de `PUT /memories/:memoryId/access`:**
+```json
+{
+  "viewMode": "selected",
+  "uploadMode": "selected",
+  "viewGrants": [ { "personId": "uuid" }, { "tagId": "uuid" } ],
+  "uploadGrants": [ { "personId": "uuid" } ],
+  "public": false
+}
+```
+- Se reemplaza el cuerpo anterior `{ grants: [{ …, level }] }`. Frontend y backend se publican juntos, así que no hace falta mantener las dos formas.
+- `public: true` crea el enlace si no hay uno activo, en la misma transacción. `public: false` revoca el activo. Al quitarlo, el recuerdo se queda con el `viewMode` enviado.
+- Validaciones:
+  - la regla de consistencia de arriba;
+  - personas y etiquetas de la cuenta dueña;
+  - hasta 100 permisos en total;
+  - una persona en `uploadGrants` no necesita estar en `viewGrants`.
+- Avisos: igual que hoy, a quien **gana** acceso. Llega `memory_shared` si solo ve y `memory_collaboration_invited` si puede subir. Para `contacts`, ver Pendientes.
+
+**Bloque opcional `privacy` en `POST /memories`:** tiene la misma forma que el cuerpo de `PUT …/access`. Si no se envía, se usa `{ viewMode: "inherit", uploadMode: "only_me", viewGrants: [], uploadGrants: [], public: false }`, que es el comportamiento de hoy. El recuerdo, sus permisos y, si aplica, el enlace se crean en una sola transacción. Los avisos salen después de confirmar.
+
+**Mover de rama:** con `view_mode = inherit` cambia quién lo ve, como hoy. Con los otros valores no cambia nada.
 
 ---
 
@@ -622,8 +798,14 @@ Cada módulo sigue el patrón actual: `routes`, `controller`, `service` con un r
 
 ## Pendientes
 
+- **Privacidad del recuerdo (sección 9.1), por decidir:**
+  - **Etiquetas que suben:** hay que quitar el CHECK de `access_grants` que hoy limita las etiquetas a `comment`. Recomendado: sí.
+  - **Avisos con «Todos mis contactos»:** ¿se avisa a cada contacto al elegirlo, y a quien se vincule después? Recomendado: no avisar (podrían ser decenas); el recuerdo aparece en su «Compartidos conmigo».
+  - **Subir en ramas:** para que «Heredar de la rama» en subir signifique algo, las ramas necesitarían su propia sección de subir (hoy solo dan `comment`). Recomendado: llevar el mismo diálogo de Privacidad a las ramas en una segunda etapa.
+
 - **Recuerdos sueltos sin rama:** hoy `memories.folder_id` es obligatorio.
 - **Lugar con Google Maps:** por ahora es texto libre en `place`.
+- **Reacciones (sección 8.1):** ¿renombrar el tipo de aviso `memory_liked` a `memory_reacted`? Recomendado: mantener `memory_liked` y agregar `kind` al `payload`, porque `ALTER TYPE` no deja borrar valores.
 - **Me gusta en comentarios (v2):** agregar `comment_id` a `reactions` con su único parcial y CHECK.
 - **Videos grandes (> 50 MB, hasta 500 MB) + subida reanudable (TUS):** al subir a Supabase Pro o migrar a AWS S3.
 - **Miniaturas:** hoy se firma la foto original. Las alternativas son las transformaciones de imagen de Supabase o un proceso aparte.

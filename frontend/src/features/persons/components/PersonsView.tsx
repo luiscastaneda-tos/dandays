@@ -3,6 +3,8 @@
 import NextLink from 'next/link'
 import { Button } from '@/components/atoms/Button'
 import { PlusIcon } from '@/components/atoms/icons'
+import { InviteByEmailModal } from '@/features/persons/components/InviteByEmailModal'
+import { LinkPersonModal } from '@/features/persons/components/LinkPersonModal'
 import { ManageTagsModal } from '@/features/persons/components/ManageTagsModal'
 import { PersonCard } from '@/features/persons/components/PersonCard'
 import { PersonFormModal } from '@/features/persons/components/PersonFormModal'
@@ -76,7 +78,7 @@ export function PersonsView({
               {header.networkView}
             </NextLink>
           </div>
-          <Button size="sm" onClick={() => setActiveModal('add')}>
+          <Button size="sm" onClick={() => setActiveModal({ type: 'add' })}>
             <PlusIcon size={16} />
             {header.addPerson}
           </Button>
@@ -91,14 +93,14 @@ export function PersonsView({
         onSearchChange={handleSearchChange}
         onAccountChange={(account) => applyFilter({ account })}
         onTagChange={(tagId) => applyFilter({ tagId })}
-        onManageTags={() => setActiveModal('tags')}
+        onManageTags={() => setActiveModal({ type: 'tags' })}
       />
 
       {initialStatus === 'error' ? (
         <PersonsErrorState onRetry={refresh} />
       ) : items.length === 0 ? (
         summary.total === 0 && !hasActiveFilters ? (
-          <PersonsEmptyState onAdd={() => setActiveModal('add')} />
+          <PersonsEmptyState onAdd={() => setActiveModal({ type: 'add' })} />
         ) : (
           <PersonsNoResultsState
             query={filters.q.trim()}
@@ -110,7 +112,11 @@ export function PersonsView({
         <>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
             {items.map((person) => (
-              <PersonCard key={person.id} person={person} />
+              <PersonCard
+                key={person.id}
+                person={person}
+                onLinkPerson={(target) => setActiveModal({ type: 'link', person: target })}
+              />
             ))}
           </div>
 
@@ -130,13 +136,13 @@ export function PersonsView({
       )}
 
       <div className="fixed right-4 bottom-20 z-20 md:hidden">
-        <Button size="sm" onClick={() => setActiveModal('add')} className="shadow-toast">
+        <Button size="sm" onClick={() => setActiveModal({ type: 'add' })} className="shadow-toast">
           <PlusIcon size={16} />
           {header.addShort}
         </Button>
       </div>
 
-      {activeModal === 'add' ? (
+      {activeModal?.type === 'add' ? (
         <PersonFormModal
           key="create-person"
           open
@@ -148,13 +154,34 @@ export function PersonsView({
         />
       ) : null}
 
-      {activeModal === 'tags' ? (
+      {activeModal?.type === 'tags' ? (
         <ManageTagsModal
           key="manage-tags"
           open
           tags={initialTags}
           onClose={() => setActiveModal(null)}
           onMutated={handleTagsMutated}
+        />
+      ) : null}
+
+      {activeModal?.type === 'link' ? (
+        <LinkPersonModal
+          key={`link-${activeModal.person.id}`}
+          open
+          personId={activeModal.person.id}
+          personName={activeModal.person.displayName}
+          onClose={() => setActiveModal(null)}
+          onLinked={clearPagedAndRefresh}
+          onInviteByEmail={() => setActiveModal({ type: 'invite', person: activeModal.person })}
+        />
+      ) : null}
+
+      {activeModal?.type === 'invite' ? (
+        <InviteByEmailModal
+          key={`invite-${activeModal.person.id}`}
+          open
+          personName={activeModal.person.displayName}
+          onClose={() => setActiveModal(null)}
         />
       ) : null}
     </div>

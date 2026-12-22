@@ -3,6 +3,8 @@ import type { FoldersController } from './folders.controller'
 import {
   coverOptionsQuerySchema,
   coverOptionsResponseSchema,
+  coverUploadUrlBodySchema,
+  coverUploadUrlResponseSchema,
   createFolderBodySchema,
   folderDetailSchema,
   folderItemSchema,
@@ -100,6 +102,23 @@ export function createFoldersRoutes(controller: FoldersController): RouteDefinit
         controller.remove(auth.userId, accountId, params.folderId),
     }),
     defineRoute({
+      method: 'post',
+      path: '/folders/:folderId/cover/upload-url',
+      summary: 'Get a signed URL to upload a folder cover image',
+      tags: ['folders'],
+      auth: true,
+      account: true,
+      request: { params: folderParamsSchema, body: coverUploadUrlBodySchema },
+      response: {
+        status: 200,
+        description: 'Signed URL and storage key for uploading a folder cover.',
+        schema: coverUploadUrlResponseSchema,
+      },
+      errors: ['NOT_FOUND', 'FORBIDDEN', 'MEDIA_TYPE_NOT_ALLOWED', 'FILE_TOO_LARGE'],
+      handler: ({ auth, accountId, params, body }) =>
+        controller.createCoverUploadUrl(auth.userId, accountId, params.folderId, body),
+    }),
+    defineRoute({
       method: 'put',
       path: '/folders/:folderId/cover',
       summary: 'Set or clear the cover photo of a folder',
@@ -112,9 +131,9 @@ export function createFoldersRoutes(controller: FoldersController): RouteDefinit
         description: 'Updated folder cover.',
         schema: setCoverResponseSchema,
       },
-      errors: ['NOT_FOUND', 'FORBIDDEN', 'INVALID_COVER'],
+      errors: ['NOT_FOUND', 'FORBIDDEN', 'INVALID_COVER', 'MEDIA_NOT_UPLOADED'],
       handler: ({ auth, accountId, params, body }) =>
-        controller.setCover(auth.userId, accountId, params.folderId, body.mediaId),
+        controller.setCover(auth.userId, accountId, params.folderId, body),
     }),
     defineRoute({
       method: 'get',

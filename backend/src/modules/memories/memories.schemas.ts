@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import { REACTION_KINDS } from '../../shared/reactions/reaction-kinds'
 import {
   MEMORIES_DEFAULT_LIMIT,
   MEMORIES_MAX_LIMIT,
   MEMORY_DESCRIPTION_MAX_LENGTH,
   MEMORY_EMOTIONS,
+  MEMORY_EMOTIONS_MAX_COUNT,
   MEMORY_MENTIONS_MAX_COUNT,
   MEMORY_PLACE_MAX_LENGTH,
   MEMORY_TITLE_MAX_LENGTH,
@@ -26,14 +28,18 @@ const optionalText = (max: number) =>
     .optional()
 
 const emotionSchema = z.enum(MEMORY_EMOTIONS).meta({
-  description: 'How the author felt about this memory.',
-  example: 'happy',
+  description: 'An emotion felt about this memory.',
+  example: 'alegria',
 })
+
+const emotionsSchema = z
+  .array(emotionSchema)
+  .max(MEMORY_EMOTIONS_MAX_COUNT, `Use at most ${String(MEMORY_EMOTIONS_MAX_COUNT)} emotions.`)
 
 const happenedAtSchema = z.iso.date('Use YYYY-MM-DD format.').nullable().optional()
 
 const coverSchema = z.object({
-  mediaId: z.uuid(),
+  mediaId: z.uuid().nullable(),
   url: z.url().nullable(),
   isAuto: z.boolean(),
 })
@@ -79,7 +85,7 @@ export const createMemoryBodySchema = z.object({
   description: optionalText(MEMORY_DESCRIPTION_MAX_LENGTH),
   happenedAt: happenedAtSchema,
   place: optionalText(MEMORY_PLACE_MAX_LENGTH),
-  emotion: emotionSchema.nullable().optional(),
+  emotions: emotionsSchema.optional(),
   mentionPersonIds: z.array(z.uuid()).max(MEMORY_MENTIONS_MAX_COUNT).optional(),
 })
 
@@ -90,7 +96,7 @@ export const updateMemoryBodySchema = z
     description: optionalText(MEMORY_DESCRIPTION_MAX_LENGTH),
     happenedAt: happenedAtSchema,
     place: optionalText(MEMORY_PLACE_MAX_LENGTH),
-    emotion: emotionSchema.nullable().optional(),
+    emotions: emotionsSchema.optional(),
   })
   .refine(
     (data) =>
@@ -99,7 +105,7 @@ export const updateMemoryBodySchema = z
       data.description !== undefined ||
       data.happenedAt !== undefined ||
       data.place !== undefined ||
-      data.emotion !== undefined,
+      data.emotions !== undefined,
     { error: 'Send at least one field to update.' },
   )
 
@@ -107,8 +113,20 @@ export const replaceMentionsBodySchema = z.object({
   personIds: z.array(z.uuid()).max(MEMORY_MENTIONS_MAX_COUNT),
 })
 
+export const memoryCoverUploadUrlBodySchema = z.object({
+  contentType: z.string().trim().min(1),
+  sizeBytes: z.number().int().positive(),
+})
+
+export const memoryCoverUploadUrlResponseSchema = z.object({
+  uploadUrl: z.url(),
+  storageKey: z.string(),
+  expiresIn: z.number().int().positive(),
+})
+
 export const setMemoryCoverBodySchema = z.object({
-  mediaId: z.uuid().nullable(),
+  mediaId: z.uuid().nullable().optional(),
+  storageKey: z.string().trim().min(1).nullable().optional(),
 })
 
 export const memoryCardSchema = z.object({
@@ -223,7 +241,7 @@ export const memoryDetailSchema = z.object({
   description: z.string().nullable(),
   happenedAt: z.iso.date().nullable(),
   place: z.string().nullable(),
-  emotion: emotionSchema.nullable(),
+  emotions: z.array(emotionSchema),
   folder: z.object({ id: z.uuid(), name: z.string().nullable() }),
   breadcrumbs: z.array(z.object({ id: z.uuid(), name: z.string() })),
   owner: z.object({
@@ -237,6 +255,14 @@ export const memoryDetailSchema = z.object({
   counts: memoryCountsSchema,
   likes: z.object({
     likedByMe: z.boolean(),
+    myReaction: z.enum(REACTION_KINDS).nullable(),
+    reactionCounts: z.object({
+      like: z.number().int().nonnegative(),
+      love: z.number().int().nonnegative(),
+      haha: z.number().int().nonnegative(),
+      sad: z.number().int().nonnegative(),
+      wow: z.number().int().nonnegative(),
+    }),
     preview: z.array(previewPersonSchema),
   }),
   contributions: z.array(

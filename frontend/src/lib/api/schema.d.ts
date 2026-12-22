@@ -3302,7 +3302,7 @@ export interface paths {
                                 folderCount: number;
                                 cover: {
                                     /** Format: uuid */
-                                    mediaId: string;
+                                    mediaId: string | null;
                                     /** Format: uri */
                                     url: string | null;
                                     isAuto: boolean;
@@ -3401,7 +3401,7 @@ export interface paths {
                             folderCount: number;
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -3520,7 +3520,7 @@ export interface paths {
                             folderCount: number;
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -3704,7 +3704,7 @@ export interface paths {
                             folderCount: number;
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -3783,6 +3783,110 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/folders/{folderId}/cover/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get a signed URL to upload a folder cover image */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    folderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        contentType: string;
+                        sizeBytes: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Signed URL and storage key for uploading a folder cover. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            uploadUrl: string;
+                            storageKey: string;
+                            expiresIn: number;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING, MEDIA_TYPE_NOT_ALLOWED. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FORBIDDEN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE, FILE_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/folders/{folderId}/cover": {
         parameters: {
             query?: never;
@@ -3805,7 +3909,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        mediaId: string | null;
+                        mediaId?: string | null;
+                        storageKey?: string | null;
                     };
                 };
             };
@@ -3819,7 +3924,7 @@ export interface paths {
                         "application/json": {
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -3856,6 +3961,15 @@ export interface paths {
                 };
                 /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: MEDIA_NOT_UPLOADED. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4036,7 +4150,7 @@ export interface paths {
                                 };
                                 cover: {
                                     /** Format: uuid */
-                                    mediaId: string;
+                                    mediaId: string | null;
                                     /** Format: uri */
                                     url: string | null;
                                     isAuto: boolean;
@@ -4127,12 +4241,7 @@ export interface paths {
                         /** Format: date */
                         happenedAt?: string | null;
                         place?: string | null;
-                        /**
-                         * @description How the author felt about this memory.
-                         * @example happy
-                         * @enum {string|null}
-                         */
-                        emotion?: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
+                        emotions?: ("alegria" | "entusiasmo" | "euforia" | "gratitud" | "alivio" | "serenidad" | "orgullo" | "plenitud" | "ternura" | "optimismo" | "tristeza" | "melancolia" | "nostalgia" | "desilusion" | "pena" | "duelo" | "soledad" | "desanimo" | "abatimiento" | "resignacion" | "miedo" | "panico" | "ansiedad" | "angustia" | "nerviosismo" | "inseguridad" | "vulnerabilidad" | "desconfianza" | "terror" | "inquietud" | "enojo" | "frustracion" | "irritacion" | "rencor" | "resentimiento" | "indignacion" | "furia" | "desprecio" | "asco" | "envidia" | "verguenza" | "culpa" | "remordimiento" | "celos" | "empatia" | "compasion" | "admiracion" | "asombro" | "confusion" | "apatia")[];
                         mentionPersonIds?: string[];
                     };
                 };
@@ -4152,12 +4261,7 @@ export interface paths {
                             /** Format: date */
                             happenedAt: string | null;
                             place: string | null;
-                            /**
-                             * @description How the author felt about this memory.
-                             * @example happy
-                             * @enum {string|null}
-                             */
-                            emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
+                            emotions: ("alegria" | "entusiasmo" | "euforia" | "gratitud" | "alivio" | "serenidad" | "orgullo" | "plenitud" | "ternura" | "optimismo" | "tristeza" | "melancolia" | "nostalgia" | "desilusion" | "pena" | "duelo" | "soledad" | "desanimo" | "abatimiento" | "resignacion" | "miedo" | "panico" | "ansiedad" | "angustia" | "nerviosismo" | "inseguridad" | "vulnerabilidad" | "desconfianza" | "terror" | "inquietud" | "enojo" | "frustracion" | "irritacion" | "rencor" | "resentimiento" | "indignacion" | "furia" | "desprecio" | "asco" | "envidia" | "verguenza" | "culpa" | "remordimiento" | "celos" | "empatia" | "compasion" | "admiracion" | "asombro" | "confusion" | "apatia")[];
                             folder: {
                                 /** Format: uuid */
                                 id: string;
@@ -4178,7 +4282,7 @@ export interface paths {
                             };
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -4199,6 +4303,15 @@ export interface paths {
                             };
                             likes: {
                                 likedByMe: boolean;
+                                /** @enum {string|null} */
+                                myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                                reactionCounts: {
+                                    like: number;
+                                    love: number;
+                                    haha: number;
+                                    sad: number;
+                                    wow: number;
+                                };
                                 preview: {
                                     displayName: string;
                                     /** Format: uri */
@@ -4442,7 +4555,7 @@ export interface paths {
                                     };
                                     cover: {
                                         /** Format: uuid */
-                                        mediaId: string;
+                                        mediaId: string | null;
                                         /** Format: uri */
                                         url: string | null;
                                         isAuto: boolean;
@@ -4573,7 +4686,7 @@ export interface paths {
                                     };
                                     cover: {
                                         /** Format: uuid */
-                                        mediaId: string;
+                                        mediaId: string | null;
                                         /** Format: uri */
                                         url: string | null;
                                         isAuto: boolean;
@@ -4710,7 +4823,7 @@ export interface paths {
                                 };
                                 cover: {
                                     /** Format: uuid */
-                                    mediaId: string;
+                                    mediaId: string | null;
                                     /** Format: uri */
                                     url: string | null;
                                     isAuto: boolean;
@@ -4819,12 +4932,7 @@ export interface paths {
                             /** Format: date */
                             happenedAt: string | null;
                             place: string | null;
-                            /**
-                             * @description How the author felt about this memory.
-                             * @example happy
-                             * @enum {string|null}
-                             */
-                            emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
+                            emotions: ("alegria" | "entusiasmo" | "euforia" | "gratitud" | "alivio" | "serenidad" | "orgullo" | "plenitud" | "ternura" | "optimismo" | "tristeza" | "melancolia" | "nostalgia" | "desilusion" | "pena" | "duelo" | "soledad" | "desanimo" | "abatimiento" | "resignacion" | "miedo" | "panico" | "ansiedad" | "angustia" | "nerviosismo" | "inseguridad" | "vulnerabilidad" | "desconfianza" | "terror" | "inquietud" | "enojo" | "frustracion" | "irritacion" | "rencor" | "resentimiento" | "indignacion" | "furia" | "desprecio" | "asco" | "envidia" | "verguenza" | "culpa" | "remordimiento" | "celos" | "empatia" | "compasion" | "admiracion" | "asombro" | "confusion" | "apatia")[];
                             folder: {
                                 /** Format: uuid */
                                 id: string;
@@ -4845,7 +4953,7 @@ export interface paths {
                             };
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -4866,6 +4974,15 @@ export interface paths {
                             };
                             likes: {
                                 likedByMe: boolean;
+                                /** @enum {string|null} */
+                                myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                                reactionCounts: {
+                                    like: number;
+                                    love: number;
+                                    haha: number;
+                                    sad: number;
+                                    wow: number;
+                                };
                                 preview: {
                                     displayName: string;
                                     /** Format: uri */
@@ -5053,12 +5170,7 @@ export interface paths {
                         /** Format: date */
                         happenedAt?: string | null;
                         place?: string | null;
-                        /**
-                         * @description How the author felt about this memory.
-                         * @example happy
-                         * @enum {string|null}
-                         */
-                        emotion?: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
+                        emotions?: ("alegria" | "entusiasmo" | "euforia" | "gratitud" | "alivio" | "serenidad" | "orgullo" | "plenitud" | "ternura" | "optimismo" | "tristeza" | "melancolia" | "nostalgia" | "desilusion" | "pena" | "duelo" | "soledad" | "desanimo" | "abatimiento" | "resignacion" | "miedo" | "panico" | "ansiedad" | "angustia" | "nerviosismo" | "inseguridad" | "vulnerabilidad" | "desconfianza" | "terror" | "inquietud" | "enojo" | "frustracion" | "irritacion" | "rencor" | "resentimiento" | "indignacion" | "furia" | "desprecio" | "asco" | "envidia" | "verguenza" | "culpa" | "remordimiento" | "celos" | "empatia" | "compasion" | "admiracion" | "asombro" | "confusion" | "apatia")[];
                     };
                 };
             };
@@ -5077,12 +5189,7 @@ export interface paths {
                             /** Format: date */
                             happenedAt: string | null;
                             place: string | null;
-                            /**
-                             * @description How the author felt about this memory.
-                             * @example happy
-                             * @enum {string|null}
-                             */
-                            emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
+                            emotions: ("alegria" | "entusiasmo" | "euforia" | "gratitud" | "alivio" | "serenidad" | "orgullo" | "plenitud" | "ternura" | "optimismo" | "tristeza" | "melancolia" | "nostalgia" | "desilusion" | "pena" | "duelo" | "soledad" | "desanimo" | "abatimiento" | "resignacion" | "miedo" | "panico" | "ansiedad" | "angustia" | "nerviosismo" | "inseguridad" | "vulnerabilidad" | "desconfianza" | "terror" | "inquietud" | "enojo" | "frustracion" | "irritacion" | "rencor" | "resentimiento" | "indignacion" | "furia" | "desprecio" | "asco" | "envidia" | "verguenza" | "culpa" | "remordimiento" | "celos" | "empatia" | "compasion" | "admiracion" | "asombro" | "confusion" | "apatia")[];
                             folder: {
                                 /** Format: uuid */
                                 id: string;
@@ -5103,7 +5210,7 @@ export interface paths {
                             };
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -5124,6 +5231,15 @@ export interface paths {
                             };
                             likes: {
                                 likedByMe: boolean;
+                                /** @enum {string|null} */
+                                myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                                reactionCounts: {
+                                    like: number;
+                                    love: number;
+                                    haha: number;
+                                    sad: number;
+                                    wow: number;
+                                };
                                 preview: {
                                     displayName: string;
                                     /** Format: uri */
@@ -5343,6 +5459,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/memories/{memoryId}/cover/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get a signed URL to upload a memory cover image */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    memoryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        contentType: string;
+                        sizeBytes: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Signed URL and storage key for uploading a memory cover. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            uploadUrl: string;
+                            storageKey: string;
+                            expiresIn: number;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING, MEDIA_TYPE_NOT_ALLOWED. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: FORBIDDEN. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE, FILE_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/memories/{memoryId}/cover": {
         parameters: {
             query?: never;
@@ -5365,7 +5585,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** Format: uuid */
-                        mediaId: string | null;
+                        mediaId?: string | null;
+                        storageKey?: string | null;
                     };
                 };
             };
@@ -5379,7 +5600,7 @@ export interface paths {
                         "application/json": {
                             cover: {
                                 /** Format: uuid */
-                                mediaId: string;
+                                mediaId: string | null;
                                 /** Format: uri */
                                 url: string | null;
                                 isAuto: boolean;
@@ -5416,6 +5637,15 @@ export interface paths {
                 };
                 /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: MEDIA_NOT_UPLOADED. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5499,6 +5729,15 @@ export interface paths {
                                     likes: number;
                                 };
                                 likedByMe: boolean;
+                                /** @enum {string|null} */
+                                myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                                reactionCounts: {
+                                    like: number;
+                                    love: number;
+                                    haha: number;
+                                    sad: number;
+                                    wow: number;
+                                };
                                 canDelete: boolean;
                                 /** Format: date-time */
                                 createdAt: string;
@@ -5713,6 +5952,15 @@ export interface paths {
                                 likes: number;
                             };
                             likedByMe: boolean;
+                            /** @enum {string|null} */
+                            myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                            reactionCounts: {
+                                like: number;
+                                love: number;
+                                haha: number;
+                                sad: number;
+                                wow: number;
+                            };
                             canDelete: boolean;
                             /** Format: date-time */
                             createdAt: string;
@@ -6161,7 +6409,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Like a memory (idempotent) */
+        /** React to a memory (idempotent) */
         put: {
             parameters: {
                 query?: never;
@@ -6171,9 +6419,19 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default like
+                         * @enum {string}
+                         */
+                        kind?: "like" | "love" | "haha" | "sad" | "wow";
+                    };
+                };
+            };
             responses: {
-                /** @description Updated like count and state. */
+                /** @description Updated reaction counts and state. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6182,10 +6440,19 @@ export interface paths {
                         "application/json": {
                             likeCount: number;
                             likedByMe: boolean;
+                            /** @enum {string|null} */
+                            myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                            reactionCounts: {
+                                like: number;
+                                love: number;
+                                haha: number;
+                                sad: number;
+                                wow: number;
+                            };
                         };
                     };
                 };
-                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6212,6 +6479,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
                 /** @description Error. Possible codes: INTERNAL_ERROR. */
                 500: {
                     headers: {
@@ -6224,7 +6500,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Remove like from a memory (idempotent) */
+        /** Remove reaction from a memory (idempotent) */
         delete: {
             parameters: {
                 query?: never;
@@ -6236,7 +6512,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Updated like count and state. */
+                /** @description Updated reaction counts and state. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6245,6 +6521,15 @@ export interface paths {
                         "application/json": {
                             likeCount: number;
                             likedByMe: boolean;
+                            /** @enum {string|null} */
+                            myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                            reactionCounts: {
+                                like: number;
+                                love: number;
+                                haha: number;
+                                sad: number;
+                                wow: number;
+                            };
                         };
                     };
                 };
@@ -6299,7 +6584,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Like a media item (idempotent) */
+        /** React to a media item (idempotent) */
         put: {
             parameters: {
                 query?: never;
@@ -6309,9 +6594,19 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default like
+                         * @enum {string}
+                         */
+                        kind?: "like" | "love" | "haha" | "sad" | "wow";
+                    };
+                };
+            };
             responses: {
-                /** @description Updated like count and state. */
+                /** @description Updated reaction counts and state. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6320,10 +6615,19 @@ export interface paths {
                         "application/json": {
                             likeCount: number;
                             likedByMe: boolean;
+                            /** @enum {string|null} */
+                            myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                            reactionCounts: {
+                                like: number;
+                                love: number;
+                                haha: number;
+                                sad: number;
+                                wow: number;
+                            };
                         };
                     };
                 };
-                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6350,6 +6654,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
                 /** @description Error. Possible codes: INTERNAL_ERROR. */
                 500: {
                     headers: {
@@ -6362,7 +6675,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Remove like from a media item (idempotent) */
+        /** Remove reaction from a media item (idempotent) */
         delete: {
             parameters: {
                 query?: never;
@@ -6374,7 +6687,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Updated like count and state. */
+                /** @description Updated reaction counts and state. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6383,6 +6696,15 @@ export interface paths {
                         "application/json": {
                             likeCount: number;
                             likedByMe: boolean;
+                            /** @enum {string|null} */
+                            myReaction: "like" | "love" | "haha" | "sad" | "wow" | null;
+                            reactionCounts: {
+                                like: number;
+                                love: number;
+                                haha: number;
+                                sad: number;
+                                wow: number;
+                            };
                         };
                     };
                 };
@@ -6436,7 +6758,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List users who liked a memory or media item */
+        /** List users who reacted to a memory or media item */
         get: {
             parameters: {
                 query?: {
@@ -6452,7 +6774,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Paginated list of users who liked. */
+                /** @description Paginated list of users who reacted. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6466,6 +6788,8 @@ export interface paths {
                                 username: string;
                                 /** Format: uri */
                                 avatarUrl: string | null;
+                                /** @enum {string} */
+                                kind: "like" | "love" | "haha" | "sad" | "wow";
                                 /** Format: date-time */
                                 createdAt: string;
                             }[];
@@ -7139,7 +7463,7 @@ export interface paths {
                                         folderCount: number;
                                         cover: {
                                             /** Format: uuid */
-                                            mediaId: string;
+                                            mediaId: string | null;
                                             /** Format: uri */
                                             url: string | null;
                                             isAuto: boolean;
@@ -7166,7 +7490,7 @@ export interface paths {
                                         };
                                         cover: {
                                             /** Format: uuid */
-                                            mediaId: string;
+                                            mediaId: string | null;
                                             /** Format: uri */
                                             url: string | null;
                                             isAuto: boolean;
@@ -7287,7 +7611,7 @@ export interface paths {
                                     folderCount: number;
                                     cover: {
                                         /** Format: uuid */
-                                        mediaId: string;
+                                        mediaId: string | null;
                                         /** Format: uri */
                                         url: string | null;
                                         isAuto: boolean;
@@ -7314,7 +7638,7 @@ export interface paths {
                                     };
                                     cover: {
                                         /** Format: uuid */
-                                        mediaId: string;
+                                        mediaId: string | null;
                                         /** Format: uri */
                                         url: string | null;
                                         isAuto: boolean;
@@ -7435,7 +7759,7 @@ export interface paths {
                                     folderCount: number;
                                     cover: {
                                         /** Format: uuid */
-                                        mediaId: string;
+                                        mediaId: string | null;
                                         /** Format: uri */
                                         url: string | null;
                                         isAuto: boolean;
@@ -7482,7 +7806,7 @@ export interface paths {
                                         };
                                         cover: {
                                             /** Format: uuid */
-                                            mediaId: string;
+                                            mediaId: string | null;
                                             /** Format: uri */
                                             url: string | null;
                                             isAuto: boolean;
@@ -9761,8 +10085,7 @@ export interface paths {
                                 happenedAt: string | null;
                                 /** @example Casa de la abuela, Toluca */
                                 place: string | null;
-                                /** @enum {string|null} */
-                                emotion: "happy" | "sad" | "angry" | "nostalgic" | "grateful" | "excited" | null;
+                                emotions: ("alegria" | "entusiasmo" | "euforia" | "gratitud" | "alivio" | "serenidad" | "orgullo" | "plenitud" | "ternura" | "optimismo" | "tristeza" | "melancolia" | "nostalgia" | "desilusion" | "pena" | "duelo" | "soledad" | "desanimo" | "abatimiento" | "resignacion" | "miedo" | "panico" | "ansiedad" | "angustia" | "nerviosismo" | "inseguridad" | "vulnerabilidad" | "desconfianza" | "terror" | "inquietud" | "enojo" | "frustracion" | "irritacion" | "rencor" | "resentimiento" | "indignacion" | "furia" | "desprecio" | "asco" | "envidia" | "verguenza" | "culpa" | "remordimiento" | "celos" | "empatia" | "compasion" | "admiracion" | "asombro" | "confusion" | "apatia")[];
                                 description: string | null;
                                 sharedBy: {
                                     /** @example Ana Ruiz */

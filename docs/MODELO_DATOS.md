@@ -126,7 +126,8 @@ erDiagram
         uuid parent_id FK "null = raiz; misma cuenta"
         string name
         bool inherits_access "false = deja de heredar"
-        uuid cover_media_id FK "null = auto (foto mas reciente ready)"
+        uuid cover_media_id FK "null = auto o portada independiente"
+        string cover_storage_key "portada independiente (excluyente con cover_media_id)"
     }
     memories {
         uuid id PK
@@ -136,9 +137,10 @@ erDiagram
         text description
         date happened_at
         varchar place "opcional, max 200"
-        enum emotion "opcional: happy, sad, angry, nostalgic, grateful, excited"
+        text_array emotions "hasta 5 del catalogo de 50 emociones"
         jsonb extra
-        uuid cover_media_id FK "null = auto; mismo recuerdo"
+        uuid cover_media_id FK "null = auto o portada independiente"
+        string cover_storage_key "portada independiente (excluyente con cover_media_id)"
         uuid created_by_user_id FK
     }
     media {
@@ -190,7 +192,7 @@ erDiagram
         uuid memory_id FK
         uuid media_id FK "null = sobre el recuerdo"
         uuid user_id FK
-        enum kind "like"
+        enum kind "like, love, haha, sad, wow"
     }
     access_grants {
         uuid id PK
@@ -308,7 +310,8 @@ Reglas que la base garantiza además de las llaves foráneas simples. Las marcad
 | folders | La carpeta padre es de la misma cuenta | Llave compuesta (Prisma) |
 | folders | `name` entre 1 y 80 caracteres | CHECK (SQL) |
 | folders | Una carpeta no es su propio padre | CHECK (SQL); los ciclos más largos los valida el service |
-| folders | La portada (`cover_media_id`) referencia a `media` con `ON DELETE SET NULL`; pertenencia a la rama/subramas, `kind = photo` y `status = ready` las valida el service | FK simple (Prisma) + índice parcial `WHERE cover_media_id IS NOT NULL` (SQL) |
+| folders | La portada (`cover_media_id`) referencia a `media` con `ON DELETE SET NULL`; excluyente con `cover_storage_key` (`folders_cover_exclusive`); pertenencia a la rama/subramas, `kind = photo` y `status = ready` las valida el service | FK simple (Prisma) + CHECK + índice parcial `WHERE cover_media_id IS NOT NULL` (SQL) |
+| memories | Portada independiente (`cover_storage_key`) excluyente con `cover_media_id` (`memories_cover_exclusive`) | CHECK (SQL) |
 | folders, memories, persons, tags | `(id, account_id)` único, para las llaves compuestas | Único (Prisma) |
 | media | `(id, memory_id)` único, para la llave compuesta de portada en `memories`; índice parcial de galería `WHERE status = 'ready'` | Único (Prisma) + índice parcial (SQL) |
 | persons | Apodo obligatorio si no está vinculada | CHECK (SQL) |
@@ -321,7 +324,7 @@ Reglas que la base garantiza además de las llaves foráneas simples. Las marcad
 | person_link_requests | Sin solicitudes cruzadas simultáneas `LEAST/GREATEST(from_user_id, to_user_id)` | Único parcial `WHERE status = 'pending'` (SQL) |
 | email_invitations | Rate-limit por cuenta (`from_account_id, created_at`) y por destinatario (`to_email_hash, created_at`) | Índices (Prisma) |
 | notifications | Conteo rápido de no leídos (`user_id WHERE read_at IS NULL`) y cursor (`user_id, created_at DESC, id DESC`) | Índice parcial (SQL) + índice cursor (Prisma) |
-| reactions | Una reacción por usuario y tipo, en el recuerdo o en el archivo | Únicos parciales (SQL) |
+| reactions | Una sola reacción por usuario en el recuerdo o en el archivo (`reactions_memory_user_key`, `reactions_media_user_key`) | Únicos parciales (SQL) |
 | mentions | Una mención por persona, en el recuerdo o en el archivo | Únicos parciales (SQL) |
 | media | `size_bytes >= 0` | CHECK (SQL) |
 | plan_limits | `value >= 0` | CHECK (SQL) |

@@ -15,6 +15,8 @@ function makeMedia(id: string, kind: MediaItem['kind'], userId: string, name: st
     isCover: false,
     counts: { comments: 0, likes: 0 },
     likedByMe: false,
+    myReaction: null,
+    reactionCounts: { like: 0, love: 0, haha: 0, sad: 0, wow: 0 },
     canDelete: true,
     createdAt: '2026-12-10T10:00:00.000Z',
   }

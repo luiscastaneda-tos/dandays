@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -23,6 +24,7 @@ import { Breadcrumbs, type BreadcrumbItem } from '@/components/molecules/Breadcr
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { DropdownMenu, type DropdownMenuItem } from '@/components/molecules/DropdownMenu'
 import { callServerAction } from '@/lib/action-result'
+import { getEmotionItem, type EmotionCatalogItem } from '@/lib/emotions'
 import {
   formatAddedDate,
   formatBirthdayFull,
@@ -61,7 +63,7 @@ export function MemoryDetailView({
 }: MemoryDetailViewProps) {
   const router = useRouter()
   const toast = useToast()
-  const { breadcrumbs, composer, folderDialogs, memoryDetail, privacy, toasts } = memoriesCopy
+  const { breadcrumbs, folderDialogs, memoryDetail, privacy, toasts } = memoriesCopy
   const [dialog, setDialog] = useState<DetailDialog>(null)
   const [deleting, setDeleting] = useState(false)
   const [commentCountDelta, setCommentCountDelta] = useState(0)
@@ -81,6 +83,8 @@ export function MemoryDetailView({
   ]
 
   const coverId = memory.cover?.mediaId ?? null
+  const independentCoverUrl =
+    memory.cover !== null && memory.cover.mediaId === null ? memory.cover.url : null
   const orderedMedia =
     coverId === null
       ? mediaItems
@@ -136,7 +140,6 @@ export function MemoryDetailView({
         {
           id: 'cover',
           label: memoryDetail.chooseCover,
-          disabled: photosOnly.length === 0,
           onSelect: () => setDialog('cover'),
         },
         {
@@ -154,7 +157,9 @@ export function MemoryDetailView({
     : []
 
   const access = memory.access
-  const emotion = memory.emotion === null ? null : composer.emotions[memory.emotion]
+  const emotionItems = memory.emotions
+    .map((slug) => getEmotionItem(slug))
+    .filter((item): item is EmotionCatalogItem => item !== null)
   const privacySummary =
     access === null
       ? null
@@ -231,10 +236,17 @@ export function MemoryDetailView({
                   </span>
                 ) : null}
 
-                {emotion !== null ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true">{emotion.emoji}</span>
-                    {memoryDetail.emotionLabel(emotion.label)}
+                {emotionItems.length > 0 ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {emotionItems.map((item) => (
+                      <span
+                        key={item.slug}
+                        title={item.description}
+                        className="inline-flex items-center rounded-full border border-line-soft bg-canvas/70 px-2.5 py-0.5 text-xs font-medium text-ink"
+                      >
+                        {item.label}
+                      </span>
+                    ))}
                   </span>
                 ) : null}
 
@@ -249,6 +261,21 @@ export function MemoryDetailView({
                 ) : null}
               </div>
             </div>
+
+            {independentCoverUrl !== null ? (
+              <div className="relative aspect-[16/7] max-h-72 w-full overflow-hidden rounded-2xl bg-canvas">
+                <Image
+                  src={independentCoverUrl}
+                  alt={memory.title}
+                  fill
+                  unoptimized
+                  className="object-cover"
+                />
+                <span className="absolute top-2.5 left-2.5 rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-medium text-on-primary">
+                  {memoryDetail.coverBadge}
+                </span>
+              </div>
+            ) : null}
 
             {featuredItem !== null ? (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -358,6 +385,8 @@ export function MemoryDetailView({
               key={`likes-${memory.id}`}
               memoryId={memory.id}
               initialLiked={memory.likes.likedByMe}
+              initialMyReaction={memory.likes.myReaction}
+              initialReactionCounts={memory.likes.reactionCounts}
               initialCount={memory.counts.likes}
               commentCount={Math.max(0, memory.counts.comments + commentCountDelta)}
               previewPeople={memory.likes.preview}
@@ -549,6 +578,7 @@ export function MemoryDetailView({
         onSelect={openLightbox}
         onClose={closeLightbox}
         onMutated={refresh}
+        onLikeChange={refresh}
       />
     </div>
   )

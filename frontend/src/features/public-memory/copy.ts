@@ -1,5 +1,3 @@
-import type { PublicMemoryEmotion } from '@/features/public-memory/types'
-
 export const publicMemoryCopy = {
   meta: {
     title: 'Un recuerdo compartido contigo · Dandays',
@@ -11,14 +9,6 @@ export const publicMemoryCopy = {
   sharedBy: {
     action: 'compartió este recuerdo',
   },
-  emotions: {
-    happy: { emoji: '😊', label: 'Feliz' },
-    sad: { emoji: '😢', label: 'Triste' },
-    angry: { emoji: '😠', label: 'Con enojo' },
-    nostalgic: { emoji: '🥹', label: 'Con nostalgia' },
-    grateful: { emoji: '🙏', label: 'Con gratitud' },
-    excited: { emoji: '🤩', label: 'Emocionado/a' },
-  } satisfies Record<PublicMemoryEmotion, { emoji: string; label: string }>,
   gallery: {
     photoAlt: (index: number, total: number) => `Foto ${String(index)} de ${String(total)}`,
     videoAlt: (index: number, total: number) => `Video ${String(index)} de ${String(total)}`,

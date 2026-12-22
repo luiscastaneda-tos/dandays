@@ -11,6 +11,7 @@ import {
   EMPTY_VIEWER_OVERRIDES,
   type ViewerIdentityResolver,
 } from '../../shared/persons/viewer-identity-resolver'
+import type { ReactionCountsByKind, ReactionKindValue } from '../../shared/reactions/reaction-kinds'
 import { AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import type { ReactionsRepository } from './reactions.repository'
@@ -21,6 +22,8 @@ export const LIKES_MAX_LIMIT = 50
 export interface LikeStateResult {
   readonly likeCount: number
   readonly likedByMe: boolean
+  readonly myReaction: ReactionKindValue | null
+  readonly reactionCounts: ReactionCountsByKind
 }
 
 export interface SetLikeRepositoryResult extends LikeStateResult {
@@ -39,6 +42,7 @@ export interface StoredLikePerson {
   readonly displayName: string
   readonly username: string
   readonly avatarPath: string | null
+  readonly kind: ReactionKindValue
   readonly createdAt: string
 }
 
@@ -47,6 +51,7 @@ export interface LikePerson {
   readonly displayName: string
   readonly username: string
   readonly avatarUrl: string | null
+  readonly kind: ReactionKindValue
   readonly createdAt: string
 }
 
@@ -69,13 +74,17 @@ export class ReactionsService {
     private readonly notifications: NotificationsPublisher = NOOP_NOTIFICATIONS_PUBLISHER,
   ) {}
 
-  async setMemoryLike(userId: string, memoryId: string, liked: boolean): Promise<LikeStateResult> {
+  async setMemoryReaction(
+    userId: string,
+    memoryId: string,
+    kind: ReactionKindValue | null,
+  ): Promise<LikeStateResult> {
     const access = await this.accessResolver.resolveMemory(userId, memoryId)
     if (access === null) {
       throw new AppError('NOT_FOUND', { resource: 'memory' })
     }
-    const result = await this.repository.setMemoryLike(memoryId, userId, liked)
-    if (liked && result.created) {
+    const result = await this.repository.setMemoryReaction(memoryId, userId, kind)
+    if (kind !== null && result.created) {
       await this.notifyRecipients({
         accountId: access.accountId,
         actorUserId: userId,
@@ -84,10 +93,19 @@ export class ReactionsService {
         mediaUploaderUserId: null,
       })
     }
-    return { likeCount: result.likeCount, likedByMe: result.likedByMe }
+    return {
+      likeCount: result.likeCount,
+      likedByMe: result.likedByMe,
+      myReaction: result.myReaction,
+      reactionCounts: result.reactionCounts,
+    }
   }
 
-  async setMediaLike(userId: string, mediaId: string, liked: boolean): Promise<LikeStateResult> {
+  async setMediaReaction(
+    userId: string,
+    mediaId: string,
+    kind: ReactionKindValue | null,
+  ): Promise<LikeStateResult> {
     const target = await this.repository.findReadyMediaTarget(mediaId)
     if (target === null) {
       throw new AppError('NOT_FOUND', { resource: 'media' })
@@ -96,8 +114,8 @@ export class ReactionsService {
     if (access === null) {
       throw new AppError('NOT_FOUND', { resource: 'media' })
     }
-    const result = await this.repository.setMediaLike(target.memoryId, mediaId, userId, liked)
-    if (liked && result.created) {
+    const result = await this.repository.setMediaReaction(target.memoryId, mediaId, userId, kind)
+    if (kind !== null && result.created) {
       await this.notifyRecipients({
         accountId: access.accountId,
         actorUserId: userId,
@@ -106,7 +124,12 @@ export class ReactionsService {
         mediaUploaderUserId: target.uploadedByUserId,
       })
     }
-    return { likeCount: result.likeCount, likedByMe: result.likedByMe }
+    return {
+      likeCount: result.likeCount,
+      likedByMe: result.likedByMe,
+      myReaction: result.myReaction,
+      reactionCounts: result.reactionCounts,
+    }
   }
 
   async listLikes(
@@ -155,6 +178,7 @@ export class ReactionsService {
           username: item.username,
           avatarUrl:
             identity.avatarPath === null ? null : (signedUrls.get(identity.avatarPath) ?? null),
+          kind: item.kind,
           createdAt: item.createdAt,
         }
       }),

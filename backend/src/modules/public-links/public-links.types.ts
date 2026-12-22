@@ -1,10 +1,9 @@
+import type { MemoryEmotion } from '../../shared/memories/emotions'
 import type { MediaKindValue } from '../../shared/storage/media-rules'
 
 export const PUBLIC_LINK_TOKEN_REGEX = /^[A-Za-z0-9_-]{22}$/
 
 export type PublicLinkAccessMode = 'view_only' | 'contribute'
-
-export type PublicMemoryEmotion = 'happy' | 'sad' | 'angry' | 'nostalgic' | 'grateful' | 'excited'
 
 export interface StoredPublicLink {
   readonly id: string
@@ -36,7 +35,7 @@ export interface StoredPublicMemoryPage {
     readonly title: string
     readonly happenedAt: string | null
     readonly place: string | null
-    readonly emotion: PublicMemoryEmotion | null
+    readonly emotions: readonly MemoryEmotion[]
     readonly description: string | null
     readonly sharedByDisplayName: string
   }
@@ -59,7 +58,7 @@ export interface PublicMemoryResponse {
     readonly title: string
     readonly happenedAt: string | null
     readonly place: string | null
-    readonly emotion: PublicMemoryEmotion | null
+    readonly emotions: readonly MemoryEmotion[]
     readonly description: string | null
     readonly sharedBy: {
       readonly displayName: string

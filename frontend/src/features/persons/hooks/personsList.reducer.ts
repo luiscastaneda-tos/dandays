@@ -11,7 +11,12 @@ export type PagedPersonsState = {
   nextCursor: string | null
 }
 
-export type PersonsActiveModal = 'add' | 'tags' | null
+export type PersonsActiveModal =
+  | { type: 'add' }
+  | { type: 'tags' }
+  | { type: 'link'; person: PersonItem }
+  | { type: 'invite'; person: PersonItem }
+  | null
 
 export type PersonsListState = {
   searchDraft: SearchDraft | null

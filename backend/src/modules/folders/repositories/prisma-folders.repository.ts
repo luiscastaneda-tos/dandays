@@ -19,6 +19,7 @@ import type {
   FolderOwnerSummary,
   RemoveFolderOutcome,
   SetFolderCoverOutcome,
+  StoredCoverMedia,
   StoredFolderAccessSummary,
   StoredFolderItem,
   UpdateFolderOutcome,
@@ -116,6 +117,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
         parentId: true,
         inheritsAccess: true,
         coverMediaId: true,
+        coverStorageKey: true,
         createdAt: true,
         updatedAt: true,
         coverMedia: {
@@ -183,6 +185,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
         parentId: true,
         inheritsAccess: true,
         coverMediaId: true,
+        coverStorageKey: true,
         createdAt: true,
         updatedAt: true,
         coverMedia: {
@@ -248,6 +251,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
           parentId: true,
           inheritsAccess: true,
           coverMediaId: true,
+          coverStorageKey: true,
           createdAt: true,
           updatedAt: true,
           coverMedia: {
@@ -310,6 +314,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
           parentId: true,
           inheritsAccess: true,
           coverMediaId: true,
+          coverStorageKey: true,
           createdAt: true,
           updatedAt: true,
           coverMedia: {
@@ -348,6 +353,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
         where: { id_accountId: { id: folderId, accountId } },
         select: {
           id: true,
+          coverStorageKey: true,
           _count: { select: { children: true, memories: true } },
         },
       })
@@ -364,7 +370,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
       await tx.folder.delete({
         where: { id_accountId: { id: folderId, accountId } },
       })
-      return { status: 'deleted' }
+      return { status: 'deleted', coverStorageKey: existing.coverStorageKey }
     })
   }
 
@@ -372,10 +378,24 @@ export class PrismaFoldersRepository implements FoldersRepository {
     return this.prisma.$transaction(async (tx): Promise<SetFolderCoverOutcome> => {
       const folder = await tx.folder.findUnique({
         where: { id_accountId: { id: params.folderId, accountId: params.accountId } },
-        select: { id: true },
+        select: { id: true, coverStorageKey: true },
       })
       if (folder === null) {
         return { status: 'not_found' }
+      }
+      if (params.mediaId !== null && params.storageKey !== null) {
+        return { status: 'invalid_cover' }
+      }
+      if (params.storageKey !== null) {
+        await tx.folder.update({
+          where: { id_accountId: { id: params.folderId, accountId: params.accountId } },
+          data: { coverStorageKey: params.storageKey, coverMediaId: null },
+        })
+        return {
+          status: 'updated',
+          cover: { mediaId: null, storageKey: params.storageKey, isAuto: false },
+          previousCoverStorageKey: folder.coverStorageKey,
+        }
       }
       if (params.mediaId !== null) {
         const media = await tx.media.findUnique({
@@ -398,19 +418,24 @@ export class PrismaFoldersRepository implements FoldersRepository {
         }
         await tx.folder.update({
           where: { id_accountId: { id: params.folderId, accountId: params.accountId } },
-          data: { coverMediaId: media.id },
+          data: { coverMediaId: media.id, coverStorageKey: null },
         })
         return {
           status: 'updated',
           cover: { mediaId: media.id, storageKey: media.storageKey, isAuto: false },
+          previousCoverStorageKey: folder.coverStorageKey,
         }
       }
       await tx.folder.update({
         where: { id_accountId: { id: params.folderId, accountId: params.accountId } },
-        data: { coverMediaId: null },
+        data: { coverMediaId: null, coverStorageKey: null },
       })
       const autoCovers = await findFolderAutoCovers(tx, [params.folderId])
-      return { status: 'updated', cover: autoCovers.get(params.folderId) ?? null }
+      return {
+        status: 'updated',
+        cover: autoCovers.get(params.folderId) ?? null,
+        previousCoverStorageKey: folder.coverStorageKey,
+      }
     })
   }
 
@@ -457,6 +482,7 @@ export class PrismaFoldersRepository implements FoldersRepository {
       parentId: string | null
       inheritsAccess: boolean
       coverMediaId: string | null
+      coverStorageKey: string | null
       createdAt: Date
       updatedAt: Date
       coverMedia: {
@@ -476,7 +502,11 @@ export class PrismaFoldersRepository implements FoldersRepository {
     }
     const rowIds = rows.map((row) => row.id)
     const foldersNeedingAutoCover = rows
-      .filter((row) => row.coverMedia?.kind !== 'photo' || row.coverMedia.status !== 'ready')
+      .filter(
+        (row) =>
+          row.coverStorageKey === null &&
+          (row.coverMedia?.kind !== 'photo' || row.coverMedia.status !== 'ready'),
+      )
       .map((row) => row.id)
     const [autoCovers, accessByFolderId, visibleChildCounts] = await Promise.all([
       findFolderAutoCovers(db, foldersNeedingAutoCover),
@@ -488,10 +518,12 @@ export class PrismaFoldersRepository implements FoldersRepository {
         : Promise.resolve(null),
     ])
     return rows.map((row): StoredFolderItem => {
-      const explicitCover =
-        row.coverMedia?.kind === 'photo' && row.coverMedia.status === 'ready'
-          ? { mediaId: row.coverMedia.id, storageKey: row.coverMedia.storageKey, isAuto: false }
-          : null
+      const explicitCover: StoredCoverMedia | null =
+        row.coverStorageKey !== null
+          ? { mediaId: null, storageKey: row.coverStorageKey, isAuto: false }
+          : row.coverMedia?.kind === 'photo' && row.coverMedia.status === 'ready'
+            ? { mediaId: row.coverMedia.id, storageKey: row.coverMedia.storageKey, isAuto: false }
+            : null
       return {
         id: row.id,
         name: row.name,

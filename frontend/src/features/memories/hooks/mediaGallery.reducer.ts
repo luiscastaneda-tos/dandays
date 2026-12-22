@@ -1,10 +1,11 @@
 import type { MediaFilter, MediaGrouping } from '@/features/memories/media-gallery'
-import type { MediaItem } from '@/features/memories/types'
+import type { LikeStateData, MediaItem } from '@/features/memories/types'
 
 export type MediaGalleryState = {
   seedKey: string
   extra: MediaItem[]
   removedIds: string[]
+  likeOverrides: Record<string, LikeStateData>
   nextCursor: string | null
   loadingMore: boolean
   filter: MediaFilter
@@ -27,6 +28,7 @@ export type MediaGalleryAction =
   | { type: 'busy_start'; busy: 'delete' | 'cover' }
   | { type: 'busy_end' }
   | { type: 'removed'; mediaIds: string[] }
+  | { type: 'update_like'; mediaId: string; like: LikeStateData }
 
 export function createInitialMediaGalleryState(
   seedKey: string,
@@ -36,6 +38,7 @@ export function createInitialMediaGalleryState(
     seedKey,
     extra: [],
     removedIds: [],
+    likeOverrides: {},
     nextCursor,
     loadingMore: false,
     filter: 'all',
@@ -44,6 +47,28 @@ export function createInitialMediaGalleryState(
     selectedIds: [],
     busy: null,
   }
+}
+
+export function applyMediaLikeOverrides(
+  items: readonly MediaItem[],
+  likeOverrides: Record<string, LikeStateData>,
+): MediaItem[] {
+  return items.map((item) => {
+    const override = likeOverrides[item.id]
+    if (override === undefined) {
+      return item
+    }
+    return {
+      ...item,
+      likedByMe: override.likedByMe,
+      myReaction: override.myReaction,
+      reactionCounts: override.reactionCounts,
+      counts: {
+        ...item.counts,
+        likes: override.likeCount,
+      },
+    }
+  })
 }
 
 export function mediaGalleryReducer(
@@ -57,6 +82,7 @@ export function mediaGalleryReducer(
         seedKey: action.seedKey,
         extra: [],
         removedIds: [],
+        likeOverrides: {},
         nextCursor: action.nextCursor,
         loadingMore: false,
       }
@@ -95,6 +121,14 @@ export function mediaGalleryReducer(
         ...state,
         removedIds: [...state.removedIds, ...action.mediaIds],
         selectedIds: state.selectedIds.filter((id) => !action.mediaIds.includes(id)),
+      }
+    case 'update_like':
+      return {
+        ...state,
+        likeOverrides: {
+          ...state.likeOverrides,
+          [action.mediaId]: action.like,
+        },
       }
   }
 }

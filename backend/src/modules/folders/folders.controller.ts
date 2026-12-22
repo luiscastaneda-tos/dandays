@@ -1,9 +1,12 @@
 import type {
   CoverMedia,
+  CoverUploadUrlInput,
+  CoverUploadUrlResult,
   FolderDetail,
   FolderItem,
   FoldersService,
   ListCoverOptionsResult,
+  SetFolderCoverInput,
 } from './folders.service'
 
 export class FoldersController {
@@ -36,13 +39,21 @@ export class FoldersController {
   remove = (userId: string, accountId: string, folderId: string): Promise<void> =>
     this.service.remove(userId, accountId, folderId)
 
+  createCoverUploadUrl = (
+    userId: string,
+    accountId: string,
+    folderId: string,
+    body: CoverUploadUrlInput,
+  ): Promise<CoverUploadUrlResult> =>
+    this.service.createCoverUploadUrl(userId, accountId, folderId, body)
+
   setCover = (
     userId: string,
     accountId: string,
     folderId: string,
-    mediaId: string | null,
+    body: SetFolderCoverInput,
   ): Promise<{ readonly cover: CoverMedia | null }> =>
-    this.service.setCover(userId, accountId, folderId, mediaId)
+    this.service.setCover(userId, accountId, folderId, body)
 
   listCoverOptions = (
     userId: string,

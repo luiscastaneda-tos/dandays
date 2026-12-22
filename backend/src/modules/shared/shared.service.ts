@@ -15,13 +15,13 @@ export const SHARED_OWNER_DEFAULT_LIMIT = 20
 export const SHARED_OWNER_MAX_LIMIT = 50
 
 export interface StoredSharedCover {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly storageKey: string
   readonly isAuto: boolean
 }
 
 export interface SharedCover {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly url: string | null
   readonly isAuto: boolean
 }

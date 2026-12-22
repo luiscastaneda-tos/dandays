@@ -8,11 +8,12 @@ import {
 } from '@/features/memories/actions'
 import { memoriesCopy } from '@/features/memories/copy'
 import {
+  applyMediaLikeOverrides,
   createInitialMediaGalleryState,
   mediaGalleryReducer,
 } from '@/features/memories/hooks/mediaGallery.reducer'
 import type { MediaFilter, MediaGrouping } from '@/features/memories/media-gallery'
-import type { MediaListData } from '@/features/memories/types'
+import type { LikeStateData, MediaListData } from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
 
 export function useMediaGallery({
@@ -36,8 +37,12 @@ export function useMediaGallery({
   const synced = state.seedKey === seedKey
   const extra = synced ? state.extra : []
   const removedIds = synced ? state.removedIds : []
+  const likeOverrides = synced ? state.likeOverrides : {}
   const nextCursor = synced ? state.nextCursor : initial.nextCursor
-  const items = [...initial.items, ...extra].filter((item) => !removedIds.includes(item.id))
+  const items = applyMediaLikeOverrides(
+    [...initial.items, ...extra].filter((item) => !removedIds.includes(item.id)),
+    likeOverrides,
+  )
 
   function syncSeed() {
     if (!synced) {
@@ -93,7 +98,7 @@ export function useMediaGallery({
       return
     }
     dispatch({ type: 'busy_start', busy: 'cover' })
-    const res = await setMemoryCoverAction(memoryId, folderId, mediaId)
+    const res = await setMemoryCoverAction(memoryId, folderId, { mediaId })
     dispatch({ type: 'busy_end' })
     if (!res.ok) {
       toast.error(res.error.message)
@@ -122,5 +127,9 @@ export function useMediaGallery({
     startSelecting: () => dispatch({ type: 'start_selecting' }),
     stopSelecting: () => dispatch({ type: 'stop_selecting' }),
     toggleSelected: (mediaId: string) => dispatch({ type: 'toggle_selected', mediaId }),
+    updateMediaLike: (mediaId: string, like: LikeStateData) => {
+      syncSeed()
+      dispatch({ type: 'update_like', mediaId, like })
+    },
   }
 }

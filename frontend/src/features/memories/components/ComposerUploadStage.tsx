@@ -46,6 +46,7 @@ export function ComposerUploadStage({ memory, queue, onClose }: ComposerUploadSt
         counts={queue.counts}
         hasPending={queue.hasPending}
         primaryActionLabel={upload.viewMemory}
+        onCommentChange={queue.setComment}
         onRetryItem={(localId) => void queue.retryItem(localId)}
         onContinueLater={handleContinueLater}
         onPrimaryAction={handleContinueLater}

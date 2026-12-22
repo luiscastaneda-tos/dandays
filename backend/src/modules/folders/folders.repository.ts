@@ -35,6 +35,7 @@ export interface SetFolderCoverParams {
   readonly accountId: string
   readonly folderId: string
   readonly mediaId: string | null
+  readonly storageKey: string | null
   readonly inheritingFolderIds: readonly string[]
 }
 

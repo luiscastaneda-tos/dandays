@@ -1,9 +1,11 @@
 import type { MemoriesService } from './memories.service'
 import type {
+  CreateMemoryCoverUploadUrlInput,
   ListMemoriesQuery,
   ListMemoriesResult,
   MemoriesSortMode,
   MemoryCover,
+  MemoryCoverUploadUrlResult,
   MemoryDetail,
   MemoryEmotion,
   MemoryMention,
@@ -12,6 +14,7 @@ import type {
   OnThisDayResult,
   PersonMemoriesFilter,
   PersonMemoriesResult,
+  SetMemoryCoverInput,
   UpdateMemoryInput,
 } from './memories.types'
 
@@ -21,7 +24,7 @@ export interface CreateMemoryBody {
   readonly description?: string | null | undefined
   readonly happenedAt?: string | null | undefined
   readonly place?: string | null | undefined
-  readonly emotion?: MemoryEmotion | null | undefined
+  readonly emotions?: readonly MemoryEmotion[] | undefined
   readonly mentionPersonIds?: readonly string[] | undefined
 }
 
@@ -79,7 +82,7 @@ export class MemoriesController {
       description: body.description ?? null,
       happenedAt: body.happenedAt ?? null,
       place: body.place ?? null,
-      emotion: body.emotion ?? null,
+      emotions: body.emotions ?? [],
       mentionPersonIds: body.mentionPersonIds ?? [],
     })
 
@@ -101,11 +104,19 @@ export class MemoriesController {
   ): Promise<{ readonly mentions: readonly MemoryMention[] }> =>
     this.service.replaceMentions(callerUserId, accountId, memoryId, personIds)
 
+  createCoverUploadUrl = (
+    callerUserId: string,
+    accountId: string,
+    memoryId: string,
+    body: CreateMemoryCoverUploadUrlInput,
+  ): Promise<MemoryCoverUploadUrlResult> =>
+    this.service.createCoverUploadUrl(callerUserId, accountId, memoryId, body)
+
   setCover = (
     callerUserId: string,
     accountId: string,
     memoryId: string,
-    mediaId: string | null,
+    body: SetMemoryCoverInput,
   ): Promise<{ readonly cover: MemoryCover | null }> =>
-    this.service.setCover(callerUserId, accountId, memoryId, mediaId)
+    this.service.setCover(callerUserId, accountId, memoryId, body)
 }

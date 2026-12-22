@@ -104,7 +104,7 @@ Monorepo de un solo repo git: `backend/` es Express + TypeScript + Prisma y `fro
 
 ## 6. Siguiente tarea
 
-0. **Aplicar las migraciones pendientes `14_person_details_and_memory_emotion`, `15_billing_notifications` y `16_memory_public_links`** (`npx prisma migrate deploy` en `backend/`), y probar a mano los cambios del feedback, la landing pública en `/` (sin sesión), los nuevos avisos de pagos y el Enlace público / QR (`/r/[token]`).
+0. **Aplicar la migración `17_emotions_reactions_independent_covers`** (`npx prisma migrate deploy` en `backend/`) y probar a mano los Bloques 1 y 2 de la reunión con Alex (menciones compactas, rama obligatoria sin preselección, `PersonFormModal` `short`, botón rápido de vincular en `/personas`, 50 emociones múltiples, reacciones múltiples, comentario en el primer archivo al subir y portada independiente).
 1. **Verificar cancelación y avisos de Stripe:** tras aplicar la migración `15`, probar el flujo de Stripe de punta a punta (checkout → `subscription_started`, cancelar en Portal → `subscription_cancel_scheduled` + píldora «Se cancela», fin de periodo / cancelación definitiva → `subscription_ended`, cobro fallido → `subscription_payment_failed`). Tarjetas de prueba: éxito `4242 4242 4242 4242`, rechazo `4000 0000 0000 0002`, fondos `4000 0000 0000 9995`, 3D Secure `4000 0027 6000 3184`.
 2. **Cerrar rutas restantes de `/cuenta/*` y legal:** Ayuda, Términos, Aviso de privacidad (incluyendo aviso previo de IA) y enlaces pendientes de la landing.
 3. **Asistente de IA (voz + texto):** planificación arquitectónica dedicada (evaluar Railway vs Vercel serverless, límites por plan, voz en frontend vs backend).
@@ -188,6 +188,34 @@ Cambios pedidos por el jefe tras revisar la app. Todo verificado por el agente d
 - Test automático `frontend/src/lib/api/schema-sync.test.ts` que valida `schema.d.ts` contra `backend/openapi.json`.
 - `NotificationFilterParam` derivado directamente de `paths` en `features/notifications/types.ts`.
 - `PersonQuickCreateProvider` exige ahora la prop obligatoria `dialog: ReactNode` para garantizar el montaje del modal.
+- Regla ESLint en `frontend/eslint.config.mjs` prohibiendo `<svg>` inline en `src/features/` y `src/app/` (salvo lienzos artísticos/grafos), migrando íconos a `src/components/atoms/icons.tsx`.
+- Test invariante `backend/src/shared/http/public-headers.test.ts` para cabeceras de seguridad en rutas `/public/*` y `PUBLIC_MEDIA_READ_URL_TTL_SECONDS` configurable desde `backend/.env` (default `600`).
+
+### Bloques 1 y 2 · Reunión con Alex (migración 17, sin aplicar)
+
+- **Bloque 1 (UX rápida en frontend):**
+  - Menciones seleccionadas en `MentionPickerPanel` como tira horizontal compacta para no tapar los resultados de búsqueda.
+  - Rama obligatoria sin preseleccionar al abrir «Nuevo recuerdo» desde `/recuerdos` raíz (preseleccionada solo al entrar desde una rama).
+  - `PersonFormModal` con `variant: 'short' | 'full'` (usado en `short` desde `GlobalCreatePersonDialog`).
+  - Botón rápido «Vincular» en tarjetas de `/personas` sin cuenta (abre `LinkPersonModal` con atajo a «Invitar por correo»).
+- **Bloque 2 (migración `17_emotions_reactions_independent_covers` + full-stack):**
+  - **50 emociones múltiples agrupadas en 5 familias:** `memories.emotions text[] NOT NULL DEFAULT '{}'` (migrando datos previos de `emotion` y eliminando el enum viejo), catálogo compartido en `backend/src/shared/memories/emotions.ts` y `frontend/src/lib/emotions.ts`, hasta 5 por recuerdo con descripción en hover (`title`), actualizado en recuerdos y `/r/[token]`.
+  - **Reacciones múltiples (`like`, `love`, `haha`, `sad`, `wow`):** enum `reaction_kind` ampliado con índice único por usuario `(memory_id, user_id)` / `(media_id, user_id)`, `PUT /memories/:id/like` y `PUT /media/:id/like` aceptan `{ kind? }`, barra de 5 emojis en `MemoryLikesBar` y emoji por persona en `LikesListModal`.
+  - **Comentario opcional al subir archivos:** campo opcional en `MediaUploadPanel` que publica el comentario ligado al primer archivo confirmado del lote.
+  - **Portada independiente («Subir otra imagen»):** `cover_storage_key` excluyente con `cover_media_id` en `folders` y `memories`, endpoints `POST /folders/:id/cover/upload-url` y `POST /memories/:id/cover/upload-url`, `PUT .../cover` aceptando `{ storageKey }` con limpieza del anterior en Storage, y botón «Subir otra imagen» en `FolderCoverModal` y `MemoryCoverModal`.
+
+### Planificación acordada · Asistente con IA (voz + texto, pendiente de implementar)
+
+Decisiones arquitectónicas cerradas para retomar después (sin código ni migración todavía):
+- **Infraestructura:** **Frontend en Vercel + Backend único modular Express en Railway** (HTTP + WebSocket en el mismo proceso, compartiendo `AccessResolver`, `PlanEntitlements` y `Services` sin microservicio extra; módulo `backend/src/modules/assistant/` aislado para poder extraerse mañana si escala por encima de cientos de sesiones simultáneas).
+- **Un solo agente (no multi-agente):** un único agente con **system prompt modular por pantalla** (`modules/assistant/prompts/system-prompt.ts` + `screen-prompts.ts`, versionado con `PROMPT_VERSION = 'v1'`).
+- **Proveedores y fallback (aislados en `backend/src/infra/ai/` con regla ESLint):**
+  - **Texto:** primario **OpenAI** (`gpt-4o-mini`) → fallback automático **Gemini** (`gemini-2.5-flash`) mediante `FallbackTextAiProvider` (conmuta solo si falla antes del primer chunk).
+  - **Voz:** **GPT-Live** (OpenAI Realtime WebSocket) detrás de `VoiceSessionProvider`, **fail-fast sin fallback** (`AI_VOICE_UNAVAILABLE`), sin mostrar transcripción en pantalla y con cronómetro real en servidor.
+- **Tools seguras y confirmación:** `AssistantToolRegistry` con `kind: 'read' | 'write'`. Las tools `read` heredan `AccessResolver` directo; las tools `write` **nunca** mutan directo — generan una propuesta temporal (TTL 5 min) que solo se ejecuta al confirmar el usuario (`POST /api/v1/assistant/proposals/:id/confirm`).
+- **Cuotas en `plan_limits` (bolsa compartida por suscripción):** `ai_voice_seconds_monthly` (`600` Gratis / `1800` Personal / `5400` Familiar) y `ai_text_tokens_monthly` (`200000`), más tabla `ai_usage_monthly` y columna `users.ai_consent_accepted_at` para el aviso/consentimiento legal previo (EE. UU.).
+- **Puertos listos para escalar sin sobreingenierizar:** `AiGuardrail` (`basic-ai-guardrail.ts`) y `AiTelemetry` (`logger-ai-telemetry.ts` con `requestId`, proveedor, `fallbackUsed`, latencia, tokens/segundos y `promptVersion`, **sin loguear contenido privado**; enchufable a Langfuse/OTel en un solo archivo).
+- **Fases al retomar:** Fase 0 (migración `17` de cuotas + consentimiento + despliegue en Railway) → Fase 1 (texto contextual solo lectura + fallback) → Fase 2 (tools `write` con confirmación) → Fase 3 (voz en tiempo real por WebSocket).
 
 ### Documentación actualizada
 

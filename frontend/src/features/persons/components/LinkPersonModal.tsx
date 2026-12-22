@@ -5,7 +5,7 @@ import { useEffect, useReducer } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
-import { CheckIcon, LockIcon } from '@/components/atoms/icons'
+import { CheckIcon, LockIcon, MailIcon } from '@/components/atoms/icons'
 import { Spinner } from '@/components/atoms/Spinner'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { Modal } from '@/components/molecules/Modal'
@@ -31,6 +31,7 @@ type LinkPersonModalProps = {
   personName: string
   onClose: () => void
   onLinked: () => void
+  onInviteByEmail?: () => void
 }
 
 export function LinkPersonModal({
@@ -39,11 +40,12 @@ export function LinkPersonModal({
   personName,
   onClose,
   onLinked,
+  onInviteByEmail,
 }: LinkPersonModalProps) {
   const router = useRouter()
   const toast = useToast()
   const linkRequestModal = useLinkRequestModal()
-  const { linkModal, userSearch, form, toasts } = personsCopy
+  const { linkModal, userSearch, form, profile, toasts } = personsCopy
   const [state, dispatch] = useReducer(linkPersonReducer, INITIAL_LINK_PERSON_STATE)
 
   const trimmed = state.query.trim()
@@ -217,18 +219,34 @@ export function LinkPersonModal({
           </ul>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-divider-soft pt-4">
-          <Button variant="secondary" size="sm" disabled={state.sending} onClick={onClose}>
-            {linkModal.cancel}
-          </Button>
-          <Button
-            size="sm"
-            disabled={state.selectedUser === null || state.sending}
-            onClick={() => void handleSubmit()}
-          >
-            {state.sending ? <Spinner size={15} /> : null}
-            {linkModal.sendButton}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-divider-soft pt-4">
+          {onInviteByEmail !== undefined ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={state.sending}
+              onClick={onInviteByEmail}
+              className="gap-1.5"
+            >
+              <MailIcon size={15} />
+              {profile.inviteByEmail}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2.5">
+            <Button variant="secondary" size="sm" disabled={state.sending} onClick={onClose}>
+              {linkModal.cancel}
+            </Button>
+            <Button
+              size="sm"
+              disabled={state.selectedUser === null || state.sending}
+              onClick={() => void handleSubmit()}
+            >
+              {state.sending ? <Spinner size={15} /> : null}
+              {linkModal.sendButton}
+            </Button>
+          </div>
         </div>
       </div>
     </Modal>

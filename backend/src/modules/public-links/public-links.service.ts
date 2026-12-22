@@ -124,7 +124,7 @@ export class PublicLinksService {
         title: page.memory.title,
         happenedAt: page.memory.happenedAt,
         place: page.memory.place,
-        emotion: page.memory.emotion,
+        emotions: page.memory.emotions,
         description: page.memory.description,
         sharedBy: {
           displayName: page.memory.sharedByDisplayName,

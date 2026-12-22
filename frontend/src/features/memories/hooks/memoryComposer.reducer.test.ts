@@ -39,17 +39,22 @@ describe('memoryComposerReducer', () => {
     expect(state.openPanel).toBe('persons')
   })
 
-  it('sets and clears the emotion, closing its panel when chosen', () => {
+  it('toggles up to 5 emotions across families and removes selected ones', () => {
     let state = createInitialComposerState({ folderId: 'folder-1' })
-    expect(state.emotion).toBeNull()
+    expect(state.emotions).toEqual([])
 
     state = memoryComposerReducer(state, { type: 'toggle_panel', panel: 'emotion' })
-    state = memoryComposerReducer(state, { type: 'set_emotion', value: 'happy' })
-    expect(state.emotion).toBe('happy')
-    expect(state.openPanel).toBeNull()
+    state = memoryComposerReducer(state, { type: 'toggle_emotion', slug: 'alegria' })
+    state = memoryComposerReducer(state, { type: 'toggle_emotion', slug: 'gratitud' })
+    state = memoryComposerReducer(state, { type: 'toggle_emotion', slug: 'nostalgia' })
+    state = memoryComposerReducer(state, { type: 'toggle_emotion', slug: 'asombro' })
+    state = memoryComposerReducer(state, { type: 'toggle_emotion', slug: 'serenidad' })
+    state = memoryComposerReducer(state, { type: 'toggle_emotion', slug: 'ternura' })
+    expect(state.emotions).toEqual(['alegria', 'gratitud', 'nostalgia', 'asombro', 'serenidad'])
+    expect(state.openPanel).toBe('emotion')
 
-    state = memoryComposerReducer(state, { type: 'set_emotion', value: null })
-    expect(state.emotion).toBeNull()
+    state = memoryComposerReducer(state, { type: 'toggle_emotion', slug: 'gratitud' })
+    expect(state.emotions).toEqual(['alegria', 'nostalgia', 'asombro', 'serenidad'])
   })
 
   it('clears field error when editing title or changing folder', () => {
@@ -67,5 +72,23 @@ describe('memoryComposerReducer', () => {
     state = memoryComposerReducer(state, { type: 'set_folder', folderId: 'folder-2' })
     expect(state.folderId).toBe('folder-2')
     expect(state.fieldErrors.folderId).toBeUndefined()
+  })
+
+  it('leaves folderId empty and opens folder picker when created without defaultFolderId', () => {
+    const rootState = createInitialComposerState({})
+    expect(rootState.folderId).toBe('')
+    expect(rootState.openPanel).toBe('folder')
+
+    const explicitEmpty = createInitialComposerState({ folderId: '' })
+    expect(explicitEmpty.folderId).toBe('')
+    expect(explicitEmpty.openPanel).toBe('folder')
+
+    const insideFolder = createInitialComposerState({ folderId: 'folder-1' })
+    expect(insideFolder.folderId).toBe('folder-1')
+    expect(insideFolder.openPanel).toBeNull()
+
+    const chosen = memoryComposerReducer(rootState, { type: 'set_folder', folderId: 'folder-2' })
+    expect(chosen.folderId).toBe('folder-2')
+    expect(chosen.openPanel).toBeNull()
   })
 })

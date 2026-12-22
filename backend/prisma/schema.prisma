@@ -67,19 +67,12 @@ enum PersonLifeStatus {
   @@map("person_life_status")
 }
 
-enum MemoryEmotion {
-  happy
-  sad
-  angry
-  nostalgic
-  grateful
-  excited
-
-  @@map("memory_emotion")
-}
-
 enum ReactionKind {
   like
+  love
+  haha
+  sad
+  wow
 
   @@map("reaction_kind")
 }
@@ -354,14 +347,15 @@ model SubscriptionAccount {
 }
 
 model Folder {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId      String   @map("account_id") @db.Uuid
-  parentId       String?  @map("parent_id") @db.Uuid
-  name           String
-  inheritsAccess Boolean  @default(true) @map("inherits_access")
-  coverMediaId   String?  @map("cover_media_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId       String   @map("account_id") @db.Uuid
+  parentId        String?  @map("parent_id") @db.Uuid
+  name            String
+  inheritsAccess  Boolean  @default(true) @map("inherits_access")
+  coverMediaId    String?  @map("cover_media_id") @db.Uuid
+  coverStorageKey String?  @map("cover_storage_key")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
   parent       Folder?       @relation("FolderTree", fields: [parentId, accountId], references: [id, accountId], onDelete: NoAction)
@@ -385,16 +379,17 @@ model Memory {
   description     String?   @db.Text
   happenedAt      DateTime? @map("happened_at") @db.Date
   place           String?   @db.VarChar(200)
-  emotion         MemoryEmotion?
+  emotions        String[]  @default([])
   extra           Json?     @db.JsonB
   coverMediaId    String?   @map("cover_media_id") @db.Uuid
+  coverStorageKey String?   @map("cover_storage_key")
   createdByUserId String    @map("created_by_user_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  folder       Folder        @relation(fields: [folderId, accountId], references: [id, accountId], onDelete: NoAction)
-  createdBy    User          @relation("MemoryCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  account      Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  folder       Folder             @relation(fields: [folderId, accountId], references: [id, accountId], onDelete: NoAction)
+  createdBy    User               @relation("MemoryCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   media        Media[]
   mentions     Mention[]
   comments     Comment[]
@@ -453,18 +448,18 @@ model Media {
 }
 
 model Person {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId    String    @map("account_id") @db.Uuid
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId    String           @map("account_id") @db.Uuid
   nickname     String?
   relationship String?
-  birthday     DateTime? @db.Date
+  birthday     DateTime?        @db.Date
   lifeStatus   PersonLifeStatus @default(unknown) @map("life_status")
-  phone        String?   @db.VarChar(30)
-  email        String?   @db.VarChar(254)
-  avatarPath   String?   @map("avatar_path")
-  linkedUserId String?   @map("linked_user_id") @db.Uuid
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  phone        String?          @db.VarChar(30)
+  email        String?          @db.VarChar(254)
+  avatarPath   String?          @map("avatar_path")
+  linkedUserId String?          @map("linked_user_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   account      Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
   linkedUser   User?               @relation("PersonLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)

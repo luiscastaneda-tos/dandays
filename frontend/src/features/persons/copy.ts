@@ -88,6 +88,8 @@ export const personsCopy = {
   card: {
     unlinkedBadge: 'Sin cuenta',
     pendingBadge: 'Solicitud pendiente',
+    linkQuickAction: 'Vincular',
+    linkQuickActionAria: (name: string) => `Vincular a ${name}`,
     loadMore: 'Ver más personas',
   },
   states: {

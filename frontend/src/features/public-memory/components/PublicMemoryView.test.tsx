@@ -21,7 +21,7 @@ const FULL_MEMORY_DATA: PublicMemoryResponse = {
     title: 'Los 60 de mamá',
     happenedAt: '2025-12-14',
     place: 'Casa de la abuela, Toluca',
-    emotion: 'happy',
+    emotions: ['alegria', 'gratitud'],
     description: 'Le organizamos la comida sorpresa.\nTodos cantamos juntos.',
     sharedBy: {
       displayName: 'Ana Ruiz',
@@ -69,7 +69,8 @@ describe('PublicMemoryView', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Los 60 de mamá' })).toBeInTheDocument()
     expect(screen.getByText('14 dic 2025')).toBeInTheDocument()
     expect(screen.getByText('Casa de la abuela, Toluca')).toBeInTheDocument()
-    expect(screen.getByText('Feliz')).toBeInTheDocument()
+    expect(screen.getByText('Alegría')).toBeInTheDocument()
+    expect(screen.getByText('Gratitud')).toBeInTheDocument()
     expect(screen.getByText(/Le organizamos la comida sorpresa\./)).toBeInTheDocument()
 
     const photo = screen.getByRole('img', { name: 'Foto 1 de 2' })
@@ -111,7 +112,7 @@ describe('PublicMemoryView', () => {
         title: 'Recuerdo sin fotos',
         happenedAt: null,
         place: null,
-        emotion: null,
+        emotions: [],
         description: null,
         sharedBy: { displayName: 'Carlos' },
       },

@@ -32,6 +32,8 @@ Toda la lógica de Personas y Etiquetas vive en `features/persons/` (`actions.ts
 
 ## 2. Perfil de persona (`/personas/[personId]`) — implementado base
 
+> **Relaciones (diseñado, sin implementar):** tarjeta «Relaciones de ‹persona›» en la columna derecha, con vistas Lista y Red, y pestaña «Relaciones» en celular. Ver `docs/pantallas/RELACIONES_PERSONAS.md`.
+
 - **Componentes actuales:** `PersonProfileView`, `PersonDetailsCard` (columna derecha de 320 px), `PersonMemoriesSection` (estado vacío) y `PersonNotFoundState` (404).
 - **Pendiente en perfil:**
   - Bloque de vinculación pendiente: «Solicitud enviada a @usuario» con botón **«Cancelar solicitud»** (`DELETE /persons/:personId/link-request`).

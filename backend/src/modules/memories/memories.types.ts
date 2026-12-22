@@ -1,18 +1,18 @@
 import type { MemoryViewerPermissions } from '../../shared/access/access-policy'
+import {
+  MEMORY_EMOTIONS,
+  MEMORY_EMOTIONS_MAX_COUNT,
+  type MemoryEmotion,
+} from '../../shared/memories/emotions'
+import type { ReactionCountsByKind, ReactionKindValue } from '../../shared/reactions/reaction-kinds'
 import type { OnThisDayEmptyReason, OnThisDayMatch } from './on-this-day'
+
+export { MEMORY_EMOTIONS, MEMORY_EMOTIONS_MAX_COUNT }
+export type { MemoryEmotion }
 
 export const MEMORY_TITLE_MAX_LENGTH = 120
 export const MEMORY_DESCRIPTION_MAX_LENGTH = 5000
 export const MEMORY_PLACE_MAX_LENGTH = 200
-export const MEMORY_EMOTIONS = [
-  'happy',
-  'sad',
-  'angry',
-  'nostalgic',
-  'grateful',
-  'excited',
-] as const
-export type MemoryEmotion = (typeof MEMORY_EMOTIONS)[number]
 export const MEMORY_MENTIONS_MAX_COUNT = 50
 export const MEMORIES_DEFAULT_LIMIT = 20
 export const MEMORIES_MAX_LIMIT = 50
@@ -21,13 +21,13 @@ export type MemoriesSortMode = 'recent' | 'happened'
 export type MemoryAccessMode = 'private' | 'shared' | 'inherited' | 'collab'
 
 export interface StoredMemoryCover {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly storageKey: string
   readonly isAuto: boolean
 }
 
 export interface MemoryCover {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly url: string | null
   readonly isAuto: boolean
 }
@@ -243,7 +243,7 @@ export interface StoredMemoryDetail {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
-  readonly emotion: MemoryEmotion | null
+  readonly emotions: readonly MemoryEmotion[]
   readonly folder: { readonly id: string; readonly name: string }
   readonly owner: {
     readonly userId: string
@@ -256,6 +256,8 @@ export interface StoredMemoryDetail {
   readonly counts: MemoryCounts
   readonly likes: {
     readonly likedByMe: boolean
+    readonly myReaction: ReactionKindValue | null
+    readonly reactionCounts: ReactionCountsByKind
     readonly preview: readonly {
       readonly userId: string
       readonly displayName: string
@@ -275,7 +277,7 @@ export interface MemoryDetail {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
-  readonly emotion: MemoryEmotion | null
+  readonly emotions: readonly MemoryEmotion[]
   readonly folder: { readonly id: string; readonly name: string | null }
   readonly breadcrumbs: readonly { readonly id: string; readonly name: string }[]
   readonly owner: {
@@ -289,6 +291,8 @@ export interface MemoryDetail {
   readonly counts: MemoryCounts
   readonly likes: {
     readonly likedByMe: boolean
+    readonly myReaction: ReactionKindValue | null
+    readonly reactionCounts: ReactionCountsByKind
     readonly preview: readonly PreviewPerson[]
   }
   readonly contributions: readonly MemoryContribution[]
@@ -305,7 +309,7 @@ export interface CreateMemoryInput {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
-  readonly emotion: MemoryEmotion | null
+  readonly emotions: readonly MemoryEmotion[]
   readonly mentionPersonIds: readonly string[]
 }
 
@@ -315,7 +319,23 @@ export interface UpdateMemoryInput {
   readonly description?: string | null | undefined
   readonly happenedAt?: string | null | undefined
   readonly place?: string | null | undefined
-  readonly emotion?: MemoryEmotion | null | undefined
+  readonly emotions?: readonly MemoryEmotion[] | undefined
+}
+
+export interface CreateMemoryCoverUploadUrlInput {
+  readonly contentType: string
+  readonly sizeBytes: number
+}
+
+export interface MemoryCoverUploadUrlResult {
+  readonly uploadUrl: string
+  readonly storageKey: string
+  readonly expiresIn: number
+}
+
+export interface SetMemoryCoverInput {
+  readonly mediaId?: string | null | undefined
+  readonly storageKey?: string | null | undefined
 }
 
 export type CreateMemoryOutcome =
@@ -334,7 +354,11 @@ export type ReplaceMentionsOutcome =
   | { readonly status: 'invalid_mentions' }
 
 export type SetMemoryCoverOutcome =
-  | { readonly status: 'updated'; readonly cover: StoredMemoryCover | null }
+  | {
+      readonly status: 'updated'
+      readonly cover: StoredMemoryCover | null
+      readonly previousCoverStorageKey: string | null
+    }
   | { readonly status: 'not_found' }
   | { readonly status: 'invalid_cover' }
 

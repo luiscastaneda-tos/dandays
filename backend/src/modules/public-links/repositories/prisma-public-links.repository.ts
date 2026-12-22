@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../../../generated/prisma/client'
+import { sanitizeMemoryEmotions } from '../../../shared/memories/emotions'
 import type { PublicLinksRepository } from '../public-links.repository'
 import type {
   PublicLinkAccessMode,
@@ -123,7 +124,7 @@ export class PrismaPublicLinksRepository implements PublicLinksRepository {
             title: true,
             happenedAt: true,
             place: true,
-            emotion: true,
+            emotions: true,
             description: true,
             coverMediaId: true,
             account: {
@@ -174,7 +175,7 @@ export class PrismaPublicLinksRepository implements PublicLinksRepository {
         title: memory.title,
         happenedAt: formatDateOnly(memory.happenedAt),
         place: memory.place,
-        emotion: memory.emotion,
+        emotions: sanitizeMemoryEmotions(memory.emotions),
         description: memory.description,
         sharedByDisplayName: ownerName,
       },

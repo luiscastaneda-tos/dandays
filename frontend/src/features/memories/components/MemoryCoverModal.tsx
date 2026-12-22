@@ -1,14 +1,21 @@
 'use client'
 
 import Image from 'next/image'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/atoms/Button'
-import { CheckIcon } from '@/components/atoms/icons'
+import { CheckIcon, UploadIcon } from '@/components/atoms/icons'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { InlineAlert } from '@/components/molecules/InlineAlert'
 import { Modal } from '@/components/molecules/Modal'
-import { setMemoryCoverAction } from '@/features/memories/actions'
+import {
+  requestMemoryCoverUploadUrlAction,
+  setMemoryCoverAction,
+} from '@/features/memories/actions'
 import { memoriesCopy } from '@/features/memories/copy'
+import {
+  COVER_IMAGE_INPUT_ACCEPT,
+  uploadIndependentCoverImage,
+} from '@/features/memories/cover-upload'
 import type { CoverMedia, MediaItem } from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
 
@@ -33,6 +40,7 @@ export function MemoryCoverModal({
 }: MemoryCoverModalProps) {
   const toast = useToast()
   const { memoryDetail, folderDialogs, toasts } = memoriesCopy
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const initialSelected =
     currentCover !== null && !currentCover.isAuto ? currentCover.mediaId : null
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected)
@@ -42,13 +50,35 @@ export function MemoryCoverModal({
   async function save(mediaId: string | null) {
     setSaving(true)
     setError(null)
-    const res = await setMemoryCoverAction(memoryId, folderId, mediaId)
+    const res = await setMemoryCoverAction(memoryId, folderId, { mediaId })
     setSaving(false)
     if (!res.ok) {
       setError(res.error.message)
       return
     }
     toast.success(mediaId === null ? toasts.coverRemoved : toasts.coverUpdated)
+    onUpdated()
+    onClose()
+  }
+
+  async function handleUploadCoverFile(fileList: FileList | null) {
+    const file = fileList?.[0]
+    if (file === undefined) {
+      return
+    }
+    setSaving(true)
+    setError(null)
+    const outcome = await uploadIndependentCoverImage({
+      file,
+      requestUploadUrl: (input) => requestMemoryCoverUploadUrlAction(memoryId, input),
+      saveCover: (storageKey) => setMemoryCoverAction(memoryId, folderId, { storageKey }),
+    })
+    setSaving(false)
+    if (!outcome.ok) {
+      setError(outcome.message)
+      return
+    }
+    toast.success(toasts.coverUpdated)
     onUpdated()
     onClose()
   }
@@ -63,6 +93,26 @@ export function MemoryCoverModal({
       size="lg"
     >
       <div className="flex flex-col gap-4">
+        {currentCover?.mediaId === null && currentCover.url !== null ? (
+          <div className="relative aspect-[16/7] max-h-40 w-full overflow-hidden rounded-2xl border border-line-soft bg-canvas">
+            <Image
+              src={currentCover.url}
+              alt={memoryDetail.coverBadge}
+              fill
+              unoptimized
+              className="object-cover"
+            />
+            {selectedId === null ? (
+              <span
+                aria-label={folderDialogs.coverSelectedBadge}
+                className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-medium text-on-primary shadow"
+              >
+                <CheckIcon size={12} />
+                {folderDialogs.coverSelectedBadge}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <p className="m-0 text-xs text-muted">{memoryDetail.chooseCoverHint}</p>
         {error !== null ? <InlineAlert>{error}</InlineAlert> : null}
 
@@ -100,14 +150,35 @@ export function MemoryCoverModal({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={saving || (currentCover === null && selectedId === null)}
-            onClick={() => void save(null)}
-          >
-            {folderDialogs.coverRemove}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={COVER_IMAGE_INPUT_ACCEPT}
+              className="sr-only"
+              onChange={(event) => {
+                void handleUploadCoverFile(event.target.files)
+                event.target.value = ''
+              }}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={saving}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <UploadIcon size={15} />
+              {folderDialogs.coverUploadOther}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={saving || (currentCover === null && selectedId === null)}
+              onClick={() => void save(null)}
+            >
+              {folderDialogs.coverRemove}
+            </Button>
+          </div>
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
               {folderDialogs.cancel}

@@ -1,3 +1,4 @@
+import type { ReactionKindValue } from '../../shared/reactions/reaction-kinds'
 import type {
   ListLikesQuery,
   SetLikeRepositoryResult,
@@ -12,12 +13,16 @@ export interface ReadyMediaReactionTarget {
 export interface ReactionsRepository {
   findReadyMediaTarget(mediaId: string): Promise<ReadyMediaReactionTarget | null>
   listAccountMemberIds(accountId: string): Promise<readonly string[]>
-  setMemoryLike(memoryId: string, userId: string, liked: boolean): Promise<SetLikeRepositoryResult>
-  setMediaLike(
+  setMemoryReaction(
+    memoryId: string,
+    userId: string,
+    kind: ReactionKindValue | null,
+  ): Promise<SetLikeRepositoryResult>
+  setMediaReaction(
     memoryId: string,
     mediaId: string,
     userId: string,
-    liked: boolean,
+    kind: ReactionKindValue | null,
   ): Promise<SetLikeRepositoryResult>
   listLikes(memoryId: string, query: ListLikesQuery): Promise<StoredListLikesResult>
 }

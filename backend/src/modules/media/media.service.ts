@@ -14,6 +14,7 @@ import {
   type ViewerIdentityResolver,
 } from '../../shared/persons/viewer-identity-resolver'
 import { AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
+import type { ReactionCountsByKind, ReactionKindValue } from '../../shared/reactions/reaction-kinds'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import {
   buildMemoryMediaPath,
@@ -60,6 +61,8 @@ export interface StoredMediaGalleryItem {
     readonly likes: number
   }
   readonly likedByMe: boolean
+  readonly myReaction: ReactionKindValue | null
+  readonly reactionCounts: ReactionCountsByKind
   readonly createdAt: string
 }
 
@@ -78,6 +81,8 @@ export interface MediaGalleryItem {
     readonly likes: number
   }
   readonly likedByMe: boolean
+  readonly myReaction: ReactionKindValue | null
+  readonly reactionCounts: ReactionCountsByKind
   readonly canDelete: boolean
   readonly createdAt: string
 }
@@ -355,6 +360,8 @@ export class MediaService {
         isCover: item.isCover,
         counts: item.counts,
         likedByMe: item.likedByMe,
+        myReaction: item.myReaction,
+        reactionCounts: item.reactionCounts,
         canDelete,
         createdAt: item.createdAt,
       }

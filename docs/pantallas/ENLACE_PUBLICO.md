@@ -22,6 +22,8 @@ Estado: **Implementado.**
 - La ruta `app/r/[token]/page.tsx` queda **fuera** del grupo `(app)`, para que no cargue `AppShell` ni los providers de sesión.
 - Se agrega `'/r/'` a `publicRoutePrefixes` y la ruta a `lib/routes.ts`.
 
+> **Reemplazado en el rediseño:** el interruptor de esta sección pasa a ser la opción «Público» de Privacidad, y Compartir solo envía el enlace y el QR. Ver `docs/pantallas/RECUERDOS.md` §8.1 y §8.2 y los tableros `Privacidad-Recuerdo` y `Compartir-Recuerdo`. Las secciones 2 a 4 (confirmaciones, impresión y página pública) siguen vigentes.
+
 ## 1. Sección «Enlace público y QR» en Compartir · `Enlace-Compartir`
 
 Solo aparece si `memory.viewer.canShare`. Va al final del diálogo, después de las personas y etiquetas, separada por una línea. No existe en el diálogo de una rama.

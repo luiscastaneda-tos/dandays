@@ -8,6 +8,7 @@ import type {
 import { PlanEntitlements } from '../../shared/entitlements/plan-entitlements'
 import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
 import { EMPTY_VIEWER_IDENTITY_RESOLVER } from '../../shared/persons/viewer-identity-resolver'
+import { createEmptyReactionCounts } from '../../shared/reactions/reaction-kinds'
 import type { FileStorage, SignedUpload, StoredObjectStat } from '../../shared/storage/file-storage'
 import { MEDIA_MAX_BATCH_FILES, MEDIA_MAX_BYTES_BY_KIND } from '../../shared/storage/media-rules'
 import type { MediaRepository } from './media.repository'
@@ -174,6 +175,8 @@ describe('MediaService', () => {
       isCover: false,
       counts: { comments: 0, likes: 0 },
       likedByMe: false,
+      myReaction: null,
+      reactionCounts: createEmptyReactionCounts(),
       createdAt: '2026-12-14T00:00:00.000Z',
     })
     await expect(service.remove(GUEST_ID, MEDIA_ID)).rejects.toMatchObject({
@@ -192,6 +195,8 @@ describe('MediaService', () => {
       isCover: false,
       counts: { comments: 0, likes: 0 },
       likedByMe: false,
+      myReaction: null,
+      reactionCounts: createEmptyReactionCounts(),
       createdAt: '2026-12-14T00:00:00.000Z',
     })
     repo.deleteById.mockResolvedValueOnce('accounts/a/memories/m/pending.jpg')
@@ -218,6 +223,8 @@ describe('MediaService', () => {
       isCover: false,
       counts: { comments: 0, likes: 0 },
       likedByMe: false,
+      myReaction: null,
+      reactionCounts: createEmptyReactionCounts(),
       createdAt: '2026-12-14T00:00:00.000Z',
     })
     const service = new MediaService(
@@ -245,6 +252,8 @@ describe('MediaService', () => {
       isCover: false,
       counts: { comments: 0, likes: 0 },
       likedByMe: false,
+      myReaction: null,
+      reactionCounts: createEmptyReactionCounts(),
       createdAt: '2026-12-14T00:00:00.000Z',
     }
     const repo = createRepoMock()
@@ -296,6 +305,8 @@ describe('MediaService', () => {
       isCover: false,
       counts: { comments: 0, likes: 0 },
       likedByMe: false,
+      myReaction: null,
+      reactionCounts: createEmptyReactionCounts(),
       createdAt: '2026-12-14T00:00:00.000Z',
     }
     const repo = createRepoMock()
@@ -344,6 +355,8 @@ describe('MediaService', () => {
       isCover: false,
       counts: { comments: 0, likes: 0 },
       likedByMe: false,
+      myReaction: null,
+      reactionCounts: createEmptyReactionCounts(),
       createdAt: '2026-12-14T00:00:00.000Z',
     }
     const repo = createRepoMock()
@@ -372,5 +385,53 @@ describe('MediaService', () => {
     await service.completeUpload(GUEST_ID, MEDIA_ID)
 
     expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('forwards reactionCounts, myReaction, and likedByMe when listing media', async () => {
+    const repo = createRepoMock()
+    const access = createAccessMock()
+    access.resolveMemory.mockResolvedValue({
+      role: 'owner',
+      accountId: OWNER_ACCOUNT,
+      highestAccessibleFolderId: null,
+    })
+    repo.listReadyByMemory.mockResolvedValue({
+      items: [
+        {
+          id: MEDIA_ID,
+          memoryId: MEMORY_ID,
+          kind: 'photo',
+          storageKey: 'accounts/a/memories/m/1.jpg',
+          sizeBytes: 1000,
+          status: 'ready',
+          uploadedBy: { userId: OWNER_ID, displayName: 'Ana', avatarPath: null },
+          isCover: false,
+          counts: { comments: 2, likes: 3 },
+          likedByMe: true,
+          myReaction: 'love',
+          reactionCounts: { like: 1, love: 2, haha: 0, sad: 0, wow: 0 },
+          createdAt: '2026-12-14T00:00:00.000Z',
+        },
+      ],
+      nextCursor: null,
+    })
+    const service = new MediaService(
+      repo,
+      access,
+      createPlan(0, 100000).plan,
+      createFakeStorage().storage,
+      createFakeStorage().storage,
+    )
+
+    const result = await service.listForMemory(OWNER_ID, MEMORY_ID, { limit: 30 })
+
+    expect(result.items[0]).toMatchObject({
+      id: MEDIA_ID,
+      isCover: false,
+      counts: { comments: 2, likes: 3 },
+      likedByMe: true,
+      myReaction: 'love',
+      reactionCounts: { like: 1, love: 2, haha: 0, sad: 0, wow: 0 },
+    })
   })
 })

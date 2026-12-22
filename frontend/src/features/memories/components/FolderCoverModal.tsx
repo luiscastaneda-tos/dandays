@@ -1,15 +1,23 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useRef } from 'react'
 import { Button } from '@/components/atoms/Button'
-import { CheckIcon } from '@/components/atoms/icons'
+import { CheckIcon, UploadIcon } from '@/components/atoms/icons'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { InlineAlert } from '@/components/molecules/InlineAlert'
 import { Modal } from '@/components/molecules/Modal'
-import { listFolderCoverOptionsAction, setFolderCoverAction } from '@/features/memories/actions'
+import {
+  listFolderCoverOptionsAction,
+  requestFolderCoverUploadUrlAction,
+  setFolderCoverAction,
+} from '@/features/memories/actions'
 import { CoverArt } from '@/features/memories/components/CoverArt'
 import { memoriesCopy } from '@/features/memories/copy'
+import {
+  COVER_IMAGE_INPUT_ACCEPT,
+  uploadIndependentCoverImage,
+} from '@/features/memories/cover-upload'
 import {
   createInitialCoverPickerState,
   folderCoverPickerReducer,
@@ -36,6 +44,7 @@ export function FolderCoverModal({
 }: FolderCoverModalProps) {
   const toast = useToast()
   const { folderDialogs, toasts } = memoriesCopy
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const initialSelected =
     currentCover !== null && !currentCover.isAuto ? currentCover.mediaId : null
 
@@ -89,13 +98,34 @@ export function FolderCoverModal({
 
   async function saveCover(mediaId: string | null) {
     dispatch({ type: 'save_start' })
-    const res = await setFolderCoverAction(folderId, mediaId)
+    const res = await setFolderCoverAction(folderId, { mediaId })
     if (!res.ok) {
       dispatch({ type: 'save_error', message: res.error.message })
       return
     }
     dispatch({ type: 'save_done' })
     toast.success(mediaId === null ? toasts.coverRemoved : toasts.coverUpdated)
+    onUpdated()
+    onClose()
+  }
+
+  async function handleUploadCoverFile(fileList: FileList | null) {
+    const file = fileList?.[0]
+    if (file === undefined) {
+      return
+    }
+    dispatch({ type: 'save_start' })
+    const outcome = await uploadIndependentCoverImage({
+      file,
+      requestUploadUrl: (input) => requestFolderCoverUploadUrlAction(folderId, input),
+      saveCover: (storageKey) => setFolderCoverAction(folderId, { storageKey }),
+    })
+    if (!outcome.ok) {
+      dispatch({ type: 'save_error', message: outcome.message })
+      return
+    }
+    dispatch({ type: 'save_done' })
+    toast.success(toasts.coverUpdated)
     onUpdated()
     onClose()
   }
@@ -108,7 +138,9 @@ export function FolderCoverModal({
     selectedOption?.url ??
     (state.selectedMediaId !== null && state.selectedMediaId === currentCover?.mediaId
       ? currentCover.url
-      : null)
+      : state.selectedMediaId === null && currentCover !== null && !currentCover.isAuto
+        ? currentCover.url
+        : null)
 
   return (
     <Modal
@@ -196,14 +228,35 @@ export function FolderCoverModal({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={state.saving || (currentCover === null && state.selectedMediaId === null)}
-            onClick={() => void saveCover(null)}
-          >
-            {folderDialogs.coverRemove}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={COVER_IMAGE_INPUT_ACCEPT}
+              className="sr-only"
+              onChange={(event) => {
+                void handleUploadCoverFile(event.target.files)
+                event.target.value = ''
+              }}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={state.saving}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <UploadIcon size={15} />
+              {folderDialogs.coverUploadOther}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={state.saving || (currentCover === null && state.selectedMediaId === null)}
+              onClick={() => void saveCover(null)}
+            >
+              {folderDialogs.coverRemove}
+            </Button>
+          </div>
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={onClose} disabled={state.saving}>
               {folderDialogs.cancel}

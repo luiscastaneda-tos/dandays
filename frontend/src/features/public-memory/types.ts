@@ -9,7 +9,7 @@ export type PublicMemoryResponse =
 
 export type PublicMemoryDetails = PublicMemoryResponse['memory']
 
-export type PublicMemoryEmotion = NonNullable<PublicMemoryDetails['emotion']>
+export type PublicMemoryEmotion = PublicMemoryDetails['emotions'][number]
 
 export type PublicMemoryMedia = PublicMemoryResponse['media']
 

@@ -7,6 +7,7 @@ import { appCopy } from '@/lib/app-copy'
 import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
 import { readApiError } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
+import type { EmotionSlug } from '@/lib/emotions'
 import { routes } from '@/lib/routes'
 import {
   readFolderNotEmptyDetails,
@@ -29,7 +30,6 @@ import type {
   MediaUploadBatchResponse,
   MemoriesListData,
   MemoryDetail,
-  MemoryEmotion,
   MemoryPublicLink,
   MemorySort,
   OnThisDayData,
@@ -202,15 +202,49 @@ export async function listFolderCoverOptionsAction(
   return success(result.data)
 }
 
+function handleCoverUploadUrlResult<T>(
+  result: { data?: T; response: Response; error?: unknown } | null,
+): ActionResult<T> {
+  if (result === null) {
+    return failure(toasts.uploadFailed)
+  }
+  if (result.data === undefined) {
+    redirectOnAuthError(result.response.status, result.error)
+    const apiError = readApiError(result.error)
+    if (apiError.code === 'MEDIA_TYPE_NOT_ALLOWED') {
+      return failure(validation.coverTypeNotAllowed)
+    }
+    if (apiError.code === 'FILE_TOO_LARGE' || apiError.code === 'PAYLOAD_TOO_LARGE') {
+      return failure(validation.coverFileTooLarge)
+    }
+    return failure(toasts.uploadFailed)
+  }
+  return success(result.data)
+}
+
+export async function requestFolderCoverUploadUrlAction(
+  folderId: string,
+  input: { contentType: string; sizeBytes: number },
+): Promise<ActionResult<{ uploadUrl: string; storageKey: string }>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.POST('/api/v1/folders/{folderId}/cover/upload-url', {
+      params: { path: { folderId } },
+      body: input,
+    }),
+  )
+  return handleCoverUploadUrlResult(result)
+}
+
 export async function setFolderCoverAction(
   folderId: string,
-  mediaId: string | null,
+  input: { mediaId?: string | null; storageKey?: string | null },
 ): Promise<ActionResult<FolderDetail['cover']>> {
   const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
     api.PUT('/api/v1/folders/{folderId}/cover', {
       params: { path: { folderId } },
-      body: { mediaId },
+      body: input,
     }),
   )
   if (result === null) {
@@ -255,7 +289,7 @@ export async function createMemoryAction(input: {
   description: string
   happenedAt: string
   place: string
-  emotion: MemoryEmotion | null
+  emotions: EmotionSlug[]
   mentionPersonIds: string[]
 }): Promise<ActionResult<MemoryDetail>> {
   const parsed = createMemoryInputSchema.safeParse(input)
@@ -272,7 +306,7 @@ export async function createMemoryAction(input: {
         description: parsed.data.description,
         happenedAt: parsed.data.happenedAt,
         place: parsed.data.place,
-        emotion: parsed.data.emotion,
+        emotions: parsed.data.emotions,
         mentionPersonIds: parsed.data.mentionPersonIds,
       },
     }),
@@ -309,7 +343,7 @@ export async function updateMemoryAction(
     description: string
     happenedAt: string
     place: string
-    emotion: MemoryEmotion | null
+    emotions: EmotionSlug[]
     mentionPersonIds: string[]
   },
 ): Promise<ActionResult<MemoryDetail>> {
@@ -389,16 +423,30 @@ export async function deleteMemoryAction(
   return success(null)
 }
 
+export async function requestMemoryCoverUploadUrlAction(
+  memoryId: string,
+  input: { contentType: string; sizeBytes: number },
+): Promise<ActionResult<{ uploadUrl: string; storageKey: string; expiresIn: number }>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.POST('/api/v1/memories/{memoryId}/cover/upload-url', {
+      params: { path: { memoryId } },
+      body: input,
+    }),
+  )
+  return handleCoverUploadUrlResult(result)
+}
+
 export async function setMemoryCoverAction(
   memoryId: string,
   folderId: string,
-  mediaId: string | null,
+  input: { mediaId?: string | null; storageKey?: string | null },
 ): Promise<ActionResult<MemoryDetail['cover']>> {
   const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
     api.PUT('/api/v1/memories/{memoryId}/cover', {
       params: { path: { memoryId } },
-      body: { mediaId },
+      body: input,
     }),
   )
   if (result === null) {

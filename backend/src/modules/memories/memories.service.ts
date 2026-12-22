@@ -1,20 +1,30 @@
+import { randomUUID } from 'node:crypto'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
+import { sanitizeMemoryEmotions } from '../../shared/memories/emotions'
 import {
   EMPTY_VIEWER_IDENTITY_RESOLVER,
   type ViewerIdentityResolver,
 } from '../../shared/persons/viewer-identity-resolver'
 import { AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
+import {
+  buildCoverStorageKey,
+  COVER_MAX_BYTES,
+  extensionForCoverContentType,
+  isOwnedCoverStorageKey,
+} from '../../shared/storage/cover-rules'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { MEDIA_READ_URL_TTL_SECONDS } from '../../shared/storage/media-rules'
 import { MemoriesPresenter, sliceMemoryBreadcrumbs } from './memories.presenter'
 import type { MemoriesRepository } from './memories.repository'
 import type {
+  CreateMemoryCoverUploadUrlInput,
   CreateMemoryInput,
   ListMemoriesQuery,
   ListMemoriesResult,
   MemoriesSortMode,
   MemoryCover,
+  MemoryCoverUploadUrlResult,
   MemoryDetail,
   MemoryMention,
   MemoryYearCount,
@@ -22,9 +32,12 @@ import type {
   OnThisDayResult,
   PersonMemoriesFilter,
   PersonMemoriesResult,
+  SetMemoryCoverInput,
   UpdateMemoryInput,
 } from './memories.types'
 import { selectOnThisDay } from './on-this-day'
+
+const COVER_UPLOAD_URL_TTL_SECONDS = 7200
 
 function isFutureDateOnly(dateOnly: string, now: Date): boolean {
   const todayUtc = now.toISOString().slice(0, 10)
@@ -241,7 +254,7 @@ export class MemoriesService {
       description: input.description,
       happenedAt: input.happenedAt,
       place: input.place,
-      emotion: input.emotion,
+      emotions: sanitizeMemoryEmotions(input.emotions),
       mentionPersonIds: [...new Set(input.mentionPersonIds)],
     })
     switch (outcome.status) {
@@ -277,7 +290,11 @@ export class MemoriesService {
         fields: [{ field: 'body.happenedAt', message: 'The date cannot be in the future.' }],
       })
     }
-    const outcome = await this.repository.update(accountId, memoryId, input)
+    const normalizedInput: UpdateMemoryInput =
+      input.emotions === undefined
+        ? input
+        : { ...input, emotions: sanitizeMemoryEmotions(input.emotions) }
+    const outcome = await this.repository.update(accountId, memoryId, normalizedInput)
     switch (outcome.status) {
       case 'updated':
         return this.getById(callerUserId, memoryId, accountId)
@@ -341,16 +358,68 @@ export class MemoriesService {
     }
   }
 
+  async createCoverUploadUrl(
+    callerUserId: string,
+    accountId: string,
+    memoryId: string,
+    input: CreateMemoryCoverUploadUrlInput,
+  ): Promise<MemoryCoverUploadUrlResult> {
+    await this.assertOwnerAccess(callerUserId, memoryId)
+    const extension = extensionForCoverContentType(input.contentType)
+    if (extension === null) {
+      throw new AppError('MEDIA_TYPE_NOT_ALLOWED', { index: 0, contentType: input.contentType })
+    }
+    if (input.sizeBytes <= 0) {
+      throw new AppError('INVALID_COVER')
+    }
+    if (input.sizeBytes > COVER_MAX_BYTES) {
+      throw new AppError('FILE_TOO_LARGE', { index: 0, maxBytes: COVER_MAX_BYTES })
+    }
+    const storageKey = buildCoverStorageKey(
+      accountId,
+      'memories',
+      memoryId,
+      randomUUID(),
+      extension,
+    )
+    const signed = await this.memoriesStorage.createSignedUploadUrl(storageKey)
+    return {
+      uploadUrl: signed.uploadUrl,
+      storageKey,
+      expiresIn: COVER_UPLOAD_URL_TTL_SECONDS,
+    }
+  }
+
   async setCover(
     callerUserId: string,
     accountId: string,
     memoryId: string,
-    mediaId: string | null,
+    input: SetMemoryCoverInput,
   ): Promise<{ readonly cover: MemoryCover | null }> {
     await this.assertOwnerAccess(callerUserId, memoryId)
-    const outcome = await this.repository.setCover(accountId, memoryId, mediaId)
+    const mediaId = input.mediaId ?? null
+    const storageKey = input.storageKey ?? null
+    if (mediaId !== null && storageKey !== null) {
+      throw new AppError('INVALID_COVER')
+    }
+    if (storageKey !== null) {
+      if (!isOwnedCoverStorageKey(storageKey, accountId, 'memories', memoryId)) {
+        throw new AppError('INVALID_COVER')
+      }
+      const stat = await this.memoriesStorage.stat(storageKey)
+      if (stat === null) {
+        throw new AppError('MEDIA_NOT_UPLOADED')
+      }
+    }
+    const outcome = await this.repository.setCover(accountId, memoryId, { mediaId, storageKey })
     switch (outcome.status) {
       case 'updated': {
+        if (
+          outcome.previousCoverStorageKey !== null &&
+          outcome.previousCoverStorageKey !== storageKey
+        ) {
+          await this.memoriesStorage.delete(outcome.previousCoverStorageKey).catch(() => undefined)
+        }
         if (outcome.cover === null) {
           return { cover: null }
         }

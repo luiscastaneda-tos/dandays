@@ -16,13 +16,13 @@ export interface SearchMatch {
 }
 
 export interface StoredSearchCover {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly storageKey: string
   readonly isAuto: boolean
 }
 
 export interface SearchCover {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly url: string | null
   readonly isAuto: boolean
 }

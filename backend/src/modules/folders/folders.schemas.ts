@@ -35,7 +35,19 @@ export const updateFolderBodySchema = z
   })
 
 export const setCoverBodySchema = z.object({
-  mediaId: z.uuid().nullable(),
+  mediaId: z.uuid().nullable().optional(),
+  storageKey: z.string().trim().min(1).nullable().optional(),
+})
+
+export const coverUploadUrlBodySchema = z.object({
+  contentType: z.string().trim().min(1),
+  sizeBytes: z.number().int().positive(),
+})
+
+export const coverUploadUrlResponseSchema = z.object({
+  uploadUrl: z.url(),
+  storageKey: z.string(),
+  expiresIn: z.number().int().positive(),
 })
 
 export const coverOptionsQuerySchema = z.object({
@@ -49,7 +61,7 @@ export const coverOptionsQuerySchema = z.object({
 })
 
 export const coverMediaSchema = z.object({
-  mediaId: z.uuid(),
+  mediaId: z.uuid().nullable(),
   url: z.url().nullable(),
   isAuto: z.boolean(),
 })

@@ -2,11 +2,13 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { success } from '@/lib/action-result'
+import type { CurrentProfile } from '@/lib/api/me'
 import { appCopy } from '@/lib/app-copy'
 import { personsCopy } from '@/features/persons/copy'
 import type { PersonItem, PersonsListData, TagItem } from '@/features/persons/types'
 import { LinkRequestModalProvider } from '@/providers/LinkRequestModalProvider'
 import { NotificationsProvider } from '@/providers/NotificationsProvider'
+import { ProfileProvider } from '@/providers/ProfileProvider'
 import { ToastProvider } from '@/providers/ToastProvider'
 
 const { routerMock, listPersonsPageActionMock } = vi.hoisted(() => ({
@@ -34,6 +36,16 @@ vi.mock('@/features/persons/tag-actions', () => ({
   createTagAction: vi.fn(),
   renameTagAction: vi.fn(),
   deleteTagAction: vi.fn(),
+}))
+
+vi.mock('@/features/persons/link-actions', () => ({
+  sendLinkRequestForPersonAction: vi.fn(),
+  sendEmailInvitationAction: vi.fn(),
+  cancelLinkRequestAction: vi.fn(),
+  createPersonAndLinkAction: vi.fn(),
+  getLinkRequestAction: vi.fn(),
+  acceptLinkRequestAction: vi.fn(),
+  declineLinkRequestAction: vi.fn(),
 }))
 
 import { PersonsView } from '@/features/persons/components/PersonsView'
@@ -85,20 +97,62 @@ const personFirulais: PersonItem = {
   updatedAt: '2026-01-10T12:00:00.000Z',
 }
 
+const sampleProfile: CurrentProfile = {
+  id: 'user-owner',
+  username: 'ana.ruiz',
+  displayName: 'Ana Ruiz',
+  avatarUrl: null,
+  createdAt: '2025-03-04T18:20:00.000Z',
+  account: {
+    id: 'acc-1',
+    name: 'Ana Ruiz',
+    plan: { key: 'free', name: 'Gratis' },
+    storage: { usedBytes: 0, limitBytes: 1073741824 },
+  },
+}
+
+const personPending: PersonItem = {
+  id: '44444444-4444-4444-8444-444444444444',
+  nickname: 'Sofía',
+  relationship: 'Prima',
+  birthday: null,
+  lifeStatus: 'unknown',
+  phone: null,
+  email: null,
+  displayName: 'Sofía',
+  avatarUrl: null,
+  hasCustomAvatar: false,
+  linkedUser: null,
+  pendingLink: {
+    linkRequestId: 'req-1',
+    sentAt: '2026-01-13T12:00:00.000Z',
+    toUser: {
+      id: 'user-sofia',
+      username: 'sofiap',
+      displayName: 'Sofía Pérez',
+    },
+  },
+  tags: [],
+  createdAt: '2026-01-13T12:00:00.000Z',
+  updatedAt: '2026-01-13T12:00:00.000Z',
+}
+
 function renderView(persons: PersonsListData | null, status: 'ok' | 'error' = 'ok') {
   return render(
-    <NotificationsProvider fetchUnreadCount={() => Promise.resolve(0)}>
-      <LinkRequestModalProvider>
-        <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
-          <PersonsView
-            initialStatus={status}
-            initialPersons={persons}
-            initialTags={[tagFamilia]}
-            filters={{ q: '', tagId: '', account: 'all' }}
-          />
-        </ToastProvider>
-      </LinkRequestModalProvider>
-    </NotificationsProvider>,
+    <ProfileProvider profile={sampleProfile}>
+      <NotificationsProvider fetchUnreadCount={() => Promise.resolve(0)}>
+        <LinkRequestModalProvider>
+          <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+            <PersonsView
+              initialStatus={status}
+              initialPersons={persons}
+              initialTags={[tagFamilia]}
+              filters={{ q: '', tagId: '', account: 'all' }}
+            />
+          </ToastProvider>
+        </LinkRequestModalProvider>
+      </NotificationsProvider>
+    </ProfileProvider>,
   )
 }
 
@@ -194,5 +248,30 @@ describe('PersonsView', () => {
 
     expect(input).toHaveValue('')
     expect(routerMock.replace).not.toHaveBeenCalled()
+  })
+
+  it('shows quick link action only on unlinked cards without pending requests and opens the link/invite modals', async () => {
+    const user = userEvent.setup()
+    renderView({
+      items: [personDiego, personFirulais, personPending],
+      nextCursor: null,
+      summary: { total: 3, linked: 1, unlinked: 2 },
+    })
+
+    const linkButtons = screen.getAllByRole('button', {
+      name: new RegExp(personsCopy.card.linkQuickAction, 'i'),
+    })
+    expect(linkButtons).toHaveLength(1)
+    expect(linkButtons[0]).toHaveAccessibleName(personsCopy.card.linkQuickActionAria('Firulais'))
+
+    const firulaisLink = screen.getByRole('link', { name: /Firulais/i })
+    expect(firulaisLink).not.toContainElement(linkButtons[0]!)
+
+    await user.click(linkButtons[0]!)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(personsCopy.linkModal.title('Firulais'))).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: personsCopy.profile.inviteByEmail }))
+    expect(screen.getByText(personsCopy.inviteEmailModal.title('Firulais'))).toBeInTheDocument()
   })
 })

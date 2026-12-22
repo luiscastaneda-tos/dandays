@@ -1,3 +1,4 @@
+import type { ReactionKindValue } from '../../shared/reactions/reaction-kinds'
 import type {
   LikeStateResult,
   ListLikesQuery,
@@ -8,20 +9,28 @@ import type {
 export class ReactionsController {
   constructor(private readonly service: ReactionsService) {}
 
-  likeMemory(userId: string, memoryId: string): Promise<LikeStateResult> {
-    return this.service.setMemoryLike(userId, memoryId, true)
+  likeMemory(
+    userId: string,
+    memoryId: string,
+    kind: ReactionKindValue = 'like',
+  ): Promise<LikeStateResult> {
+    return this.service.setMemoryReaction(userId, memoryId, kind)
   }
 
   unlikeMemory(userId: string, memoryId: string): Promise<LikeStateResult> {
-    return this.service.setMemoryLike(userId, memoryId, false)
+    return this.service.setMemoryReaction(userId, memoryId, null)
   }
 
-  likeMedia(userId: string, mediaId: string): Promise<LikeStateResult> {
-    return this.service.setMediaLike(userId, mediaId, true)
+  likeMedia(
+    userId: string,
+    mediaId: string,
+    kind: ReactionKindValue = 'like',
+  ): Promise<LikeStateResult> {
+    return this.service.setMediaReaction(userId, mediaId, kind)
   }
 
   unlikeMedia(userId: string, mediaId: string): Promise<LikeStateResult> {
-    return this.service.setMediaLike(userId, mediaId, false)
+    return this.service.setMediaReaction(userId, mediaId, null)
   }
 
   listLikes(

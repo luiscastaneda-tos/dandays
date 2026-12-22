@@ -102,7 +102,14 @@ Es una ventana (`Modal`; en celular, a pantalla completa). Tiene tres estados en
 **Composición:**
 - Arriba: avatar y nombre del usuario. Debajo, la **rama como botón** (como el "público" de una publicación), que abre el selector de ramas. Viene precargada con la rama actual, o con la última usada si se abre desde la raíz.
 - Al lado de la rama, las caritas de quién la ve, para que se entienda quién verá el recuerdo.
-- **Línea de privacidad:** debajo, «Solo tú lo verás.» o «Lo verán: Diego, Lupita y 3 más.», con la nota de que hereda de la rama y que al crearlo se puede compartir con más personas desde «Privacidad». No se eligen permisos dentro de la ventana: quién lo ve depende de la rama y se amplía después en el detalle.
+- **Píldora «Privacidad» (rediseño, `Recuerdo-Nuevo-Privacidad`; sin implementar):** reemplaza la línea informativa.
+  - Es una píldora compacta junto a la de la rama, del mismo alto (28 px), en lila: ícono de la opción y texto corto («Heredado · 7», «Solo tú», «Algunos · 3», «Contactos · 23», «Público» con globo) y una flecha. Su `aria-label` dice la opción completa («Privacidad: heredada de la rama, la ven 7 personas. Cambiar»).
+  - Si no caben las dos en una línea, la de privacidad baja a la siguiente.
+  - Tocarla abre encima el mismo diálogo de Privacidad de la sección 8.1, con el título «¿Quién verá este recuerdo?» y el botón «Listo» en lugar de «Guardar». No guarda nada: el valor vive en el reducer del composer y se envía como `privacy` en `POST /memories`.
+  - Por defecto: «Heredar de la rama» y subir «Solo yo». Si se cambia la rama y la opción es «Heredar», el resumen se recalcula.
+  - Si se elige «Público», la confirmación «¿Hacer público este recuerdo?» aparece al tocar «Listo», no al crear.
+  - En modo editar, la fila abre el diálogo normal, que guarda al momento con `PUT …/access`.
+- **Línea de privacidad (implementado hoy; se reemplaza por la píldora de arriba):** debajo, «Solo tú lo verás.» o «Lo verán: Diego, Lupita y 3 más.», con la nota de que hereda de la rama y que al crearlo se puede compartir con más personas desde «Privacidad». No se eligen permisos dentro de la ventana: quién lo ve depende de la rama y se amplía después en el detalle.
 - **Título:** campo sin borde, en letra serif grande, con el texto de ejemplo "Ponle un título". Es obligatorio.
 - **Descripción:** campo sin borde, con el texto de ejemplo "¿Qué pasó ese día, Ana? (opcional)". **Siempre visible.**
 - **Barra "Agrega a tu recuerdo":** cinco botones de solo ícono, cada uno con su `aria-label` y su tooltip:
@@ -132,6 +139,7 @@ Es una ventana (`Modal`; en celular, a pantalla completa). Tiene tres estados en
 ## 5. Detalle del recuerdo (`/recuerdos/[memoryId]`) · `Recuerdo`, `M-Recuerdo`
 
 - **Arriba:** migas de pan y los botones Privacidad (solo dueño: candado o personas + «Solo tú» / «Diego, Lupita y 3 más»), Compartir, Agregar fotos y ⋯, según `viewer.can*`. Privacidad y Compartir abren el mismo diálogo de quién lo ve.
+  - **Rediseño (`Recuerdo-Acciones`; sin implementar):** **Privacidad** abre el diálogo de la sección 8.1 y su texto refleja la opción («Privacidad · Heredado · 7», «Privacidad · Solo tú», «Privacidad · Público» con globo). **Compartir** abre el diálogo de la sección 8.2 y lleva la píldora verde «Público» cuando hay enlace activo. Los dos solo aparecen si `viewer.canShare`; un invitado que sube fotos solo ve «Agregar fotos» y ⋯.
 - **Menú ⋯ (dueño):** Editar, Elegir portada, Mover a otra rama y Eliminar recuerdo (`ConfirmDialog`: "Se borrarán sus fotos, comentarios y me gusta").
 - **Tarjeta principal:**
   - Título en serif.
@@ -150,6 +158,25 @@ Es una ventana (`Modal`; en celular, a pantalla completa). Tiene tres estados en
   - **Quién lo ve** (solo dueño): caritas, "7 personas", "Heredado de Familia · 5 ven y comentan" y "Diego y Lupita suben fotos". "Administrar" abre Compartir.
   - **Aportaciones · 24:** quién subió qué, y "Ocupa 182 MB de tu espacio" (solo dueño).
 - **Me gusta:** se marca en pantalla de inmediato y, si el servidor falla, se revierte con un aviso emergente.
+- **Reacciones y acciones rápidas en la galería (rediseño, `Galeria-Reacciones` y `M-Galeria-Reacciones`; sin implementar).** Contrato en `docs/contratos/RECUERDOS.md` §8.1.
+  - **Barra del recuerdo:**
+    - el botón «Me gusta · 15» pasa a «Reaccionar» o a tu reacción («❤️ Me encanta»);
+    - al lado, los hasta 3 emojis más usados y el total. Al tocar el total se abre el diálogo «Reacciones», con pestañas «Todas 15», «👍 6», «❤️ 5»… y la lista de personas con su emoji sobre el avatar.
+  - **Selector:** una barra blanca de 5 emojis (👍 ❤️ 😂 😢 😮).
+    - En escritorio se abre al pasar el mouse un momento o al hacer clic. Al pasar por cada emoji se ve su nombre en una etiqueta oscura.
+    - Usa `role="menu"` con `menuitemradio`. Se navega con ← y → y se cierra con Esc.
+    - Tocar la reacción que ya tienes la quita.
+  - **Miniaturas en escritorio:**
+    - si la foto tiene actividad, una **píldora siempre visible** abajo a la izquierda: «❤️👍 12 · 💬 3»;
+    - al pasar el mouse **o con foco de teclado**, un degradado abajo con un botón redondo de reacción (🙂 o tu emoji, con anillo) y «💬 2». El resto de la miniatura sigue abriendo el visor;
+    - el botón de reacción abre el selector **encima** de la miniatura;
+    - «💬» abre un popover: «Comentarios de esta foto · 2», los últimos 2, el campo «Comenta esta foto…» y «Abrir foto», que abre el visor.
+  - **Miniaturas en celular:** **nada encima de la foto.**
+    - Debajo de cada miniatura va una píldora: «❤️😂 4 · 💬 2», o una píldora punteada 🙂💬 si no tiene actividad.
+    - Al tocarla se abre una hoja inferior con la miniatura, «Foto 2 de 24 · La subió Diego», «Ver en grande», el selector grande, «Tu reacción: ❤️ Me encanta · tócala otra vez para quitarla», los comentarios de esa foto y el campo para comentar.
+    - Tocar la foto la abre en grande, como hoy.
+    - No se usa mantener presionado, porque choca con el menú del sistema para guardar la imagen.
+  - Las reacciones se marcan en pantalla de inmediato y se revierten con un aviso emergente si el servidor falla. El comentario rápido aparece en la lista sin esperar al servidor, igual que en el detalle.
 - **404:** "Este recuerdo ya no está disponible".
 
 ## 6. Subir archivos · tercer panel de `Recuerdo-Nuevo`
@@ -172,7 +199,7 @@ Se abre al crear un recuerdo con archivos, o con "Agregar fotos" desde el detall
 - **Panel derecho** (en celular, una hoja desde abajo):
   - Quién subió la foto y cuándo.
   - "En la foto": las menciones de esa foto.
-  - Me gusta de la foto y sus comentarios (`?mediaId=`), con su propio campo para comentar.
+  - Me gusta de la foto y sus comentarios (`?mediaId=`), con su propio campo para comentar. En el rediseño, «Me gusta» se reemplaza por el mismo selector de 5 reacciones y su resumen (§5).
 - **Menú ⋯:**
   - Usar como portada del recuerdo.
   - Usar como portada de «rama». Solo se muestra si la foto cumple la regla de herencia; si no, el backend responde `INVALID_COVER` y se avisa.
@@ -182,6 +209,8 @@ Se abre al crear un recuerdo con archivos, o con "Agregar fotos" desde el detall
 - Videos y audios usan `<video controls>` y `<audio controls>` en lugar de la imagen.
 
 ## 8. Compartir · `Compartir`
+
+> Para **recuerdos**, esta sección se reemplaza por las secciones 8.1 (Privacidad) y 8.2 (Compartir). La variante **Rama** no cambia.
 
 Una sola ventana con dos variantes:
 
@@ -203,6 +232,50 @@ Una sola ventana con dos variantes:
 - Pie: "Les llegará un aviso" y "Guardar".
 - Al guardar se envía `PUT …/access` con el conjunto completo. Aviso emergente "Cambios guardados" y se actualizan la privacidad y las caritas de la pantalla.
 - Cerrar con cambios sin guardar pregunta antes.
+
+## 8.1 Privacidad del recuerdo (rediseño) · `Privacidad-Recuerdo`, `M-Privacidad-Recuerdo`, `Privacidad-Recuerdo-Dialogos`
+
+**Diseñado; el código actual usa la sección 8.** El contrato está en `docs/contratos/RECUERDOS.md` §9.1. Solo para el dueño (`viewer.canShare`). En celular, el diálogo ocupa toda la pantalla.
+
+- **Encabezado:** «Privacidad de «Los 60 de mamá»» y «Quién lo ve y quién puede agregar cosas. Para mandar el enlace o el QR usa «Compartir»».
+- **Sección 1 · ¿Quién puede ver este recuerdo?** Es un `radiogroup` de tarjetas: radio, ícono, título y explicación. La opción elegida tiene borde morado y abre su contenido:
+  - **Solo yo:** «Nadie más lo ve».
+  - **Heredar de la rama:** caritas y «5 personas ven «Familia › Cumpleaños»» con «Ver», y la línea «Además aquí:» con los extras como fichas, más «+ Agregar a alguien más», que abre el buscador.
+  - **Todos mis contactos:** «Todas las personas de tu lista que tienen cuenta en Dandays (hoy 23). Incluye a las que vincules después».
+  - **Solo algunos:** un buscador «Agrega personas o etiquetas» (`GET /persons?q=` + `GET /tags`) y la lista con ✕. Quien puede subir aparece fijo, con la píldora verde «Sube · también ve» y sin ✕.
+  - **Público (todos con el enlace o QR):** aviso amarillo («Cualquiera con el enlace o el QR lo verá sin iniciar sesión. El QR y el enlace están en «Compartir»») y el selector «Dentro de Dandays lo ven», que por defecto es «Todos mis contactos», con la nota «Si quitas el enlace público, el recuerdo se queda con esta opción».
+- **Sección 2 · ¿Quién puede subir fotos, videos o audios?** Usa la misma estructura:
+  - **Solo yo.**
+  - **Heredar de la rama:** con la nota «En «Cumpleaños» hoy solo tú subes».
+  - **Todos mis contactos.**
+  - **Solo algunos:** buscador y lista.
+  - **Cualquiera con cuenta desde el QR:** deshabilitada, con la píldora «Próximamente».
+- **Regla «quien sube siempre ve», en pantalla:**
+  - Si alguien sube y no estaba en «ver», va la nota amarilla «Diego y Lupita pueden subir, así que **también lo ven** aunque no estén en la rama. Lo que suban ocupa tu espacio».
+  - Con «Solo algunos», la fila fija y la nota «Para quitarlo de aquí, quítalo primero de la sección 2».
+  - Si suben «Todos mis contactos», las opciones de ver Solo yo, Heredar y Solo algunos se deshabilitan con candado y el motivo. Ver pasa sola a «Todos mis contactos».
+- **Pie:** «A quien agregues le llegará un aviso» y «Guardar» (`PUT /memories/:id/access` con las dos opciones, las dos listas y `public`). Si hay cambios sin guardar, se pregunta antes de cerrar.
+- **Confirmaciones (`Privacidad-Recuerdo-Dialogos`):**
+  - Al guardar con «Público» y sin enlace activo: «¿Hacer público este recuerdo?», con las columnas «Se verá» y «No se verá» y «Después de guardar, el enlace y el QR quedan en «Compartir»». Botón «Hacer público».
+  - Al dejar «Público» por otra opción: «¿Quitar el enlace público?», «todos los QR … dejarán de funcionar al instante» y la línea «Quedará en: Todos mis contactos». Botón rojo «Quitar enlace».
+- **Al guardar:** aviso emergente «Privacidad guardada». Se actualizan el botón Privacidad, la píldora de Compartir y «Quién lo ve» en la columna derecha.
+
+## 8.2 Compartir del recuerdo (rediseño) · `Compartir-Recuerdo`, `M-Compartir-Recuerdo`
+
+**Diseñado; el código actual muestra el interruptor dentro de Compartir (`docs/pantallas/ENLACE_PUBLICO.md` §1).** Solo envía el recuerdo: no cambia quién lo ve. En celular es una hoja inferior.
+
+- **Con enlace público activo:**
+  - píldora «Público · cualquiera con el enlace»;
+  - el QR con «Descargar imagen» e «Imprimir» (en celular: «Compartir» con `navigator.share` y «Descargar QR»);
+  - el campo con «Copiar enlace»;
+  - «Crear enlace nuevo» y «Desactivar enlace», con las confirmaciones de `docs/pantallas/ENLACE_PUBLICO.md` §2;
+  - abajo, «Para cambiar quién lo ve o quién sube, abre «Privacidad»» con el enlace «Abrir Privacidad».
+- **Desactivar desde aquí:** la confirmación agrega «En Dandays lo seguirán viendo: Todos mis contactos», es decir, la opción guardada en «Dentro de Dandays lo ven». Envía `DELETE …/public-link`, y la opción de Privacidad pasa a esa base.
+- **Sin enlace público:**
+  - un bloque con candado, «Este recuerdo no es público» y «No tiene enlace ni QR. Lo ven en Dandays: Diego, Lupita y 3 más»;
+  - dos botones: «Hacerlo público», que muestra la misma confirmación y envía `PUT …/public-link` (la base queda en la opción actual), y «Abrir Privacidad»;
+  - debajo, la fila «Enlace para tu familia · Solo lo abren quienes ya tienen acceso, con su sesión» con «Copiar», que copia `/recuerdos/[memoryId]`.
+- El diálogo Compartir de una **rama** sigue como en la sección 8.
 
 ## 9. Compartidos conmigo (`/recuerdos/compartidos`) · `Compartidos`
 

@@ -15,6 +15,7 @@ import type {
   LikesListData,
   MemoriesListData,
   MemoryAccessData,
+  ReactionKind,
   SearchResponseData,
   SearchScope,
   ShareCandidate,
@@ -73,6 +74,7 @@ export async function createCommentAction(
     return failure(appCopy.errors.unexpected)
   }
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success(result.data)
 }
 
@@ -96,16 +98,14 @@ export async function deleteCommentAction(
   return success(null)
 }
 
-export async function toggleMemoryLikeAction(
+function handleReactionResponse(
   memoryId: string,
-  liked: boolean,
-): Promise<ActionResult<LikeStateData>> {
-  const api = await requireAuthenticatedApi()
-  const result = await attempt(() =>
-    liked
-      ? api.PUT('/api/v1/memories/{memoryId}/like', { params: { path: { memoryId } } })
-      : api.DELETE('/api/v1/memories/{memoryId}/like', { params: { path: { memoryId } } }),
-  )
+  result: {
+    data?: LikeStateData
+    response: Response
+    error?: unknown
+  } | null,
+): ActionResult<LikeStateData> {
   if (result === null || result.data === undefined) {
     if (result !== null) {
       redirectOnAuthError(result.response.status, result.error)
@@ -113,28 +113,41 @@ export async function toggleMemoryLikeAction(
     return failure(appCopy.errors.unexpected)
   }
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success(result.data)
 }
 
-export async function toggleMediaLikeAction(
-  mediaId: string,
+export async function setMemoryReactionAction(
   memoryId: string,
-  liked: boolean,
+  kind: ReactionKind | null,
 ): Promise<ActionResult<LikeStateData>> {
   const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
-    liked
-      ? api.PUT('/api/v1/media/{mediaId}/like', { params: { path: { mediaId } } })
+    kind !== null
+      ? api.PUT('/api/v1/memories/{memoryId}/like', {
+          params: { path: { memoryId } },
+          body: { kind },
+        })
+      : api.DELETE('/api/v1/memories/{memoryId}/like', { params: { path: { memoryId } } }),
+  )
+  return handleReactionResponse(memoryId, result)
+}
+
+export async function setMediaReactionAction(
+  mediaId: string,
+  memoryId: string,
+  kind: ReactionKind | null,
+): Promise<ActionResult<LikeStateData>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    kind !== null
+      ? api.PUT('/api/v1/media/{mediaId}/like', {
+          params: { path: { mediaId } },
+          body: { kind },
+        })
       : api.DELETE('/api/v1/media/{mediaId}/like', { params: { path: { mediaId } } }),
   )
-  if (result === null || result.data === undefined) {
-    if (result !== null) {
-      redirectOnAuthError(result.response.status, result.error)
-    }
-    return failure(appCopy.errors.unexpected)
-  }
-  revalidatePath(routes.memoryDetail(memoryId))
-  return success(result.data)
+  return handleReactionResponse(memoryId, result)
 }
 
 export async function listLikesAction(
@@ -247,6 +260,7 @@ export async function updateMemoryAccessAction(
   revalidatePath(routes.memories)
   revalidatePath(routes.folderDetail(folderId))
   revalidatePath(routes.memoryDetail(memoryId))
+  revalidatePath(routes.memoryPhotos(memoryId))
   return success(result.data)
 }
 

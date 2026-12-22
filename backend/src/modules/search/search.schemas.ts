@@ -31,7 +31,7 @@ export const searchQuerySchema = z.object({
 })
 
 const searchCoverSchema = z.object({
-  mediaId: z.uuid(),
+  mediaId: z.uuid().nullable(),
   url: z.url().nullable(),
   isAuto: z.boolean(),
 })

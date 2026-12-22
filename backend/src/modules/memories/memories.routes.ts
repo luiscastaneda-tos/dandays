@@ -6,6 +6,8 @@ import {
   listFolderMemoriesQuerySchema,
   listMemoriesQuerySchema,
   memoriesListResponseSchema,
+  memoryCoverUploadUrlBodySchema,
+  memoryCoverUploadUrlResponseSchema,
   memoryDetailSchema,
   memoryParamsSchema,
   memoryYearsQuerySchema,
@@ -189,6 +191,23 @@ export function createMemoriesRoutes(controller: MemoriesController): RouteDefin
         controller.replaceMentions(auth.userId, accountId, params.memoryId, body.personIds),
     }),
     defineRoute({
+      method: 'post',
+      path: '/memories/:memoryId/cover/upload-url',
+      summary: 'Get a signed URL to upload a memory cover image',
+      tags: ['memories'],
+      auth: true,
+      account: true,
+      request: { params: memoryParamsSchema, body: memoryCoverUploadUrlBodySchema },
+      response: {
+        status: 200,
+        description: 'Signed URL and storage key for uploading a memory cover.',
+        schema: memoryCoverUploadUrlResponseSchema,
+      },
+      errors: ['NOT_FOUND', 'FORBIDDEN', 'MEDIA_TYPE_NOT_ALLOWED', 'FILE_TOO_LARGE'],
+      handler: ({ auth, accountId, params, body }) =>
+        controller.createCoverUploadUrl(auth.userId, accountId, params.memoryId, body),
+    }),
+    defineRoute({
       method: 'put',
       path: '/memories/:memoryId/cover',
       summary: 'Set or clear the cover photo of a memory',
@@ -201,9 +220,9 @@ export function createMemoriesRoutes(controller: MemoriesController): RouteDefin
         description: 'Updated memory cover.',
         schema: setMemoryCoverResponseSchema,
       },
-      errors: ['NOT_FOUND', 'FORBIDDEN', 'INVALID_COVER'],
+      errors: ['NOT_FOUND', 'FORBIDDEN', 'INVALID_COVER', 'MEDIA_NOT_UPLOADED'],
       handler: ({ auth, accountId, params, body }) =>
-        controller.setCover(auth.userId, accountId, params.memoryId, body.mediaId),
+        controller.setCover(auth.userId, accountId, params.memoryId, body),
     }),
   ]
 }

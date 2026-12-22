@@ -40,7 +40,7 @@ export interface CreateMemoryParams {
   readonly description: string | null
   readonly happenedAt: string | null
   readonly place: string | null
-  readonly emotion: MemoryEmotion | null
+  readonly emotions: readonly MemoryEmotion[]
   readonly mentionPersonIds: readonly string[]
 }
 
@@ -84,6 +84,6 @@ export interface MemoriesRepository {
   setCover(
     accountId: string,
     memoryId: string,
-    mediaId: string | null,
+    cover: { readonly mediaId: string | null; readonly storageKey: string | null },
   ): Promise<SetMemoryCoverOutcome>
 }

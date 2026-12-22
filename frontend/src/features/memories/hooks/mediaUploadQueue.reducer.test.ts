@@ -62,4 +62,19 @@ describe('mediaUploadQueueReducer', () => {
     expect(state.phase).toBe('quota_exceeded')
     expect(state.quotaError).toEqual({ usedBytes: 900, limitBytes: 1000 })
   })
+
+  it('stores and clears the optional batch comment', () => {
+    let state = mediaUploadQueueReducer(INITIAL_UPLOAD_QUEUE_STATE, {
+      type: 'set_comment',
+      value: 'Foto del paseo',
+    })
+    expect(state.comment).toBe('Foto del paseo')
+
+    state = mediaUploadQueueReducer(state, {
+      type: 'start_batch',
+      items: [fakeItem('a')],
+      batchError: null,
+    })
+    expect(state.comment).toBe('')
+  })
 })

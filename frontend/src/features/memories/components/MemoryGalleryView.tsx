@@ -347,6 +347,7 @@ export function MemoryGalleryView({ memory, initialMedia, activePhotoId }: Memor
           galleryState.resetExtra()
           router.refresh()
         }}
+        onLikeChange={galleryState.updateMediaLike}
       />
     </div>
   )

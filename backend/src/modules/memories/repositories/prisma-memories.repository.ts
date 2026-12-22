@@ -8,6 +8,11 @@ import {
   walkInheritedFolderPeople,
   type FolderInheritanceNode,
 } from '../../../infra/prisma-access-summary'
+import { sanitizeMemoryEmotions } from '../../../shared/memories/emotions'
+import {
+  createEmptyReactionCounts,
+  type ReactionKindValue,
+} from '../../../shared/reactions/reaction-kinds'
 import { summarizeMemoryMedia } from '../../../shared/storage/media-rules'
 import type {
   CreateMemoryParams,
@@ -25,6 +30,7 @@ import type {
   StoredMemoryCard,
   StoredMemoryCardAccess,
   StoredMemoryContribution,
+  StoredMemoryCover,
   StoredMemoryDetail,
   StoredMemoryDetailAccess,
   StoredMemoryWithOwner,
@@ -35,6 +41,15 @@ import type {
   UpdateMemoryOutcome,
 } from '../memories.types'
 import type { DatedMemoryCandidate } from '../on-this-day'
+
+function resolveMemoryCover(
+  coverStorageKey: string | null,
+  mediaCover: StoredMemoryCover | null,
+): StoredMemoryCover | null {
+  return coverStorageKey !== null
+    ? { mediaId: null, storageKey: coverStorageKey, isAuto: false }
+    : mediaCover
+}
 
 function formatDateOnly(date: Date | null): string | null {
   return date === null ? null : date.toISOString().slice(0, 10)
@@ -496,6 +511,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           happenedAt: true,
           place: true,
           coverMediaId: true,
+          coverStorageKey: true,
           createdAt: true,
           folder: { select: { name: true } },
           account: {
@@ -551,7 +567,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           happenedAt: formatDateOnly(row.happenedAt),
           place: row.place,
           folder: { id: row.folderId, path: canSeeFolderName ? row.folder.name : null },
-          cover: summary.cover,
+          cover: resolveMemoryCover(row.coverStorageKey, summary.cover),
           counts: {
             photos: summary.photos,
             videos: summary.videos,
@@ -602,6 +618,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         happenedAt: true,
         place: true,
         coverMediaId: true,
+        coverStorageKey: true,
         createdAt: true,
         media: {
           where: { status: 'ready' },
@@ -660,7 +677,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           id: row.folderId,
           path: params.includeFolderPath ? buildFolderPath(row.folderId, folderById) : null,
         },
-        cover: summary.cover,
+        cover: resolveMemoryCover(row.coverStorageKey, summary.cover),
         counts: {
           photos: summary.photos,
           videos: summary.videos,
@@ -692,8 +709,9 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         description: true,
         happenedAt: true,
         place: true,
-        emotion: true,
+        emotions: true,
         coverMediaId: true,
+        coverStorageKey: true,
         createdAt: true,
         updatedAt: true,
         folder: { select: { id: true, name: true } },
@@ -743,6 +761,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           orderBy: { createdAt: 'desc' },
           select: {
             userId: true,
+            kind: true,
             user: { select: { displayName: true, avatarPath: true } },
           },
         },
@@ -805,6 +824,15 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       ? await this.computeDetailAccess(row.accountId, row.id, row.folder.id)
       : null
 
+    const reactionCounts = createEmptyReactionCounts()
+    let myReaction: ReactionKindValue | null = null
+    for (const reaction of row.reactions) {
+      reactionCounts[reaction.kind] += 1
+      if (reaction.userId === viewerUserId && myReaction === null) {
+        myReaction = reaction.kind
+      }
+    }
+
     return {
       id: row.id,
       accountId: row.accountId,
@@ -812,7 +840,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       description: row.description,
       happenedAt: formatDateOnly(row.happenedAt),
       place: row.place,
-      emotion: row.emotion,
+      emotions: sanitizeMemoryEmotions(row.emotions),
       folder: row.folder,
       owner: {
         userId: ownerUser.id,
@@ -820,7 +848,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         username: ownerUser.username,
         avatarPath: ownerUser.avatarPath,
       },
-      cover: mediaSummary.cover,
+      cover: resolveMemoryCover(row.coverStorageKey, mediaSummary.cover),
       mentions: row.mentions.map((mention) => ({
         personId: mention.person.id,
         displayName: mention.person.nickname ?? mention.person.linkedUser?.displayName ?? '',
@@ -834,7 +862,9 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         likes: row.reactions.length,
       },
       likes: {
-        likedByMe: row.reactions.some((reaction) => reaction.userId === viewerUserId),
+        likedByMe: myReaction !== null,
+        myReaction,
+        reactionCounts,
         preview: row.reactions.slice(0, 3).map((reaction) => ({
           userId: reaction.userId,
           displayName: reaction.user.displayName,
@@ -875,7 +905,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           description: params.description,
           happenedAt: parseDateOnly(params.happenedAt),
           place: params.place,
-          emotion: params.emotion,
+          emotions: [...params.emotions],
           ...(params.mentionPersonIds.length === 0
             ? {}
             : {
@@ -927,7 +957,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
             ? {}
             : { happenedAt: parseDateOnly(input.happenedAt) }),
           ...(input.place === undefined ? {} : { place: input.place }),
-          ...(input.emotion === undefined ? {} : { emotion: input.emotion }),
+          ...(input.emotions === undefined ? {} : { emotions: [...input.emotions] }),
         },
       })
       if (nextFolderId !== null && oldAncestors.length > 0) {
@@ -950,13 +980,17 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         where: { id_accountId: { id: memoryId, accountId } },
         select: {
           id: true,
+          coverStorageKey: true,
           media: { select: { storageKey: true } },
         },
       })
       if (existing === null) {
         return { status: 'not_found' }
       }
-      const storageKeys = existing.media.map((file) => file.storageKey)
+      const storageKeys = [
+        ...existing.media.map((file) => file.storageKey),
+        ...(existing.coverStorageKey === null ? [] : [existing.coverStorageKey]),
+      ]
       await tx.memory.delete({
         where: { id_accountId: { id: memoryId, accountId } },
       })
@@ -1019,19 +1053,33 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
   async setCover(
     accountId: string,
     memoryId: string,
-    mediaId: string | null,
+    input: { readonly mediaId: string | null; readonly storageKey: string | null },
   ): Promise<SetMemoryCoverOutcome> {
     return this.prisma.$transaction(async (tx): Promise<SetMemoryCoverOutcome> => {
       const existing = await tx.memory.findUnique({
         where: { id_accountId: { id: memoryId, accountId } },
-        select: { id: true },
+        select: { id: true, coverStorageKey: true },
       })
       if (existing === null) {
         return { status: 'not_found' }
       }
-      if (mediaId !== null) {
+      if (input.mediaId !== null && input.storageKey !== null) {
+        return { status: 'invalid_cover' }
+      }
+      if (input.storageKey !== null) {
+        await tx.memory.update({
+          where: { id_accountId: { id: memoryId, accountId } },
+          data: { coverStorageKey: input.storageKey, coverMediaId: null },
+        })
+        return {
+          status: 'updated',
+          cover: { mediaId: null, storageKey: input.storageKey, isAuto: false },
+          previousCoverStorageKey: existing.coverStorageKey,
+        }
+      }
+      if (input.mediaId !== null) {
         const media = await tx.media.findUnique({
-          where: { id: mediaId },
+          where: { id: input.mediaId },
           select: { id: true, memoryId: true, kind: true, status: true, storageKey: true },
         })
         if (media?.memoryId !== memoryId || media.kind !== 'photo' || media.status !== 'ready') {
@@ -1039,16 +1087,17 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         }
         await tx.memory.update({
           where: { id_accountId: { id: memoryId, accountId } },
-          data: { coverMediaId: media.id },
+          data: { coverMediaId: media.id, coverStorageKey: null },
         })
         return {
           status: 'updated',
           cover: { mediaId: media.id, storageKey: media.storageKey, isAuto: false },
+          previousCoverStorageKey: existing.coverStorageKey,
         }
       }
       await tx.memory.update({
         where: { id_accountId: { id: memoryId, accountId } },
-        data: { coverMediaId: null },
+        data: { coverMediaId: null, coverStorageKey: null },
       })
       const latest = await tx.media.findFirst({
         where: { memoryId, kind: 'photo', status: 'ready' },
@@ -1061,6 +1110,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           latest === null
             ? null
             : { mediaId: latest.id, storageKey: latest.storageKey, isAuto: true },
+        previousCoverStorageKey: existing.coverStorageKey,
       }
     })
   }

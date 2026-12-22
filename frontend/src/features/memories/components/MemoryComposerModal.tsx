@@ -9,7 +9,6 @@ import { Button } from '@/components/atoms/Button'
 import { Chip, RemovableChip } from '@/components/atoms/Chip'
 import { IconButton } from '@/components/atoms/IconButton'
 import { Input } from '@/components/atoms/Input'
-import { Select } from '@/components/atoms/Select'
 import { Textarea } from '@/components/atoms/Textarea'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import {
@@ -30,14 +29,16 @@ import { DateField } from '@/components/molecules/DateField'
 import { FieldError } from '@/components/molecules/FieldError'
 import { InlineAlert } from '@/components/molecules/InlineAlert'
 import { Modal } from '@/components/molecules/Modal'
+import { SelectField } from '@/components/molecules/SelectField'
 import { formatCalendarDateShort } from '@/lib/format-date'
+import { getEmotionItem, type EmotionCatalogItem } from '@/lib/emotions'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
 import { createMemoryAction, updateMemoryAction } from '@/features/memories/actions'
 import { ComposerUploadStage } from '@/features/memories/components/ComposerUploadStage'
+import { EmotionPickerPanel } from '@/features/memories/components/EmotionPickerPanel'
 import { MentionPickerPanel } from '@/features/memories/components/MentionPickerPanel'
 import { memoriesCopy } from '@/features/memories/copy'
-import { MEMORY_EMOTIONS } from '@/features/memories/schemas'
 import {
   createInitialComposerState,
   memoryComposerReducer,
@@ -57,7 +58,7 @@ type MemoryComposerModalProps = {
   open: boolean
   mode: 'create' | 'edit'
   folderOptions: readonly FolderOption[]
-  defaultFolderId: string
+  defaultFolderId?: string
   initialMemory?: MemoryDetail
   onClose: () => void
   onSaved: (memory: MemoryDetail) => void
@@ -67,7 +68,7 @@ export function MemoryComposerModal({
   open,
   mode,
   folderOptions,
-  defaultFolderId,
+  defaultFolderId = '',
   initialMemory,
   onClose,
   onSaved,
@@ -75,7 +76,7 @@ export function MemoryComposerModal({
   const router = useRouter()
   const profile = useProfile()
   const toast = useToast()
-  const { composer, privacy, toasts, upload } = memoriesCopy
+  const { composer, privacy, toasts, upload, validation } = memoriesCopy
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const previewUrlsRef = useRef<string[]>([])
 
@@ -101,9 +102,10 @@ export function MemoryComposerModal({
   }, [])
 
   const selectedFolder =
-    folderOptions.find((option) => option.id === state.folderId) ?? folderOptions[0] ?? null
+    state.folderId === ''
+      ? null
+      : (folderOptions.find((option) => option.id === state.folderId) ?? null)
   const firstName = profile.displayName.split(/\s+/)[0] ?? profile.displayName
-  const selectedMentionIds = new Set(state.mentions.map((person) => person.id))
   const isMovingFolder =
     mode === 'edit' && initialMemory !== undefined && state.folderId !== initialMemory.folder.id
 
@@ -136,13 +138,21 @@ export function MemoryComposerModal({
     dispatch({ type: 'submit_start' })
 
     if (mode === 'create') {
+      if (state.folderId === '') {
+        dispatch({
+          type: 'submit_failed',
+          formError: null,
+          fieldErrors: { folderId: [validation.folderRequired] },
+        })
+        return
+      }
       const result = await createMemoryAction({
         folderId: state.folderId,
         title: state.title,
         description: state.description,
         happenedAt: state.happenedAt,
         place: state.place,
-        emotion: state.emotion,
+        emotions: state.emotions,
         mentionPersonIds: state.mentions.map((person) => person.id),
       })
       if (!result.ok) {
@@ -180,7 +190,7 @@ export function MemoryComposerModal({
       description: state.description,
       happenedAt: state.happenedAt,
       place: state.place,
-      emotion: state.emotion,
+      emotions: state.emotions,
       mentionPersonIds: state.mentions.map((person) => person.id),
     })
     if (!result.ok) {
@@ -230,7 +240,9 @@ export function MemoryComposerModal({
     mode === 'edit' && !isMovingFolder ? (initialMemory?.access ?? null) : folderAccess
   const audienceNames = audienceSource?.preview.map((person) => person.displayName) ?? []
   const audienceCount = audienceSource?.peopleCount ?? 0
-  const selectedEmotion = state.emotion === null ? null : composer.emotions[state.emotion]
+  const selectedEmotionItems = state.emotions
+    .map((slug) => getEmotionItem(slug))
+    .filter((item): item is EmotionCatalogItem => item !== null)
 
   return (
     <Modal
@@ -263,7 +275,9 @@ export function MemoryComposerModal({
                 className="border-line bg-canvas text-ink hover:border-primary/40 hover:bg-primary-soft/50"
               >
                 <FolderIcon size={13} className="text-primary" />
-                <span className="max-w-[200px] truncate">{selectedFolder?.name ?? ''}</span>
+                <span className="max-w-[200px] truncate">
+                  {selectedFolder?.name ?? composer.folderPlaceholder}
+                </span>
               </Chip>
 
               {folderAccess !== null && folderAccess.peopleCount > 0 ? (
@@ -281,45 +295,60 @@ export function MemoryComposerModal({
                 />
               ) : null}
             </div>
-            <FieldError id="memory-folder-error" message={state.fieldErrors.folderId?.[0]} />
+            {state.openPanel !== 'folder' ? (
+              <FieldError id="memory-folder-error" message={state.fieldErrors.folderId?.[0]} />
+            ) : null}
           </div>
         </div>
 
         <div className="flex items-start gap-2 rounded-2xl bg-canvas/70 px-3 py-2 text-xs text-ink-soft">
-          {audienceCount === 0 ? (
-            <LockIcon size={14} className="mt-px flex-none text-muted" />
+          {selectedFolder === null && mode === 'create' ? (
+            <>
+              <FolderIcon size={14} className="mt-px flex-none text-muted" />
+              <p className="m-0">{composer.privacySelectFolderHint}</p>
+            </>
           ) : (
-            <UsersIcon size={14} className="mt-px flex-none text-primary" />
+            <>
+              {audienceCount === 0 ? (
+                <LockIcon size={14} className="mt-px flex-none text-muted" />
+              ) : (
+                <UsersIcon size={14} className="mt-px flex-none text-primary" />
+              )}
+              <p className="m-0">
+                <span className="font-semibold text-ink">
+                  {audienceCount === 0
+                    ? composer.privacyPrivate
+                    : composer.privacyAudience(privacy.viewersInline(audienceNames, audienceCount))}
+                </span>{' '}
+                {mode === 'create'
+                  ? composer.privacyCreateHint
+                  : isMovingFolder
+                    ? composer.privacyMoveHint
+                    : composer.privacyEditHint}
+              </p>
+            </>
           )}
-          <p className="m-0">
-            <span className="font-semibold text-ink">
-              {audienceCount === 0
-                ? composer.privacyPrivate
-                : composer.privacyAudience(privacy.viewersInline(audienceNames, audienceCount))}
-            </span>{' '}
-            {mode === 'create'
-              ? composer.privacyCreateHint
-              : isMovingFolder
-                ? composer.privacyMoveHint
-                : composer.privacyEditHint}
-          </p>
         </div>
 
         {state.openPanel === 'folder' ? (
           <div className="flex flex-col gap-2 rounded-2xl border border-line-soft bg-canvas/70 p-3">
-            <Select
+            <SelectField
+              id="memory-folder-select"
+              label={composer.folderLabel}
               size="sm"
               value={state.folderId}
-              aria-label={composer.folderButtonLabel}
+              error={state.fieldErrors.folderId?.[0]}
               onChange={(event) => dispatch({ type: 'set_folder', folderId: event.target.value })}
-              className="w-full"
             >
+              {state.folderId === '' ? (
+                <option value="">{composer.folderPlaceholder}</option>
+              ) : null}
               {folderOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {`${'\u00A0\u00A0'.repeat(option.depth)}${option.depth > 0 ? '↳ ' : ''}${option.name}`}
                 </option>
               ))}
-            </Select>
+            </SelectField>
             {isMovingFolder ? (
               <p className="m-0 text-xs text-warning">{composer.moveFolderWarning}</p>
             ) : null}
@@ -356,7 +385,7 @@ export function MemoryComposerModal({
         {formattedDate !== null ||
         state.place.trim() !== '' ||
         state.mentions.length > 0 ||
-        selectedEmotion !== null ? (
+        selectedEmotionItems.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {formattedDate !== null ? (
               <RemovableChip
@@ -376,13 +405,14 @@ export function MemoryComposerModal({
               />
             ) : null}
 
-            {selectedEmotion !== null ? (
+            {selectedEmotionItems.map((item) => (
               <RemovableChip
-                label={composer.emotionChip(selectedEmotion.emoji, selectedEmotion.label)}
-                removeLabel={composer.removeChip(selectedEmotion.label)}
-                onRemove={() => dispatch({ type: 'set_emotion', value: null })}
+                key={item.slug}
+                label={item.label}
+                removeLabel={composer.removeChip(item.label)}
+                onRemove={() => dispatch({ type: 'toggle_emotion', slug: item.slug })}
               />
-            ) : null}
+            ))}
 
             {state.mentions.length > 0 ? (
               <RemovableChip
@@ -484,34 +514,15 @@ export function MemoryComposerModal({
         ) : null}
 
         {state.openPanel === 'emotion' ? (
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-line-soft bg-canvas/70 p-3">
-            <p className="m-0 text-xs font-medium text-ink-soft">{composer.emotionHeading}</p>
-            <div role="group" aria-label={composer.emotionHeading} className="flex flex-wrap gap-2">
-              {MEMORY_EMOTIONS.map((emotion) => {
-                const option = composer.emotions[emotion]
-                const selected = state.emotion === emotion
-                return (
-                  <Chip
-                    key={emotion}
-                    size="sm"
-                    selected={selected}
-                    aria-pressed={selected}
-                    onClick={() =>
-                      dispatch({ type: 'set_emotion', value: selected ? null : emotion })
-                    }
-                  >
-                    <span aria-hidden="true">{option.emoji}</span>
-                    {option.label}
-                  </Chip>
-                )
-              })}
-            </div>
-          </div>
+          <EmotionPickerPanel
+            selectedEmotions={state.emotions}
+            onToggle={(slug) => dispatch({ type: 'toggle_emotion', slug })}
+          />
         ) : null}
 
         {state.openPanel === 'persons' ? (
           <MentionPickerPanel
-            selectedIds={selectedMentionIds}
+            selectedPersons={state.mentions}
             onToggle={(person) => dispatch({ type: 'toggle_mention', person })}
             onCreated={(person) => dispatch({ type: 'add_mention', person })}
           />
@@ -567,8 +578,8 @@ export function MemoryComposerModal({
             <IconButton
               aria-label={composer.addEmotion}
               title={composer.addEmotion}
-              aria-pressed={state.openPanel === 'emotion' || state.emotion !== null}
-              active={state.openPanel === 'emotion' || state.emotion !== null}
+              aria-pressed={state.openPanel === 'emotion' || state.emotions.length > 0}
+              active={state.openPanel === 'emotion' || state.emotions.length > 0}
               onClick={() => dispatch({ type: 'toggle_panel', panel: 'emotion' })}
             >
               <SmileIcon size={18} />
@@ -590,7 +601,7 @@ export function MemoryComposerModal({
           type="submit"
           size="sm"
           loading={state.submitting}
-          disabled={state.title.trim() === '' || state.folderId === ''}
+          disabled={state.title.trim() === ''}
           className="w-full"
         >
           {submitLabel}

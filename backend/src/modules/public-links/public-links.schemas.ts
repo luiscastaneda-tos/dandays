@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MEMORY_EMOTIONS } from '../../shared/memories/emotions'
 
 export const PUBLIC_MEDIA_DEFAULT_LIMIT = 24
 export const PUBLIC_MEDIA_MAX_LIMIT = 48
@@ -52,7 +53,7 @@ export const publicMemoryResponseSchema = z.object({
     title: z.string().meta({ example: 'Los 60 de mamá' }),
     happenedAt: z.string().nullable().meta({ example: '2025-12-14' }),
     place: z.string().nullable().meta({ example: 'Casa de la abuela, Toluca' }),
-    emotion: z.enum(['happy', 'sad', 'angry', 'nostalgic', 'grateful', 'excited']).nullable(),
+    emotions: z.array(z.enum(MEMORY_EMOTIONS)),
     description: z.string().nullable(),
     sharedBy: z.object({
       displayName: z.string().meta({ example: 'Ana Ruiz' }),

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   viewerPermissionsForFolder,
   type FolderViewerPermissions,
@@ -10,6 +11,12 @@ import {
   type ViewerIdentityResolver,
 } from '../../shared/persons/viewer-identity-resolver'
 import { AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
+import {
+  buildCoverStorageKey,
+  COVER_MAX_BYTES,
+  extensionForCoverContentType,
+  isOwnedCoverStorageKey,
+} from '../../shared/storage/cover-rules'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { MEDIA_READ_URL_TTL_SECONDS } from '../../shared/storage/media-rules'
 import type { FoldersRepository } from './folders.repository'
@@ -19,19 +26,36 @@ export const FOLDER_MAX_DEPTH = 10
 export const FOLDERS_MAX_PER_LEVEL = 200
 export const COVER_OPTIONS_DEFAULT_LIMIT = 24
 export const COVER_OPTIONS_MAX_LIMIT = 50
+const COVER_UPLOAD_URL_TTL_SECONDS = 7200
 
 export type FolderAccessMode = 'private' | 'shared' | 'inherited'
 
 export interface StoredCoverMedia {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly storageKey: string
   readonly isAuto: boolean
 }
 
 export interface CoverMedia {
-  readonly mediaId: string
+  readonly mediaId: string | null
   readonly url: string | null
   readonly isAuto: boolean
+}
+
+export interface CoverUploadUrlInput {
+  readonly contentType: string
+  readonly sizeBytes: number
+}
+
+export interface CoverUploadUrlResult {
+  readonly uploadUrl: string
+  readonly storageKey: string
+  readonly expiresIn: number
+}
+
+export interface SetFolderCoverInput {
+  readonly mediaId?: string | null | undefined
+  readonly storageKey?: string | null | undefined
 }
 
 export interface StoredAccessPreviewPerson {
@@ -139,12 +163,16 @@ export type UpdateFolderOutcome =
   | { readonly status: 'too_deep' }
 
 export type RemoveFolderOutcome =
-  | { readonly status: 'deleted' }
+  | { readonly status: 'deleted'; readonly coverStorageKey: string | null }
   | { readonly status: 'not_found' }
   | { readonly status: 'not_empty'; readonly folderCount: number; readonly memoryCount: number }
 
 export type SetFolderCoverOutcome =
-  | { readonly status: 'updated'; readonly cover: StoredCoverMedia | null }
+  | {
+      readonly status: 'updated'
+      readonly cover: StoredCoverMedia | null
+      readonly previousCoverStorageKey: string | null
+    }
   | { readonly status: 'not_found' }
   | { readonly status: 'invalid_cover' }
 
@@ -295,6 +323,9 @@ export class FoldersService {
     const outcome = await this.repository.remove(accountId, folderId)
     switch (outcome.status) {
       case 'deleted':
+        if (outcome.coverStorageKey !== null) {
+          await this.deleteCoverBestEffort(outcome.coverStorageKey)
+        }
         return
       case 'not_found':
         throw new AppError('NOT_FOUND', { resource: 'folder' })
@@ -306,22 +337,70 @@ export class FoldersService {
     }
   }
 
+  async createCoverUploadUrl(
+    userId: string,
+    accountId: string,
+    folderId: string,
+    input: CoverUploadUrlInput,
+  ): Promise<CoverUploadUrlResult> {
+    await this.assertOwnerAccess(userId, folderId)
+    const extension = extensionForCoverContentType(input.contentType)
+    if (extension === null) {
+      throw new AppError('MEDIA_TYPE_NOT_ALLOWED', { index: 0, contentType: input.contentType })
+    }
+    if (input.sizeBytes <= 0) {
+      throw new AppError('INVALID_COVER')
+    }
+    if (input.sizeBytes > COVER_MAX_BYTES) {
+      throw new AppError('FILE_TOO_LARGE', { index: 0, maxBytes: COVER_MAX_BYTES })
+    }
+    const storageKey = buildCoverStorageKey(accountId, 'folders', folderId, randomUUID(), extension)
+    const signed = await this.memoriesStorage.createSignedUploadUrl(storageKey)
+    return {
+      uploadUrl: signed.uploadUrl,
+      storageKey,
+      expiresIn: COVER_UPLOAD_URL_TTL_SECONDS,
+    }
+  }
+
   async setCover(
     userId: string,
     accountId: string,
     folderId: string,
-    mediaId: string | null,
+    input: SetFolderCoverInput,
   ): Promise<{ readonly cover: CoverMedia | null }> {
     await this.assertOwnerAccess(userId, folderId)
-    const inheritingIds = await this.accessResolver.getInheritingSubtreeFolderIds(folderId)
+    const mediaId = input.mediaId ?? null
+    const storageKey = input.storageKey ?? null
+    if (mediaId !== null && storageKey !== null) {
+      throw new AppError('INVALID_COVER')
+    }
+    if (storageKey !== null) {
+      if (!isOwnedCoverStorageKey(storageKey, accountId, 'folders', folderId)) {
+        throw new AppError('INVALID_COVER')
+      }
+      const stat = await this.memoriesStorage.stat(storageKey)
+      if (stat === null) {
+        throw new AppError('MEDIA_NOT_UPLOADED')
+      }
+    }
+    const inheritingIds =
+      mediaId !== null ? await this.accessResolver.getInheritingSubtreeFolderIds(folderId) : []
     const outcome = await this.repository.setCover({
       accountId,
       folderId,
       mediaId,
+      storageKey,
       inheritingFolderIds: inheritingIds,
     })
     switch (outcome.status) {
       case 'updated': {
+        if (
+          outcome.previousCoverStorageKey !== null &&
+          outcome.previousCoverStorageKey !== storageKey
+        ) {
+          await this.deleteCoverBestEffort(outcome.previousCoverStorageKey)
+        }
         if (outcome.cover === null) {
           return { cover: null }
         }
@@ -370,6 +449,10 @@ export class FoldersService {
       })),
       nextCursor: stored.nextCursor,
     }
+  }
+
+  private async deleteCoverBestEffort(storageKey: string): Promise<void> {
+    await this.memoriesStorage.delete(storageKey).catch(() => undefined)
   }
 
   private async assertOwnerAccess(userId: string, folderId: string): Promise<void> {

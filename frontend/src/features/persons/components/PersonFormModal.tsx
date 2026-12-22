@@ -26,6 +26,7 @@ function isPersonLifeStatus(value: string): value is PersonLifeStatus {
 type PersonFormModalProps = {
   open: boolean
   mode: 'create' | 'edit'
+  variant?: 'short' | 'full'
   person?: PersonItem
   tags: TagItem[]
   onClose: () => void
@@ -37,6 +38,7 @@ type PersonFormModalProps = {
 export function PersonFormModal({
   open,
   mode,
+  variant = 'full',
   person,
   tags,
   onClose,
@@ -65,6 +67,8 @@ export function PersonFormModal({
 
   const editedPerson = mode === 'edit' ? person : undefined
   const isEdit = editedPerson !== undefined
+  const isShort = variant === 'short'
+  const showTabs = !isEdit && !isShort
   const displayFallback = linkedUser !== null ? linkedUser.displayName : state.nickname
   const initialAvatarSrc = state.clearCustomAvatar
     ? (linkedUser?.avatarUrl ?? null)
@@ -80,6 +84,19 @@ export function PersonFormModal({
     void submit()
   }
 
+  const relationshipField = (
+    <TextField
+      id="person-relationship"
+      name="relationship"
+      label={form.relationship}
+      placeholder={form.relationshipPlaceholder}
+      maxLength={50}
+      value={state.relationship}
+      onChange={(event) => setField('relationship', event.target.value)}
+      error={state.fieldErrors.relationship?.[0]}
+    />
+  )
+
   return (
     <>
       <Modal
@@ -91,7 +108,7 @@ export function PersonFormModal({
         size="md"
       >
         <div className="flex flex-col gap-5">
-          {!isEdit ? (
+          {showTabs ? (
             <div
               role="tablist"
               className="grid grid-cols-2 rounded-full border border-line-soft bg-canvas p-1"
@@ -123,15 +140,15 @@ export function PersonFormModal({
             </div>
           ) : null}
 
-          {!isEdit && activeTab === 'search' ? (
+          {showTabs && activeTab === 'search' ? (
             <div role="tabpanel" id="panel-person-search" aria-labelledby="tab-person-search">
               <UserSearchPanel onNavigate={onClose} />
             </div>
           ) : (
             <div
-              role={isEdit ? undefined : 'tabpanel'}
-              id={isEdit ? undefined : 'panel-person-unlinked'}
-              aria-labelledby={isEdit ? undefined : 'tab-person-unlinked'}
+              role={showTabs ? 'tabpanel' : undefined}
+              id={showTabs ? 'panel-person-unlinked' : undefined}
+              aria-labelledby={showTabs ? 'tab-person-unlinked' : undefined}
             >
               <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 <AvatarPicker
@@ -170,86 +187,83 @@ export function PersonFormModal({
                   error={state.fieldErrors.nickname?.[0]}
                 />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <TextField
-                    id="person-relationship"
-                    name="relationship"
-                    label={form.relationship}
-                    placeholder={form.relationshipPlaceholder}
-                    maxLength={50}
-                    value={state.relationship}
-                    onChange={(event) => setField('relationship', event.target.value)}
-                    error={state.fieldErrors.relationship?.[0]}
-                  />
+                {isShort ? (
+                  relationshipField
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      {relationshipField}
 
-                  <DateField
-                    id="person-birthday"
-                    name="birthday"
-                    label={form.birthday}
-                    value={state.birthday}
-                    onValueChange={(value) => setField('birthday', value)}
-                    error={state.fieldErrors.birthday?.[0]}
-                  />
-                </div>
+                      <DateField
+                        id="person-birthday"
+                        name="birthday"
+                        label={form.birthday}
+                        value={state.birthday}
+                        onValueChange={(value) => setField('birthday', value)}
+                        error={state.fieldErrors.birthday?.[0]}
+                      />
+                    </div>
 
-                <SelectField
-                  id="person-life-status"
-                  name="lifeStatus"
-                  label={form.lifeStatus}
-                  value={state.lifeStatus}
-                  onChange={(event) => {
-                    if (isPersonLifeStatus(event.target.value)) {
-                      setLifeStatus(event.target.value)
-                    }
-                  }}
-                >
-                  {PERSON_LIFE_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {form.lifeStatusOptions[status]}
-                    </option>
-                  ))}
-                </SelectField>
+                    <SelectField
+                      id="person-life-status"
+                      name="lifeStatus"
+                      label={form.lifeStatus}
+                      value={state.lifeStatus}
+                      onChange={(event) => {
+                        if (isPersonLifeStatus(event.target.value)) {
+                          setLifeStatus(event.target.value)
+                        }
+                      }}
+                    >
+                      {PERSON_LIFE_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {form.lifeStatusOptions[status]}
+                        </option>
+                      ))}
+                    </SelectField>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <TextField
-                    id="person-phone"
-                    name="phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="off"
-                    label={form.phone}
-                    placeholder={form.phonePlaceholder}
-                    maxLength={30}
-                    value={state.phone}
-                    onChange={(event) => setField('phone', event.target.value)}
-                    error={state.fieldErrors.phone?.[0]}
-                  />
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <TextField
+                        id="person-phone"
+                        name="phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="off"
+                        label={form.phone}
+                        placeholder={form.phonePlaceholder}
+                        maxLength={30}
+                        value={state.phone}
+                        onChange={(event) => setField('phone', event.target.value)}
+                        error={state.fieldErrors.phone?.[0]}
+                      />
 
-                  <TextField
-                    id="person-email"
-                    name="email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="off"
-                    label={form.email}
-                    placeholder={form.emailPlaceholder}
-                    maxLength={254}
-                    value={state.email}
-                    onChange={(event) => setField('email', event.target.value)}
-                    error={state.fieldErrors.email?.[0]}
-                  />
-                </div>
+                      <TextField
+                        id="person-email"
+                        name="email"
+                        type="email"
+                        inputMode="email"
+                        autoComplete="off"
+                        label={form.email}
+                        placeholder={form.emailPlaceholder}
+                        maxLength={254}
+                        value={state.email}
+                        onChange={(event) => setField('email', event.target.value)}
+                        error={state.fieldErrors.email?.[0]}
+                      />
+                    </div>
 
-                <TagSelector
-                  id="person-tags"
-                  tags={mergedTags}
-                  selectedIds={state.tagIds}
-                  onSelectedChange={setTagIds}
-                  onTagCreated={(tag) => {
-                    registerCreatedTag(tag)
-                    onTagCreated(tag)
-                  }}
-                />
+                    <TagSelector
+                      id="person-tags"
+                      tags={mergedTags}
+                      selectedIds={state.tagIds}
+                      onSelectedChange={setTagIds}
+                      onTagCreated={(tag) => {
+                        registerCreatedTag(tag)
+                        onTagCreated(tag)
+                      }}
+                    />
+                  </>
+                )}
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-divider-soft pt-4">
                   {isEdit ? (

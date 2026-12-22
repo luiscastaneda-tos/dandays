@@ -62,7 +62,6 @@ export function MemoriesRootView({
     onDelete: (folder) => setDialog({ type: 'delete_folder', folder }),
   }
 
-  const defaultFolderId = folderOptions[0]?.id ?? folders[0]?.id ?? ''
   const hasFolders = folders.length > 0
 
   function refresh() {
@@ -238,13 +237,12 @@ export function MemoriesRootView({
         onDeleted={refresh}
       />
 
-      {dialog?.type === 'create_memory' && defaultFolderId !== '' ? (
+      {dialog?.type === 'create_memory' && hasFolders ? (
         <MemoryComposerModal
           key="create-memory-root"
           open
           mode="create"
           folderOptions={folderOptions}
-          defaultFolderId={defaultFolderId}
           onClose={() => setDialog(null)}
           onSaved={refresh}
         />

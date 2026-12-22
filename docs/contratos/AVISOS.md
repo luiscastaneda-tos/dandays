@@ -122,6 +122,7 @@ Migración `11_social_notifications`: agrega `memory_commented` y `memory_liked`
 - **Quién los recibe:** los miembros de la cuenta dueña del recuerdo (`account_members`), más el colaborador que subió el archivo si el comentario/me gusta fue sobre un archivo de otro usuario que sigue teniendo acceso al recuerdo. Nunca se notifica al propio actor.
 - **Anti-spam en me gusta:** `memory_liked` corre en transacción con `pg_advisory_xact_lock` por `(destinatario, recuerdo, archivo, actor)` y no inserta duplicados si ya existe un aviso `memory_liked` sin leer o creado en las últimas **24 horas** (`MEMORY_LIKE_DEDUPE_WINDOW_MS`) para esa misma combinación.
 - **Validación en vivo al leer:** devuelve `target: { kind: "memory_activity", memoryId, memoryTitle, mediaId, mediaKind }`. Si se revocó el acceso, se borró el recuerdo, se borró el archivo (cuando `mediaId !== null`) o se borró el comentario (en `memory_commented`), se degrada a `{ kind: "unavailable" }`.
+- **Reacciones (rediseño, `docs/contratos/RECUERDOS.md` §8.1):** solo se avisa al crear una reacción, no al cambiarla (así está en el código en curso). Propuesta pendiente: que `memory_liked` gane `kind` en el `payload` y el texto pase a «‹Actor› reaccionó con ❤️ a «‹título›»».
 - **Texto y destino en frontend:** «‹Actor› comentó en «‹título›».» / «‹Actor› comentó en una foto de «‹título›».» y «‹Actor› le dio me gusta a «‹título›».» / «‹Actor› le dio me gusta a una foto de «‹título›».», abriendo `/recuerdos/[memoryId]` o `/recuerdos/[memoryId]?foto=[mediaId]`.
 
 **Filtros:**
@@ -230,6 +231,48 @@ Migración `11_social_notifications`: agrega `memory_commented` y `memory_liked`
   - Si **NO existe**: envía el correo por Resend con enlace limpio a `/crear-cuenta` (sin token) y registra la fila en `email_invitations`.
   - Si **SÍ existe**: no envía correo, pero registra la fila igualmente para mantener el rate-limit y la respuesta idéntica.
 - **Respuesta y mensaje siempre neutros:** nunca revela si ese correo tiene cuenta ni genera aviso automático al registrarse (protege la privacidad).
+
+---
+
+### 4.1 Pestaña «Enviadas» (rediseño)
+
+Estado: **Diseñado, sin implementar.** Tableros: `Avisos-Enviadas`, `M-Avisos-Enviadas` y `Avisos-Enviadas-Estados`.
+
+**Bloqueo actual (decisión del usuario):** `email_invitations` solo guarda `to_email_hash`. No tiene la dirección, ni estado, ni persona asociada, y la regla es que el correo nunca se guarda en claro ni se rastrea si la persona creó su cuenta. Con eso no se puede mostrar a quién se invitó, reenviar, ni saber si sigue «pendiente». La propuesta de abajo mantiene esas dos reglas:
+
+| Cambio en `email_invitations` | Para qué |
+|---|---|
+| `person_id uuid NULL`, con FK compuesta `(person_id, from_account_id) → persons(id, account_id)` y `ON DELETE SET NULL (person_id)` | Saber para qué persona era («Invitación para «Abuela Tere»»). `POST /email-invitations` acepta `personId` opcional; el diálogo «Invitar a Lupita» ya lo conoce. |
+| `to_email_hint varchar(80) NULL` | La dirección **enmascarada** para la lista: la primera letra, `•••` y el dominio (`t•••@correo.com`). Nunca la dirección completa. |
+| `dismissed_at timestamptz NULL` | «Cancelar» la quita de la lista. |
+
+- **Reenviar sin guardar el correo:** si la persona tiene `persons.email` (migración 14) y su hash coincide, se reenvía directo. Si no, la pantalla pide escribir el correo otra vez y el servidor comprueba que su hash coincida.
+- **«Cancelar» no puede «desenviar»:** el correo ya llegó y su enlace a `/crear-cuenta` no tiene token. Solo la quita de «Enviadas» y deja de poder reenviarse desde ahí. La pantalla lo dice tal cual.
+- **No hay «aceptada»:** sigue sin rastrearse el registro. Una invitación desaparece de la lista si se cancela, si pasan 30 días o si la persona de `person_id` queda vinculada (`linked_user_id` no nulo). Lo último es un vínculo que hice yo, no un rastreo de su registro.
+- Las filas viejas, sin `to_email_hint` ni `person_id`, se muestran como «Invitación por correo · enviada el 3 dic» y siempre piden escribir el correo para reenviar.
+
+**Endpoints:**
+
+| Endpoint | Auth | Uso |
+|---|---|---|
+| `GET /sent?cursor=` | `auth` + `account` | Lista de la pestaña: `{ linkRequests: [...], emailInvitations: [...], nextCursor }`. Las solicitudes son pocas (como mucho 1 pendiente por persona) y van completas; las invitaciones paginan. |
+| `DELETE /persons/:personId/link-request` | Existe | Cancelar una solicitud. Sin cambios. |
+| `POST /email-invitations/:id/resend` | `auth` + `account` | Body `{ email? }`. Reenvía con las mismas reglas y límites que `POST /email-invitations`. Inserta una fila nueva (así cuentan los límites) y marca la anterior con `dismissed_at`. |
+| `DELETE /email-invitations/:id` | `auth` + `account` | «Cancelar»: marca `dismissed_at`. Idempotente, `204`. Solo para invitaciones de mi cuenta; si no, `404`. |
+| `GET /notifications` | Existe · cambiar | `counts` gana `sent` (solicitudes pendientes + invitaciones visibles) para el chip «Enviadas · N». |
+
+**Elementos de `GET /sent`:**
+```json
+{
+  "linkRequests": [ { "id": "uuid", "person": { "id": "uuid", "nickname": "Lupita" }, "toUser": { "userId": "uuid", "displayName": "Lupita Ruiz", "username": "lupitar", "avatarUrl": null }, "createdAt": "2026-12-20T10:00:00Z" } ],
+  "emailInvitations": [ { "id": "uuid", "emailHint": "t•••@correo.com", "person": { "id": "uuid", "nickname": "Abuela Tere" }, "createdAt": "2026-12-22T10:30:00Z", "canResendAt": "2026-12-23T10:30:00Z", "needsEmailToResend": false } ],
+  "nextCursor": null
+}
+```
+- `canResendAt` es `null` si ya se puede reenviar. Si no, es la hora más temprana a la que se libera el límite **de mi cuenta**: el de 1 correo en 24 h a ese destinatario y el de 20 por día.
+- El límite global de 2 correos en 24 h al mismo destinatario, contando otras cuentas, **no se revela**. Si bloquea el reenvío, la respuesta es el `429 EMAIL_INVITATION_LIMIT_REACHED` de siempre, con un mensaje neutro.
+- `needsEmailToResend` es `true` si no hay un `persons.email` cuyo hash coincida.
+- Un correo que no coincide con el hash responde `VALIDATION_ERROR` en `email` («No coincide con el correo invitado»).
 
 ---
 

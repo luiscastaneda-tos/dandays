@@ -22,6 +22,7 @@ export type UploadQueueState = {
   items: UploadQueueItem[]
   quotaError: { usedBytes: number; limitBytes: number } | null
   batchError: string | null
+  comment: string
   cancelling: boolean
 }
 
@@ -33,6 +34,7 @@ export type UploadQueueAction =
   | { type: 'item_uploading'; localId: string; ticket?: MediaUploadTicket }
   | { type: 'item_done'; localId: string }
   | { type: 'item_error'; localId: string; message: string }
+  | { type: 'set_comment'; value: string }
   | { type: 'cancel_start' }
   | { type: 'reset' }
 
@@ -41,6 +43,7 @@ export const INITIAL_UPLOAD_QUEUE_STATE: UploadQueueState = {
   items: [],
   quotaError: null,
   batchError: null,
+  comment: '',
   cancelling: false,
 }
 
@@ -64,6 +67,7 @@ export function mediaUploadQueueReducer(
         items: action.items,
         quotaError: null,
         batchError: action.batchError,
+        comment: '',
         cancelling: false,
       }
     }
@@ -122,6 +126,8 @@ export function mediaUploadQueueReducer(
       )
       return { ...state, phase: computePhase(items, state.phase), items }
     }
+    case 'set_comment':
+      return { ...state, comment: action.value }
     case 'cancel_start':
       return { ...state, cancelling: true }
     case 'reset':

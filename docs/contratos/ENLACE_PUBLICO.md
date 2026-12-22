@@ -9,6 +9,8 @@ Estado: **Implementado (migración `16_memory_public_links` pendiente de `prisma
   - `docs/DOMINIO.md`.
   - La skill `base-de-datos`.
 
+> **Rediseño (diseñado, sin implementar):** el enlace se activa desde **Privacidad → «Público»** (`PUT /memories/:id/access` con `public: true`, `docs/contratos/RECUERDOS.md` §9.1) o con «Hacerlo público» dentro de Compartir. Compartir ya no tiene el interruptor; conserva el QR, copiar, descargar, imprimir, crear enlace nuevo y desactivar. Los endpoints de esta página no cambian. «Público» guarda una opción base de `view_mode`, a la que vuelve el recuerdo al desactivar el enlace.
+
 ## 1. Reglas de negocio
 
 - **Privado por defecto.** Un recuerdo no tiene enlace público hasta que alguien lo activa, recuerdo por recuerdo. No existe un enlace público para una rama ni para una cuenta completa.

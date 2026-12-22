@@ -5451,7 +5451,10 @@
                             ],
                             "properties": {
                               "mediaId": {
-                                "type": "string",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
                                 "format": "uuid"
                               },
                               "url": {
@@ -5665,7 +5668,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -5905,7 +5911,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -6148,7 +6157,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -6388,6 +6400,144 @@
         }
       }
     },
+    "/api/v1/folders/{folderId}/cover/upload-url": {
+      "post": {
+        "summary": "Get a signed URL to upload a folder cover image",
+        "tags": [
+          "folders"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "folderId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contentType": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "contentType",
+                  "sizeBytes"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed URL and storage key for uploading a folder cover.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uploadUrl": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "storageKey": {
+                      "type": "string"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "uploadUrl",
+                    "storageKey",
+                    "expiresIn"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING, MEDIA_TYPE_NOT_ALLOWED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Possible codes: FORBIDDEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE, FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/folders/{folderId}/cover": {
       "put": {
         "summary": "Set or clear the cover photo of a folder",
@@ -6423,11 +6573,15 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "storageKey": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
                   }
-                },
-                "required": [
-                  "mediaId"
-                ]
+                }
               }
             }
           }
@@ -6447,7 +6601,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -6507,6 +6664,16 @@
           },
           "404": {
             "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Possible codes: MEDIA_NOT_UPLOADED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6827,7 +6994,10 @@
                             ],
                             "properties": {
                               "mediaId": {
-                                "type": "string",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
                                 "format": "uuid"
                               },
                               "url": {
@@ -7054,22 +7224,66 @@
                     ],
                     "maxLength": 200
                   },
-                  "emotion": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "happy",
-                      "sad",
-                      "angry",
-                      "nostalgic",
-                      "grateful",
-                      "excited",
-                      null
-                    ],
-                    "description": "How the author felt about this memory.",
-                    "example": "happy"
+                  "emotions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "alegria",
+                        "entusiasmo",
+                        "euforia",
+                        "gratitud",
+                        "alivio",
+                        "serenidad",
+                        "orgullo",
+                        "plenitud",
+                        "ternura",
+                        "optimismo",
+                        "tristeza",
+                        "melancolia",
+                        "nostalgia",
+                        "desilusion",
+                        "pena",
+                        "duelo",
+                        "soledad",
+                        "desanimo",
+                        "abatimiento",
+                        "resignacion",
+                        "miedo",
+                        "panico",
+                        "ansiedad",
+                        "angustia",
+                        "nerviosismo",
+                        "inseguridad",
+                        "vulnerabilidad",
+                        "desconfianza",
+                        "terror",
+                        "inquietud",
+                        "enojo",
+                        "frustracion",
+                        "irritacion",
+                        "rencor",
+                        "resentimiento",
+                        "indignacion",
+                        "furia",
+                        "desprecio",
+                        "asco",
+                        "envidia",
+                        "verguenza",
+                        "culpa",
+                        "remordimiento",
+                        "celos",
+                        "empatia",
+                        "compasion",
+                        "admiracion",
+                        "asombro",
+                        "confusion",
+                        "apatia"
+                      ],
+                      "description": "An emotion felt about this memory.",
+                      "example": "alegria"
+                    },
+                    "maxItems": 5
                   },
                   "mentionPersonIds": {
                     "type": "array",
@@ -7122,22 +7336,65 @@
                         "null"
                       ]
                     },
-                    "emotion": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "happy",
-                        "sad",
-                        "angry",
-                        "nostalgic",
-                        "grateful",
-                        "excited",
-                        null
-                      ],
-                      "description": "How the author felt about this memory.",
-                      "example": "happy"
+                    "emotions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "alegria",
+                          "entusiasmo",
+                          "euforia",
+                          "gratitud",
+                          "alivio",
+                          "serenidad",
+                          "orgullo",
+                          "plenitud",
+                          "ternura",
+                          "optimismo",
+                          "tristeza",
+                          "melancolia",
+                          "nostalgia",
+                          "desilusion",
+                          "pena",
+                          "duelo",
+                          "soledad",
+                          "desanimo",
+                          "abatimiento",
+                          "resignacion",
+                          "miedo",
+                          "panico",
+                          "ansiedad",
+                          "angustia",
+                          "nerviosismo",
+                          "inseguridad",
+                          "vulnerabilidad",
+                          "desconfianza",
+                          "terror",
+                          "inquietud",
+                          "enojo",
+                          "frustracion",
+                          "irritacion",
+                          "rencor",
+                          "resentimiento",
+                          "indignacion",
+                          "furia",
+                          "desprecio",
+                          "asco",
+                          "envidia",
+                          "verguenza",
+                          "culpa",
+                          "remordimiento",
+                          "celos",
+                          "empatia",
+                          "compasion",
+                          "admiracion",
+                          "asombro",
+                          "confusion",
+                          "apatia"
+                        ],
+                        "description": "An emotion felt about this memory.",
+                        "example": "alegria"
+                      }
                     },
                     "folder": {
                       "type": "object",
@@ -7212,7 +7469,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -7300,6 +7560,52 @@
                         "likedByMe": {
                           "type": "boolean"
                         },
+                        "myReaction": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "like",
+                            "love",
+                            "haha",
+                            "sad",
+                            "wow",
+                            null
+                          ]
+                        },
+                        "reactionCounts": {
+                          "type": "object",
+                          "properties": {
+                            "like": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "love": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "haha": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "sad": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "wow": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "like",
+                            "love",
+                            "haha",
+                            "sad",
+                            "wow"
+                          ]
+                        },
                         "preview": {
                           "type": "array",
                           "items": {
@@ -7325,6 +7631,8 @@
                       },
                       "required": [
                         "likedByMe",
+                        "myReaction",
+                        "reactionCounts",
                         "preview"
                       ]
                     },
@@ -7525,7 +7833,7 @@
                     "description",
                     "happenedAt",
                     "place",
-                    "emotion",
+                    "emotions",
                     "folder",
                     "breadcrumbs",
                     "owner",
@@ -7826,7 +8134,10 @@
                                 ],
                                 "properties": {
                                   "mediaId": {
-                                    "type": "string",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
                                     "format": "uuid"
                                   },
                                   "url": {
@@ -8165,7 +8476,10 @@
                                 ],
                                 "properties": {
                                   "mediaId": {
-                                    "type": "string",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
                                     "format": "uuid"
                                   },
                                   "url": {
@@ -8528,7 +8842,10 @@
                             ],
                             "properties": {
                               "mediaId": {
-                                "type": "string",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
                                 "format": "uuid"
                               },
                               "url": {
@@ -8763,22 +9080,65 @@
                         "null"
                       ]
                     },
-                    "emotion": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "happy",
-                        "sad",
-                        "angry",
-                        "nostalgic",
-                        "grateful",
-                        "excited",
-                        null
-                      ],
-                      "description": "How the author felt about this memory.",
-                      "example": "happy"
+                    "emotions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "alegria",
+                          "entusiasmo",
+                          "euforia",
+                          "gratitud",
+                          "alivio",
+                          "serenidad",
+                          "orgullo",
+                          "plenitud",
+                          "ternura",
+                          "optimismo",
+                          "tristeza",
+                          "melancolia",
+                          "nostalgia",
+                          "desilusion",
+                          "pena",
+                          "duelo",
+                          "soledad",
+                          "desanimo",
+                          "abatimiento",
+                          "resignacion",
+                          "miedo",
+                          "panico",
+                          "ansiedad",
+                          "angustia",
+                          "nerviosismo",
+                          "inseguridad",
+                          "vulnerabilidad",
+                          "desconfianza",
+                          "terror",
+                          "inquietud",
+                          "enojo",
+                          "frustracion",
+                          "irritacion",
+                          "rencor",
+                          "resentimiento",
+                          "indignacion",
+                          "furia",
+                          "desprecio",
+                          "asco",
+                          "envidia",
+                          "verguenza",
+                          "culpa",
+                          "remordimiento",
+                          "celos",
+                          "empatia",
+                          "compasion",
+                          "admiracion",
+                          "asombro",
+                          "confusion",
+                          "apatia"
+                        ],
+                        "description": "An emotion felt about this memory.",
+                        "example": "alegria"
+                      }
                     },
                     "folder": {
                       "type": "object",
@@ -8853,7 +9213,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -8941,6 +9304,52 @@
                         "likedByMe": {
                           "type": "boolean"
                         },
+                        "myReaction": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "like",
+                            "love",
+                            "haha",
+                            "sad",
+                            "wow",
+                            null
+                          ]
+                        },
+                        "reactionCounts": {
+                          "type": "object",
+                          "properties": {
+                            "like": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "love": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "haha": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "sad": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "wow": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "like",
+                            "love",
+                            "haha",
+                            "sad",
+                            "wow"
+                          ]
+                        },
                         "preview": {
                           "type": "array",
                           "items": {
@@ -8966,6 +9375,8 @@
                       },
                       "required": [
                         "likedByMe",
+                        "myReaction",
+                        "reactionCounts",
                         "preview"
                       ]
                     },
@@ -9166,7 +9577,7 @@
                     "description",
                     "happenedAt",
                     "place",
-                    "emotion",
+                    "emotions",
                     "folder",
                     "breadcrumbs",
                     "owner",
@@ -9287,22 +9698,66 @@
                     ],
                     "maxLength": 200
                   },
-                  "emotion": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "happy",
-                      "sad",
-                      "angry",
-                      "nostalgic",
-                      "grateful",
-                      "excited",
-                      null
-                    ],
-                    "description": "How the author felt about this memory.",
-                    "example": "happy"
+                  "emotions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "alegria",
+                        "entusiasmo",
+                        "euforia",
+                        "gratitud",
+                        "alivio",
+                        "serenidad",
+                        "orgullo",
+                        "plenitud",
+                        "ternura",
+                        "optimismo",
+                        "tristeza",
+                        "melancolia",
+                        "nostalgia",
+                        "desilusion",
+                        "pena",
+                        "duelo",
+                        "soledad",
+                        "desanimo",
+                        "abatimiento",
+                        "resignacion",
+                        "miedo",
+                        "panico",
+                        "ansiedad",
+                        "angustia",
+                        "nerviosismo",
+                        "inseguridad",
+                        "vulnerabilidad",
+                        "desconfianza",
+                        "terror",
+                        "inquietud",
+                        "enojo",
+                        "frustracion",
+                        "irritacion",
+                        "rencor",
+                        "resentimiento",
+                        "indignacion",
+                        "furia",
+                        "desprecio",
+                        "asco",
+                        "envidia",
+                        "verguenza",
+                        "culpa",
+                        "remordimiento",
+                        "celos",
+                        "empatia",
+                        "compasion",
+                        "admiracion",
+                        "asombro",
+                        "confusion",
+                        "apatia"
+                      ],
+                      "description": "An emotion felt about this memory.",
+                      "example": "alegria"
+                    },
+                    "maxItems": 5
                   }
                 }
               }
@@ -9343,22 +9798,65 @@
                         "null"
                       ]
                     },
-                    "emotion": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "happy",
-                        "sad",
-                        "angry",
-                        "nostalgic",
-                        "grateful",
-                        "excited",
-                        null
-                      ],
-                      "description": "How the author felt about this memory.",
-                      "example": "happy"
+                    "emotions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "alegria",
+                          "entusiasmo",
+                          "euforia",
+                          "gratitud",
+                          "alivio",
+                          "serenidad",
+                          "orgullo",
+                          "plenitud",
+                          "ternura",
+                          "optimismo",
+                          "tristeza",
+                          "melancolia",
+                          "nostalgia",
+                          "desilusion",
+                          "pena",
+                          "duelo",
+                          "soledad",
+                          "desanimo",
+                          "abatimiento",
+                          "resignacion",
+                          "miedo",
+                          "panico",
+                          "ansiedad",
+                          "angustia",
+                          "nerviosismo",
+                          "inseguridad",
+                          "vulnerabilidad",
+                          "desconfianza",
+                          "terror",
+                          "inquietud",
+                          "enojo",
+                          "frustracion",
+                          "irritacion",
+                          "rencor",
+                          "resentimiento",
+                          "indignacion",
+                          "furia",
+                          "desprecio",
+                          "asco",
+                          "envidia",
+                          "verguenza",
+                          "culpa",
+                          "remordimiento",
+                          "celos",
+                          "empatia",
+                          "compasion",
+                          "admiracion",
+                          "asombro",
+                          "confusion",
+                          "apatia"
+                        ],
+                        "description": "An emotion felt about this memory.",
+                        "example": "alegria"
+                      }
                     },
                     "folder": {
                       "type": "object",
@@ -9433,7 +9931,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -9521,6 +10022,52 @@
                         "likedByMe": {
                           "type": "boolean"
                         },
+                        "myReaction": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "like",
+                            "love",
+                            "haha",
+                            "sad",
+                            "wow",
+                            null
+                          ]
+                        },
+                        "reactionCounts": {
+                          "type": "object",
+                          "properties": {
+                            "like": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "love": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "haha": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "sad": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "wow": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "like",
+                            "love",
+                            "haha",
+                            "sad",
+                            "wow"
+                          ]
+                        },
                         "preview": {
                           "type": "array",
                           "items": {
@@ -9546,6 +10093,8 @@
                       },
                       "required": [
                         "likedByMe",
+                        "myReaction",
+                        "reactionCounts",
                         "preview"
                       ]
                     },
@@ -9746,7 +10295,7 @@
                     "description",
                     "happenedAt",
                     "place",
-                    "emotion",
+                    "emotions",
                     "folder",
                     "breadcrumbs",
                     "owner",
@@ -10056,6 +10605,144 @@
         }
       }
     },
+    "/api/v1/memories/{memoryId}/cover/upload-url": {
+      "post": {
+        "summary": "Get a signed URL to upload a memory cover image",
+        "tags": [
+          "memories"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "memoryId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contentType": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "contentType",
+                  "sizeBytes"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed URL and storage key for uploading a memory cover.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uploadUrl": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "storageKey": {
+                      "type": "string"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "uploadUrl",
+                    "storageKey",
+                    "expiresIn"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING, MEDIA_TYPE_NOT_ALLOWED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error. Possible codes: FORBIDDEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE, FILE_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/memories/{memoryId}/cover": {
       "put": {
         "summary": "Set or clear the cover photo of a memory",
@@ -10091,11 +10778,15 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "storageKey": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
                   }
-                },
-                "required": [
-                  "mediaId"
-                ]
+                }
               }
             }
           }
@@ -10115,7 +10806,10 @@
                       ],
                       "properties": {
                         "mediaId": {
-                          "type": "string",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "uuid"
                         },
                         "url": {
@@ -10175,6 +10869,16 @@
           },
           "404": {
             "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Possible codes: MEDIA_NOT_UPLOADED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10327,6 +11031,52 @@
                           "likedByMe": {
                             "type": "boolean"
                           },
+                          "myReaction": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "like",
+                              "love",
+                              "haha",
+                              "sad",
+                              "wow",
+                              null
+                            ]
+                          },
+                          "reactionCounts": {
+                            "type": "object",
+                            "properties": {
+                              "like": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "love": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "haha": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "sad": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "wow": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "like",
+                              "love",
+                              "haha",
+                              "sad",
+                              "wow"
+                            ]
+                          },
                           "canDelete": {
                             "type": "boolean"
                           },
@@ -10343,6 +11093,8 @@
                           "isCover",
                           "counts",
                           "likedByMe",
+                          "myReaction",
+                          "reactionCounts",
                           "canDelete",
                           "createdAt"
                         ]
@@ -10677,6 +11429,52 @@
                     "likedByMe": {
                       "type": "boolean"
                     },
+                    "myReaction": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow",
+                        null
+                      ]
+                    },
+                    "reactionCounts": {
+                      "type": "object",
+                      "properties": {
+                        "like": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "love": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "haha": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sad": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "wow": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow"
+                      ]
+                    },
                     "canDelete": {
                       "type": "boolean"
                     },
@@ -10693,6 +11491,8 @@
                     "isCover",
                     "counts",
                     "likedByMe",
+                    "myReaction",
+                    "reactionCounts",
                     "canDelete",
                     "createdAt"
                   ]
@@ -11328,7 +12128,7 @@
     },
     "/api/v1/memories/{memoryId}/like": {
       "put": {
-        "summary": "Like a memory (idempotent)",
+        "summary": "React to a memory (idempotent)",
         "tags": [
           "reactions"
         ],
@@ -11348,9 +12148,32 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "like",
+                      "love",
+                      "haha",
+                      "sad",
+                      "wow"
+                    ],
+                    "default": "like"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Updated like count and state.",
+            "description": "Updated reaction counts and state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11362,18 +12185,66 @@
                     },
                     "likedByMe": {
                       "type": "boolean"
+                    },
+                    "myReaction": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow",
+                        null
+                      ]
+                    },
+                    "reactionCounts": {
+                      "type": "object",
+                      "properties": {
+                        "like": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "love": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "haha": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sad": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "wow": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow"
+                      ]
                     }
                   },
                   "required": [
                     "likeCount",
-                    "likedByMe"
+                    "likedByMe",
+                    "myReaction",
+                    "reactionCounts"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11402,6 +12273,16 @@
               }
             }
           },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Error. Possible codes: INTERNAL_ERROR.",
             "content": {
@@ -11415,7 +12296,7 @@
         }
       },
       "delete": {
-        "summary": "Remove like from a memory (idempotent)",
+        "summary": "Remove reaction from a memory (idempotent)",
         "tags": [
           "reactions"
         ],
@@ -11437,7 +12318,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Updated like count and state.",
+            "description": "Updated reaction counts and state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11449,11 +12330,59 @@
                     },
                     "likedByMe": {
                       "type": "boolean"
+                    },
+                    "myReaction": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow",
+                        null
+                      ]
+                    },
+                    "reactionCounts": {
+                      "type": "object",
+                      "properties": {
+                        "like": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "love": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "haha": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sad": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "wow": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow"
+                      ]
                     }
                   },
                   "required": [
                     "likeCount",
-                    "likedByMe"
+                    "likedByMe",
+                    "myReaction",
+                    "reactionCounts"
                   ]
                 }
               }
@@ -11504,7 +12433,7 @@
     },
     "/api/v1/media/{mediaId}/like": {
       "put": {
-        "summary": "Like a media item (idempotent)",
+        "summary": "React to a media item (idempotent)",
         "tags": [
           "reactions"
         ],
@@ -11524,9 +12453,32 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "like",
+                      "love",
+                      "haha",
+                      "sad",
+                      "wow"
+                    ],
+                    "default": "like"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Updated like count and state.",
+            "description": "Updated reaction counts and state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11538,18 +12490,66 @@
                     },
                     "likedByMe": {
                       "type": "boolean"
+                    },
+                    "myReaction": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow",
+                        null
+                      ]
+                    },
+                    "reactionCounts": {
+                      "type": "object",
+                      "properties": {
+                        "like": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "love": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "haha": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sad": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "wow": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow"
+                      ]
                     }
                   },
                   "required": [
                     "likeCount",
-                    "likedByMe"
+                    "likedByMe",
+                    "myReaction",
+                    "reactionCounts"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11578,6 +12578,16 @@
               }
             }
           },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Error. Possible codes: INTERNAL_ERROR.",
             "content": {
@@ -11591,7 +12601,7 @@
         }
       },
       "delete": {
-        "summary": "Remove like from a media item (idempotent)",
+        "summary": "Remove reaction from a media item (idempotent)",
         "tags": [
           "reactions"
         ],
@@ -11613,7 +12623,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Updated like count and state.",
+            "description": "Updated reaction counts and state.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11625,11 +12635,59 @@
                     },
                     "likedByMe": {
                       "type": "boolean"
+                    },
+                    "myReaction": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow",
+                        null
+                      ]
+                    },
+                    "reactionCounts": {
+                      "type": "object",
+                      "properties": {
+                        "like": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "love": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "haha": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "sad": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "wow": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "like",
+                        "love",
+                        "haha",
+                        "sad",
+                        "wow"
+                      ]
                     }
                   },
                   "required": [
                     "likeCount",
-                    "likedByMe"
+                    "likedByMe",
+                    "myReaction",
+                    "reactionCounts"
                   ]
                 }
               }
@@ -11680,7 +12738,7 @@
     },
     "/api/v1/memories/{memoryId}/likes": {
       "get": {
-        "summary": "List users who liked a memory or media item",
+        "summary": "List users who reacted to a memory or media item",
         "tags": [
           "reactions"
         ],
@@ -11731,7 +12789,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Paginated list of users who liked.",
+            "description": "Paginated list of users who reacted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11759,6 +12817,16 @@
                             ],
                             "format": "uri"
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "like",
+                              "love",
+                              "haha",
+                              "sad",
+                              "wow"
+                            ]
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
@@ -11769,6 +12837,7 @@
                           "displayName",
                           "username",
                           "avatarUrl",
+                          "kind",
                           "createdAt"
                         ]
                       }
@@ -13334,7 +14403,10 @@
                                           ],
                                           "properties": {
                                             "mediaId": {
-                                              "type": "string",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ],
                                               "format": "uuid"
                                             },
                                             "url": {
@@ -13443,7 +14515,10 @@
                                           ],
                                           "properties": {
                                             "mediaId": {
-                                              "type": "string",
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ],
                                               "format": "uuid"
                                             },
                                             "url": {
@@ -13730,7 +14805,10 @@
                                     ],
                                     "properties": {
                                       "mediaId": {
-                                        "type": "string",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
                                         "format": "uuid"
                                       },
                                       "url": {
@@ -13839,7 +14917,10 @@
                                     ],
                                     "properties": {
                                       "mediaId": {
-                                        "type": "string",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
                                         "format": "uuid"
                                       },
                                       "url": {
@@ -14124,7 +15205,10 @@
                                 ],
                                 "properties": {
                                   "mediaId": {
-                                    "type": "string",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
                                     "format": "uuid"
                                   },
                                   "url": {
@@ -14325,7 +15409,10 @@
                                     ],
                                     "properties": {
                                       "mediaId": {
-                                        "type": "string",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
                                         "format": "uuid"
                                       },
                                       "url": {
@@ -17990,20 +19077,63 @@
                           ],
                           "example": "Casa de la abuela, Toluca"
                         },
-                        "emotion": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "happy",
-                            "sad",
-                            "angry",
-                            "nostalgic",
-                            "grateful",
-                            "excited",
-                            null
-                          ]
+                        "emotions": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "alegria",
+                              "entusiasmo",
+                              "euforia",
+                              "gratitud",
+                              "alivio",
+                              "serenidad",
+                              "orgullo",
+                              "plenitud",
+                              "ternura",
+                              "optimismo",
+                              "tristeza",
+                              "melancolia",
+                              "nostalgia",
+                              "desilusion",
+                              "pena",
+                              "duelo",
+                              "soledad",
+                              "desanimo",
+                              "abatimiento",
+                              "resignacion",
+                              "miedo",
+                              "panico",
+                              "ansiedad",
+                              "angustia",
+                              "nerviosismo",
+                              "inseguridad",
+                              "vulnerabilidad",
+                              "desconfianza",
+                              "terror",
+                              "inquietud",
+                              "enojo",
+                              "frustracion",
+                              "irritacion",
+                              "rencor",
+                              "resentimiento",
+                              "indignacion",
+                              "furia",
+                              "desprecio",
+                              "asco",
+                              "envidia",
+                              "verguenza",
+                              "culpa",
+                              "remordimiento",
+                              "celos",
+                              "empatia",
+                              "compasion",
+                              "admiracion",
+                              "asombro",
+                              "confusion",
+                              "apatia"
+                            ]
+                          }
                         },
                         "description": {
                           "type": [
@@ -18028,7 +19158,7 @@
                         "title",
                         "happenedAt",
                         "place",
-                        "emotion",
+                        "emotions",
                         "description",
                         "sharedBy"
                       ]

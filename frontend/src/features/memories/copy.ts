@@ -184,12 +184,15 @@ export const memoriesCopy = {
     coverRemove: 'Quitar portada',
     coverLoadMore: 'Cargar más fotos',
     coverSelectedBadge: 'Seleccionada',
+    coverUploadOther: 'Subir otra imagen',
   },
   composer: {
     createTitle: 'Nuevo recuerdo',
     editTitle: 'Editar recuerdo',
     close: 'Cerrar',
     folderButtonLabel: 'Elegir rama del recuerdo',
+    folderLabel: 'Rama',
+    folderPlaceholder: 'Elige una rama...',
     moveFolderWarning: 'Al moverlo de rama cambiará quién lo ve.',
     titlePlaceholder: 'Ponle un título',
     titleAriaLabel: 'Título del recuerdo',
@@ -208,19 +211,17 @@ export const memoriesCopy = {
     personsEmpty: 'No encontramos personas con ese nombre.',
     personsLoading: 'Buscando…',
     personsMissingHint: '¿No está en tu lista?',
+    personsSelectedListLabel: (count: number) =>
+      count === 1 ? '1 persona seleccionada' : `${String(count)} personas seleccionadas`,
     addEmotion: '¿Cómo te sentiste?',
     emotionHeading: '¿Cómo te sentiste con este recuerdo?',
-    emotionClear: 'Sin emoción',
-    emotions: {
-      happy: { emoji: '😊', label: 'Feliz' },
-      sad: { emoji: '😢', label: 'Triste' },
-      angry: { emoji: '😠', label: 'Con enojo' },
-      nostalgic: { emoji: '🥹', label: 'Con nostalgia' },
-      grateful: { emoji: '🙏', label: 'Con gratitud' },
-      excited: { emoji: '🤩', label: 'Con emoción' },
-    },
-    emotionChip: (emoji: string, label: string) => `${emoji} ${label}`,
+    emotionFamiliesTabLabel: 'Familias de emociones',
+    emotionLimitHint: (count: number, max: number) =>
+      `${String(count)}/${String(max)} seleccionadas`,
+    emotionsSelectedListLabel: (count: number) =>
+      count === 1 ? '1 emoción seleccionada' : `${String(count)} emociones seleccionadas`,
     privacyPrivate: 'Solo tú lo verás.',
+    privacySelectFolderHint: 'Elige una rama para saber quién podrá ver este recuerdo.',
     privacyAudience: (audience: string) => `Lo verán: ${audience}.`,
     privacyCreateHint:
       'Hereda quién ve la rama. Al crearlo podrás compartirlo con más personas desde «Privacidad».',
@@ -267,6 +268,8 @@ export const memoriesCopy = {
     validationTypeNotAllowed: 'Tipo de archivo no permitido.',
     validationFileTooLarge: (maxLabel: string) => `Supera el máximo permitido (${maxLabel}).`,
     validationEmptyFile: 'El archivo está vacío.',
+    commentLabel: 'Agregar un comentario (opcional)',
+    commentPlaceholder: 'Escribe algo sobre estos archivos…',
   },
   memoryDetail: {
     addPhotos: 'Agregar fotos',
@@ -275,7 +278,6 @@ export const memoriesCopy = {
     privacyButton: 'Privacidad',
     privacyButtonAria: (summary: string) =>
       `Privacidad del recuerdo: ${summary}. Cambiar quién lo ve`,
-    emotionLabel: (label: string) => `Emoción: ${label}`,
     edit: 'Editar recuerdo',
     chooseCover: 'Elegir portada',
     move: 'Mover a otra rama',
@@ -295,15 +297,16 @@ export const memoriesCopy = {
     whoSeesPrivate: 'Solo tú puedes ver este recuerdo.',
     whoSeesPeopleCount: (count: number) =>
       count === 1 ? '1 persona' : `${String(count)} personas`,
-    whoSeesContributors: (names: string[]) => `${names.join(', ')} suben fotos`,
     contributionsHeading: (count: number) => `Aportaciones · ${String(count)}`,
     contributionsEmpty: 'Aún no hay archivos subidos.',
     contributionLine: (name: string, count: number) =>
       count === 1 ? `${name} · 1 archivo` : `${name} · ${String(count)} archivos`,
     storageNotice: (bytes: number) => `Ocupa ${formatStorageBytes(bytes)} de tu espacio`,
     chooseCoverTitle: 'Elegir portada del recuerdo',
-    chooseCoverHint: 'Elige una foto del recuerdo o quita la portada para usar la más reciente.',
-    chooseCoverEmpty: 'Sube al menos una foto para elegir portada.',
+    chooseCoverHint:
+      'Elige una foto del recuerdo, sube otra imagen o quita la portada para usar la más reciente.',
+    chooseCoverEmpty:
+      'Todavía no hay fotos en este recuerdo. Sube otra imagen para usarla como portada.',
     seeAllTile: (total: number) => `Ver las ${String(total)}`,
     seeAll: (total: number) => `Ver todas (${String(total)})`,
   },
@@ -377,8 +380,14 @@ export const memoriesCopy = {
     memoryDescriptionTooLong: 'Máximo 5000 caracteres.',
     memoryPlaceTooLong: 'Máximo 200 caracteres.',
     memoryDateInvalid: 'Usa una fecha válida.',
+    folderRequired: 'Elige una rama para guardar el recuerdo.',
     folderMissing: 'Esa rama ya no existe, elige otra.',
     invalidCover: 'Ese archivo no se puede usar como portada.',
+    coverTypeNotAllowed: 'Solo puedes subir imágenes JPG, PNG o WebP.',
+    coverFileTooLarge: 'La imagen supera el máximo permitido (10 MB).',
+  },
+  media: {
+    uploadCommentFailed: 'Los archivos se subieron, pero no pudimos guardar tu comentario.',
   },
   toasts: {
     folderCreated: 'Rama creada',
@@ -395,7 +404,7 @@ export const memoriesCopy = {
     uploadFailed: 'No pudimos preparar la subida de archivos.',
     shareSaved: 'Cambios guardados',
     commentDeleted: 'Comentario eliminado',
-    likeFailed: 'No pudimos actualizar tu me gusta.',
+    likeFailed: 'No pudimos actualizar tu reacción.',
   },
   comments: {
     heading: (count: number) => (count === 1 ? '1 comentario' : `${String(count)} comentarios`),
@@ -410,11 +419,18 @@ export const memoriesCopy = {
     emptyValidation: 'Escribe un comentario antes de enviar.',
   },
   likes: {
-    buttonLabel: (count: number) => (count > 0 ? `Me gusta · ${String(count)}` : 'Me gusta'),
-    whoLikedTitle: 'Personas a las que les gustó',
-    whoLikedButton: (count: number) =>
-      count === 1 ? 'A 1 persona le gustó' : `A ${String(count)} personas les gustó`,
-    empty: 'Aún nadie ha dado me gusta.',
+    reactLabel: 'Reaccionar',
+    pickerAriaLabel: 'Elegir reacción',
+    reactions: {
+      like: { emoji: '👍', label: 'Me gusta' },
+      love: { emoji: '❤️', label: 'Me encanta' },
+      haha: { emoji: '😂', label: 'Me divierte' },
+      sad: { emoji: '😢', label: 'Me entristece' },
+      wow: { emoji: '😮', label: 'Me asombra' },
+    },
+    whoLikedTitle: 'Reacciones',
+    whoLikedButton: (count: number) => (count === 1 ? '1 reacción' : `${String(count)} reacciones`),
+    empty: 'Aún nadie ha reaccionado.',
     loadMore: 'Ver más',
   },
   share: {
@@ -486,7 +502,7 @@ export const memoriesCopy = {
         warningTail: ', aunque no esté en tu lista de personas. Si lo reenvían, también lo verán.',
         willShowHeading: 'Se verá',
         willShowItems: [
-          'Título, fecha, lugar y emoción',
+          'Título, fecha, lugar y emociones',
           'Descripción',
           'Fotos, videos y audios (también los que se agreguen después)',
         ],

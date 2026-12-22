@@ -5,6 +5,7 @@ import { AlertIcon, CheckIcon, MicIcon, PhotoIcon, VideoIcon } from '@/component
 import { ButtonLink } from '@/components/atoms/Link'
 import { Spinner } from '@/components/atoms/Spinner'
 import { InlineAlert } from '@/components/molecules/InlineAlert'
+import { TextField } from '@/components/molecules/TextField'
 import { formatStorageBytes } from '@/lib/format-bytes'
 import { routes } from '@/lib/routes'
 import { memoriesCopy } from '@/features/memories/copy'
@@ -19,6 +20,7 @@ type MediaUploadPanelProps = {
   counts: { total: number; done: number; pending: number; failed: number }
   hasPending: boolean
   primaryActionLabel: string
+  onCommentChange: (value: string) => void
   onRetryItem: (localId: string) => void
   onContinueLater: () => void
   onPrimaryAction: () => void
@@ -39,6 +41,7 @@ export function MediaUploadPanel({
   counts,
   hasPending,
   primaryActionLabel,
+  onCommentChange,
   onRetryItem,
   onContinueLater,
   onPrimaryAction,
@@ -123,6 +126,19 @@ export function MediaUploadPanel({
           </li>
         ))}
       </ul>
+
+      {state.items.length > 0 ? (
+        <TextField
+          id="upload-batch-comment"
+          label={upload.commentLabel}
+          placeholder={upload.commentPlaceholder}
+          size="sm"
+          maxLength={2000}
+          value={state.comment}
+          disabled={state.cancelling}
+          onChange={(event) => onCommentChange(event.target.value)}
+        />
+      ) : null}
 
       {limitBytes > 0 ? (
         <div className="flex flex-col gap-1.5 rounded-2xl border border-line-soft bg-surface p-3">

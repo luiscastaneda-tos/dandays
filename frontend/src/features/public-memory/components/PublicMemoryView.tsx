@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { CalendarIcon, MapPinIcon } from '@/components/atoms/icons'
+import { getEmotionItem, type EmotionCatalogItem } from '@/lib/emotions'
 import { formatCalendarDateShort } from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
@@ -41,8 +42,10 @@ export function PublicMemoryView({ token, initialData, initialPhotoId }: PublicM
   const { memory } = initialData
   const dateLabel = formatCalendarDateShort(memory.happenedAt)
   const placeLabel = memory.place !== null && memory.place.trim() !== '' ? memory.place : null
-  const emotion = memory.emotion === null ? null : publicMemoryCopy.emotions[memory.emotion]
-  const hasMetadata = dateLabel !== null || placeLabel !== null || emotion !== null
+  const emotionItems = memory.emotions
+    .map((slug) => getEmotionItem(slug))
+    .filter((item): item is EmotionCatalogItem => item !== null)
+  const hasMetadata = dateLabel !== null || placeLabel !== null || emotionItems.length > 0
   const description =
     memory.description !== null && memory.description.trim() !== '' ? memory.description : null
 
@@ -184,10 +187,17 @@ export function PublicMemoryView({ token, initialData, initialPhotoId }: PublicM
                 </span>
               ) : null}
 
-              {emotion !== null ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line-soft bg-canvas/70 px-3 py-1 text-xs font-medium text-ink">
-                  <span aria-hidden="true">{emotion.emoji}</span>
-                  <span>{emotion.label}</span>
+              {emotionItems.length > 0 ? (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  {emotionItems.map((item) => (
+                    <span
+                      key={item.slug}
+                      title={item.description}
+                      className="inline-flex items-center rounded-full border border-line-soft bg-canvas/70 px-3 py-1 text-xs font-medium text-ink"
+                    >
+                      {item.label}
+                    </span>
+                  ))}
                 </span>
               ) : null}
             </div>

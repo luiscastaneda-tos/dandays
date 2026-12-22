@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { REACTION_KINDS } from '../../shared/reactions/reaction-kinds'
 import { MEDIA_GALLERY_DEFAULT_LIMIT, MEDIA_GALLERY_MAX_LIMIT } from './media.service'
 
 export const mediaMemoryParamsSchema = z.object({
@@ -57,6 +58,14 @@ export const mediaGalleryItemSchema = z.object({
     likes: z.number().int().nonnegative(),
   }),
   likedByMe: z.boolean(),
+  myReaction: z.enum(REACTION_KINDS).nullable(),
+  reactionCounts: z.object({
+    like: z.number().int().nonnegative(),
+    love: z.number().int().nonnegative(),
+    haha: z.number().int().nonnegative(),
+    sad: z.number().int().nonnegative(),
+    wow: z.number().int().nonnegative(),
+  }),
   canDelete: z.boolean(),
   createdAt: z.iso.datetime(),
 })

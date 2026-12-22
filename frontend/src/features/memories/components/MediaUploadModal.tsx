@@ -78,6 +78,7 @@ export function MediaUploadModal({
             counts={queue.counts}
             hasPending={queue.hasPending}
             primaryActionLabel={upload.doneAction}
+            onCommentChange={queue.setComment}
             onRetryItem={(localId) => void queue.retryItem(localId)}
             onContinueLater={handleRequestClose}
             onPrimaryAction={handleRequestClose}

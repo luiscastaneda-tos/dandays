@@ -126,6 +126,8 @@ Respuesta:
 
 ## 4. Perfil de persona (`/personas/[personId]`)
 
+> **Relaciones (diseñado, sin implementar):** el perfil gana la tarjeta «Relaciones de ‹persona›», una red privada y manual entre personas de mi lista (papá, hermana, mascota…). Es distinta de la vista de red (§3) y de `persons.relationship`. Contrato: `docs/contratos/RELACIONES_PERSONAS.md`.
+
 **Pantallas:**
 - Perfil con cuenta en escritorio.
 - Perfil sin cuenta en celular.

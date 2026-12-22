@@ -1,4 +1,9 @@
 import type { PrismaClient } from '../../../generated/prisma/client'
+import {
+  createEmptyReactionCounts,
+  type ReactionCountsByKind,
+  type ReactionKindValue,
+} from '../../../shared/reactions/reaction-kinds'
 import type {
   CreatePendingBatchParams,
   ListReadyMediaParams,
@@ -8,6 +13,29 @@ import type {
 } from '../media.repository'
 import type { StoredMediaGalleryItem } from '../media.service'
 
+function summarizeMediaReactions(
+  reactions: readonly { readonly userId: string; readonly kind: ReactionKindValue }[],
+  viewerUserId: string,
+): {
+  readonly total: number
+  readonly myReaction: ReactionKindValue | null
+  readonly reactionCounts: ReactionCountsByKind
+} {
+  const reactionCounts = createEmptyReactionCounts()
+  let myReaction: ReactionKindValue | null = null
+  for (const reaction of reactions) {
+    reactionCounts[reaction.kind] += 1
+    if (reaction.userId === viewerUserId && myReaction === null) {
+      myReaction = reaction.kind
+    }
+  }
+  return {
+    total: reactions.length,
+    myReaction,
+    reactionCounts,
+  }
+}
+
 export class PrismaMediaRepository implements MediaRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -15,7 +43,7 @@ export class PrismaMediaRepository implements MediaRepository {
     const [memory, rows] = await Promise.all([
       this.prisma.memory.findUnique({
         where: { id: params.memoryId },
-        select: { coverMediaId: true },
+        select: { coverMediaId: true, coverStorageKey: true },
       }),
       this.prisma.media.findMany({
         where: { memoryId: params.memoryId, status: 'ready' },
@@ -34,48 +62,55 @@ export class PrismaMediaRepository implements MediaRepository {
             select: { id: true, displayName: true, avatarPath: true },
           },
           reactions: {
-            where: { userId: params.viewerUserId },
-            select: { id: true },
-            take: 1,
+            orderBy: { createdAt: 'desc' },
+            select: { userId: true, kind: true },
           },
           _count: {
-            select: { comments: true, reactions: true },
+            select: { comments: true },
           },
         },
       }),
     ])
     const hasMore = rows.length > params.limit
     const pageRows = hasMore ? rows.slice(0, params.limit) : rows
-    let effectiveCoverId = memory?.coverMediaId ?? null
-    if (effectiveCoverId === null) {
-      const latestPhoto = await this.prisma.media.findFirst({
-        where: { memoryId: params.memoryId, kind: 'photo', status: 'ready' },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        select: { id: true },
-      })
-      effectiveCoverId = latestPhoto?.id ?? null
+    let effectiveCoverId: string | null = null
+    if (memory !== null && memory.coverStorageKey === null) {
+      effectiveCoverId = memory.coverMediaId
+      if (effectiveCoverId === null) {
+        const latestPhoto = await this.prisma.media.findFirst({
+          where: { memoryId: params.memoryId, kind: 'photo', status: 'ready' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          select: { id: true },
+        })
+        effectiveCoverId = latestPhoto?.id ?? null
+      }
     }
     return {
-      items: pageRows.map((row) => ({
-        id: row.id,
-        memoryId: row.memoryId,
-        kind: row.kind,
-        storageKey: row.storageKey,
-        sizeBytes: Number(row.sizeBytes),
-        status: row.status,
-        uploadedBy: {
-          userId: row.uploadedBy.id,
-          displayName: row.uploadedBy.displayName,
-          avatarPath: row.uploadedBy.avatarPath,
-        },
-        isCover: effectiveCoverId !== null && row.id === effectiveCoverId,
-        counts: {
-          comments: row._count.comments,
-          likes: row._count.reactions,
-        },
-        likedByMe: row.reactions.length > 0,
-        createdAt: row.createdAt.toISOString(),
-      })),
+      items: pageRows.map((row) => {
+        const reactions = summarizeMediaReactions(row.reactions, params.viewerUserId)
+        return {
+          id: row.id,
+          memoryId: row.memoryId,
+          kind: row.kind,
+          storageKey: row.storageKey,
+          sizeBytes: Number(row.sizeBytes),
+          status: row.status,
+          uploadedBy: {
+            userId: row.uploadedBy.id,
+            displayName: row.uploadedBy.displayName,
+            avatarPath: row.uploadedBy.avatarPath,
+          },
+          isCover: effectiveCoverId !== null && row.id === effectiveCoverId,
+          counts: {
+            comments: row._count.comments,
+            likes: reactions.total,
+          },
+          likedByMe: reactions.myReaction !== null,
+          myReaction: reactions.myReaction,
+          reactionCounts: reactions.reactionCounts,
+          createdAt: row.createdAt.toISOString(),
+        }
+      }),
       nextCursor: hasMore ? (pageRows.at(-1)?.id ?? null) : null,
     }
   }
@@ -91,23 +126,23 @@ export class PrismaMediaRepository implements MediaRepository {
         sizeBytes: true,
         status: true,
         createdAt: true,
-        memory: { select: { coverMediaId: true } },
+        memory: { select: { coverMediaId: true, coverStorageKey: true } },
         uploadedBy: {
           select: { id: true, displayName: true, avatarPath: true },
         },
         reactions: {
-          where: { userId: viewerUserId },
-          select: { id: true },
-          take: 1,
+          orderBy: { createdAt: 'desc' },
+          select: { userId: true, kind: true },
         },
         _count: {
-          select: { comments: true, reactions: true },
+          select: { comments: true },
         },
       },
     })
     if (row === null) {
       return null
     }
+    const reactions = summarizeMediaReactions(row.reactions, viewerUserId)
     return {
       id: row.id,
       memoryId: row.memoryId,
@@ -120,12 +155,14 @@ export class PrismaMediaRepository implements MediaRepository {
         displayName: row.uploadedBy.displayName,
         avatarPath: row.uploadedBy.avatarPath,
       },
-      isCover: row.memory.coverMediaId === row.id,
+      isCover: row.memory.coverStorageKey === null && row.memory.coverMediaId === row.id,
       counts: {
         comments: row._count.comments,
-        likes: row._count.reactions,
+        likes: reactions.total,
       },
-      likedByMe: row.reactions.length > 0,
+      likedByMe: reactions.myReaction !== null,
+      myReaction: reactions.myReaction,
+      reactionCounts: reactions.reactionCounts,
       createdAt: row.createdAt.toISOString(),
     }
   }

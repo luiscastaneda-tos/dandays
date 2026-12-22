@@ -19,7 +19,9 @@ import {
   validateMediaFile,
   type MediaKind,
 } from '@/features/memories/media-validation'
+import { createCommentAction } from '@/features/memories/social-actions'
 import type { MediaUploadTicket } from '@/features/memories/types'
+import { useToast } from '@/providers/ToastProvider'
 
 const MEMORIES_BUCKET = 'memories'
 const MAX_CONCURRENT_UPLOADS = 3
@@ -35,8 +37,35 @@ export function useMediaUploadQueue(params: {
   onAllFinished?: () => void
 }) {
   const { memoryId, folderId, onAllFinished } = params
+  const toast = useToast()
   const [state, dispatch] = useReducer(mediaUploadQueueReducer, INITIAL_UPLOAD_QUEUE_STATE)
   const cancelledRef = useRef(false)
+  const commentRef = useRef('')
+
+  const setComment = useCallback((value: string) => {
+    commentRef.current = value
+    dispatch({ type: 'set_comment', value })
+  }, [])
+
+  const submitPendingComment = useCallback(
+    async (targetMemoryId: string, mediaId: string) => {
+      const trimmed = commentRef.current.trim()
+      if (trimmed === '') {
+        return
+      }
+      const commentRes = await createCommentAction(targetMemoryId, {
+        body: trimmed,
+        mediaId,
+      })
+      if (!commentRes.ok) {
+        toast.error(memoriesCopy.media.uploadCommentFailed)
+        return
+      }
+      commentRef.current = ''
+      dispatch({ type: 'set_comment', value: '' })
+    },
+    [toast],
+  )
 
   const uploadSingle = useCallback(
     async (
@@ -79,6 +108,7 @@ export function useMediaUploadQueue(params: {
     async (files: readonly File[], overrideTarget?: UploadTarget) => {
       const target: UploadTarget = overrideTarget ?? { memoryId, folderId }
       cancelledRef.current = false
+      commentRef.current = ''
       const limited = files.slice(0, MAX_UPLOAD_BATCH_FILES)
       const batchError =
         files.length > MAX_UPLOAD_BATCH_FILES ? memoriesCopy.upload.validationTooMany : null
@@ -160,6 +190,7 @@ export function useMediaUploadQueue(params: {
       dispatch({ type: 'assign_tickets', assignments })
 
       let cursor = 0
+      const confirmedMediaIds: (string | null)[] = new Array(tasks.length).fill(null)
       async function runWorker() {
         while (!cancelledRef.current) {
           const nextIndex = cursor
@@ -168,17 +199,29 @@ export function useMediaUploadQueue(params: {
           if (nextTask === undefined) {
             return
           }
-          await uploadSingle(nextTask.item.localId, nextTask.item.file, nextTask.ticket, target)
+          const ok = await uploadSingle(
+            nextTask.item.localId,
+            nextTask.item.file,
+            nextTask.ticket,
+            target,
+          )
+          if (ok) {
+            confirmedMediaIds[nextIndex] = nextTask.ticket.mediaId
+          }
         }
       }
 
       const workerCount = Math.min(MAX_CONCURRENT_UPLOADS, tasks.length)
       await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
       if (!cancelledRef.current) {
+        const firstMediaId = confirmedMediaIds.find((id): id is string => id !== null) ?? null
+        if (firstMediaId !== null) {
+          await submitPendingComment(target.memoryId, firstMediaId)
+        }
         onAllFinished?.()
       }
     },
-    [folderId, memoryId, onAllFinished, uploadSingle],
+    [folderId, memoryId, onAllFinished, submitPendingComment, uploadSingle],
   )
 
   const retryItem = useCallback(
@@ -193,6 +236,7 @@ export function useMediaUploadQueue(params: {
       if (activeTicket !== null) {
         const ok = await uploadSingle(target.localId, target.file, activeTicket, uploadTarget)
         if (ok) {
+          await submitPendingComment(memoryId, activeTicket.mediaId)
           onAllFinished?.()
           return
         }
@@ -221,10 +265,11 @@ export function useMediaUploadQueue(params: {
       }
       const ok = await uploadSingle(target.localId, target.file, activeTicket, uploadTarget)
       if (ok) {
+        await submitPendingComment(memoryId, activeTicket.mediaId)
         onAllFinished?.()
       }
     },
-    [folderId, memoryId, onAllFinished, state.items, uploadSingle],
+    [folderId, memoryId, onAllFinished, state.items, submitPendingComment, uploadSingle],
   )
 
   const cancelPending = useCallback(async () => {
@@ -240,6 +285,7 @@ export function useMediaUploadQueue(params: {
           : deleteMediaAction(item.ticket.mediaId, memoryId, folderId),
       ),
     )
+    commentRef.current = ''
     dispatch({ type: 'reset' })
   }, [folderId, memoryId, state.items])
 
@@ -250,10 +296,14 @@ export function useMediaUploadQueue(params: {
     state,
     counts,
     hasPending,
+    setComment,
     startBatch,
     retryItem,
     cancelPending,
-    reset: () => dispatch({ type: 'reset' }),
+    reset: () => {
+      commentRef.current = ''
+      dispatch({ type: 'reset' })
+    },
   }
 }
 

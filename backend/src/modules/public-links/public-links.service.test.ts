@@ -173,7 +173,7 @@ describe('PublicLinksService', () => {
         title: 'Los 60 de mamá',
         happenedAt: '2025-12-14',
         place: 'Toluca',
-        emotion: 'happy',
+        emotions: ['alegria', 'gratitud'],
         description: 'Gran día',
         sharedByDisplayName: 'Ana Ruiz',
       },
@@ -205,7 +205,7 @@ describe('PublicLinksService', () => {
       title: 'Los 60 de mamá',
       happenedAt: '2025-12-14',
       place: 'Toluca',
-      emotion: 'happy',
+      emotions: ['alegria', 'gratitud'],
       description: 'Gran día',
       sharedBy: { displayName: 'Ana Ruiz' },
     })

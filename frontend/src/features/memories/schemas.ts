@@ -1,22 +1,18 @@
 import { z } from 'zod'
+import { EMOTION_FAMILIES, MEMORY_EMOTIONS_MAX_COUNT, type EmotionSlug } from '@/lib/emotions'
 import { memoriesCopy } from '@/features/memories/copy'
-import type { MemoryEmotion, MemorySort, SearchScope } from '@/features/memories/types'
+import type { MemorySort, SearchScope } from '@/features/memories/types'
 
 const { validation } = memoriesCopy
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export const MEMORY_EMOTIONS = [
-  'happy',
-  'sad',
-  'angry',
-  'nostalgic',
-  'grateful',
-  'excited',
-] as const satisfies readonly MemoryEmotion[]
+const ALL_EMOTION_SLUGS = EMOTION_FAMILIES.flatMap((family) =>
+  family.items.map((item) => item.slug),
+) as [EmotionSlug, ...EmotionSlug[]]
 
-const memoryEmotionSchema = z.enum(MEMORY_EMOTIONS).nullable()
+const memoryEmotionsSchema = z.array(z.enum(ALL_EMOTION_SLUGS)).max(MEMORY_EMOTIONS_MAX_COUNT)
 
 export const folderNameSchema = z
   .string()
@@ -25,7 +21,10 @@ export const folderNameSchema = z
   .max(80, validation.folderNameTooLong)
 
 export const createMemoryInputSchema = z.object({
-  folderId: z.string().regex(UUID_PATTERN, validation.folderMissing),
+  folderId: z
+    .string()
+    .min(1, validation.folderRequired)
+    .regex(UUID_PATTERN, validation.folderMissing),
   title: z
     .string()
     .trim()
@@ -46,12 +45,15 @@ export const createMemoryInputSchema = z.object({
     .trim()
     .max(200, validation.memoryPlaceTooLong)
     .transform((value) => (value === '' ? null : value)),
-  emotion: memoryEmotionSchema,
+  emotions: memoryEmotionsSchema,
   mentionPersonIds: z.array(z.string().regex(UUID_PATTERN)),
 })
 
 export const updateMemoryInputSchema = z.object({
-  folderId: z.string().regex(UUID_PATTERN, validation.folderMissing),
+  folderId: z
+    .string()
+    .min(1, validation.folderRequired)
+    .regex(UUID_PATTERN, validation.folderMissing),
   title: z
     .string()
     .trim()
@@ -72,7 +74,7 @@ export const updateMemoryInputSchema = z.object({
     .trim()
     .max(200, validation.memoryPlaceTooLong)
     .transform((value) => (value === '' ? null : value)),
-  emotion: memoryEmotionSchema,
+  emotions: memoryEmotionsSchema,
 })
 
 type RawSearchParams = Record<string, string | string[] | undefined>

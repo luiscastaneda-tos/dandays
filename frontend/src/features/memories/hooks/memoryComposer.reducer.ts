@@ -1,6 +1,7 @@
 import type { FieldErrors } from '@/lib/action-result'
+import { MEMORY_EMOTIONS_MAX_COUNT, type EmotionSlug } from '@/lib/emotions'
 import type { MediaKind } from '@/features/memories/media-validation'
-import type { MemoryDetail, MemoryEmotion, PersonChoice } from '@/features/memories/types'
+import type { MemoryDetail, PersonChoice } from '@/features/memories/types'
 
 export type ComposerPanel = 'folder' | 'date' | 'place' | 'persons' | 'emotion' | null
 
@@ -18,7 +19,7 @@ export type MemoryComposerState = {
   description: string
   happenedAt: string
   place: string
-  emotion: MemoryEmotion | null
+  emotions: EmotionSlug[]
   mentions: PersonChoice[]
   files: SelectedComposerFile[]
   openPanel: ComposerPanel
@@ -34,7 +35,7 @@ export type MemoryComposerAction =
   | { type: 'set_description'; value: string }
   | { type: 'set_happened_at'; value: string }
   | { type: 'set_place'; value: string }
-  | { type: 'set_emotion'; value: MemoryEmotion | null }
+  | { type: 'toggle_emotion'; slug: EmotionSlug }
   | { type: 'toggle_mention'; person: PersonChoice }
   | { type: 'add_mention'; person: PersonChoice }
   | { type: 'clear_mentions' }
@@ -47,7 +48,7 @@ export type MemoryComposerAction =
   | { type: 'created_with_files'; memory: MemoryDetail }
 
 export function createInitialComposerState(init: {
-  folderId: string
+  folderId?: string
   memory?: MemoryDetail
 }): MemoryComposerState {
   if (init.memory !== undefined) {
@@ -57,7 +58,7 @@ export function createInitialComposerState(init: {
       description: init.memory.description ?? '',
       happenedAt: init.memory.happenedAt ?? '',
       place: init.memory.place ?? '',
-      emotion: init.memory.emotion,
+      emotions: [...init.memory.emotions],
       mentions: (init.memory.mentions ?? []).map((mention) => ({
         id: mention.personId,
         displayName: mention.displayName,
@@ -71,16 +72,17 @@ export function createInitialComposerState(init: {
       createdForUpload: null,
     }
   }
+  const folderId = init.folderId ?? ''
   return {
-    folderId: init.folderId,
+    folderId,
     title: '',
     description: '',
     happenedAt: '',
     place: '',
-    emotion: null,
+    emotions: [],
     mentions: [],
     files: [],
-    openPanel: null,
+    openPanel: folderId === '' ? 'folder' : null,
     submitting: false,
     fieldErrors: {},
     formError: null,
@@ -124,12 +126,22 @@ export function memoryComposerReducer(
         place: action.value,
         fieldErrors: { ...state.fieldErrors, place: undefined },
       }
-    case 'set_emotion':
+    case 'toggle_emotion': {
+      const exists = state.emotions.includes(action.slug)
+      if (exists) {
+        return {
+          ...state,
+          emotions: state.emotions.filter((slug) => slug !== action.slug),
+        }
+      }
+      if (state.emotions.length >= MEMORY_EMOTIONS_MAX_COUNT) {
+        return state
+      }
       return {
         ...state,
-        emotion: action.value,
-        openPanel: state.openPanel === 'emotion' ? null : state.openPanel,
+        emotions: [...state.emotions, action.slug],
       }
+    }
     case 'toggle_mention': {
       const exists = state.mentions.some((item) => item.id === action.person.id)
       return {

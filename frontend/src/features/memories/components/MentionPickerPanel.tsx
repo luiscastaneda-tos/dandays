@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
-import { CheckIcon, PlusIcon } from '@/components/atoms/icons'
+import { CheckIcon, CloseIcon, PlusIcon } from '@/components/atoms/icons'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { SearchInput } from '@/components/molecules/SearchInput'
 import { initialsOf } from '@/lib/initials'
@@ -14,17 +14,22 @@ import type { PersonChoice } from '@/features/memories/types'
 import { usePersonQuickCreate } from '@/providers/PersonQuickCreateProvider'
 
 type MentionPickerPanelProps = {
-  selectedIds: ReadonlySet<string>
+  selectedPersons: readonly PersonChoice[]
   onToggle: (person: PersonChoice) => void
   onCreated: (person: PersonChoice) => void
 }
 
-export function MentionPickerPanel({ selectedIds, onToggle, onCreated }: MentionPickerPanelProps) {
+export function MentionPickerPanel({
+  selectedPersons,
+  onToggle,
+  onCreated,
+}: MentionPickerPanelProps) {
   const { composer } = memoriesCopy
   const { requestPersonCreation } = usePersonQuickCreate()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PersonChoice[]>([])
   const [loading, setLoading] = useState(true)
+  const selectedIds = new Set(selectedPersons.map((person) => person.id))
 
   useEffect(() => {
     let cancelled = false
@@ -52,6 +57,39 @@ export function MentionPickerPanel({ selectedIds, onToggle, onCreated }: Mention
         placeholder={composer.personsSearchPlaceholder}
         onChange={(event) => setQuery(event.target.value)}
       />
+
+      {selectedPersons.length > 0 ? (
+        <div
+          role="list"
+          aria-label={composer.personsSelectedListLabel(selectedPersons.length)}
+          className="flex max-h-9 flex-nowrap items-center gap-1.5 overflow-x-auto py-0.5"
+        >
+          {selectedPersons.map((person) => (
+            <span
+              key={person.id}
+              role="listitem"
+              className="inline-flex flex-none items-center gap-1 rounded-full border border-primary/20 bg-primary-soft py-0.5 pr-1.5 pl-1 text-xs font-medium text-primary-strong"
+            >
+              <Avatar
+                src={person.avatarUrl}
+                alt={person.displayName}
+                initials={initialsOf(person.displayName)}
+                tone={avatarToneFor(person.id)}
+                size="xs"
+                className="size-4 text-[9px]"
+              />
+              <span className="max-w-[110px] truncate">{person.displayName}</span>
+              <UnstyledButton
+                aria-label={composer.removeChip(person.displayName)}
+                onClick={() => onToggle(person)}
+                className="inline-flex size-4 items-center justify-center rounded-full text-primary-strong/75 transition-colors hover:bg-primary/15 hover:text-primary-strong"
+              >
+                <CloseIcon size={10} />
+              </UnstyledButton>
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       {loading ? (
         <p className="m-0 py-2 text-center text-xs text-muted">{composer.personsLoading}</p>

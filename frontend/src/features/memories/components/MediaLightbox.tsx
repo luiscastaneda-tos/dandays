@@ -19,7 +19,7 @@ import {
 import { MemoryCommentsSection } from '@/features/memories/components/MemoryCommentsSection'
 import { MemoryLikesBar } from '@/features/memories/components/MemoryLikesBar'
 import { memoriesCopy } from '@/features/memories/copy'
-import type { MediaItem } from '@/features/memories/types'
+import type { LikeStateData, MediaItem } from '@/features/memories/types'
 import { useProfile } from '@/providers/ProfileProvider'
 import { useToast } from '@/providers/ToastProvider'
 
@@ -34,6 +34,7 @@ type MediaLightboxProps = {
   onSelect: (mediaId: string) => void
   onClose: () => void
   onMutated: () => void
+  onLikeChange?: (mediaId: string, next: LikeStateData) => void
 }
 
 export function MediaLightbox({
@@ -47,6 +48,7 @@ export function MediaLightbox({
   onSelect,
   onClose,
   onMutated,
+  onLikeChange,
 }: MediaLightboxProps) {
   const profile = useProfile()
   const toast = useToast()
@@ -106,7 +108,7 @@ export function MediaLightbox({
     if (activeItem === null) {
       return
     }
-    const res = await setMemoryCoverAction(memoryId, folderId, activeItem.id)
+    const res = await setMemoryCoverAction(memoryId, folderId, { mediaId: activeItem.id })
     if (!res.ok) {
       toast.error(res.error.message)
       return
@@ -119,7 +121,7 @@ export function MediaLightbox({
     if (activeItem === null) {
       return
     }
-    const res = await setFolderCoverAction(folderId, activeItem.id)
+    const res = await setFolderCoverAction(folderId, { mediaId: activeItem.id })
     if (!res.ok) {
       toast.error(res.error.message)
       return
@@ -302,7 +304,10 @@ export function MediaLightbox({
             memoryId={memoryId}
             mediaId={activeItem.id}
             initialLiked={activeItem.likedByMe}
+            initialMyReaction={activeItem.myReaction}
+            initialReactionCounts={activeItem.reactionCounts}
             initialCount={activeItem.counts.likes}
+            onLikeChange={(next) => onLikeChange?.(activeItem.id, next)}
           />
 
           <MemoryCommentsSection
