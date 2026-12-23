@@ -119,7 +119,9 @@ describe('MembershipService', () => {
     const identityResolver: ViewerIdentityResolver = {
       findOverridesByAccount: vi
         .fn()
-        .mockResolvedValue(new Map([[MEMBER_ID, { nickname: 'Dieguito', avatarPath: null }]])),
+        .mockResolvedValue(
+          new Map([[MEMBER_ID, { nickname: 'Dieguito', fullName: null, avatarPath: null }]]),
+        ),
       findOverridesByUser: vi.fn().mockResolvedValue(new Map()),
     }
     const service = new MembershipService(repo, createFakeStorage(), identityResolver)

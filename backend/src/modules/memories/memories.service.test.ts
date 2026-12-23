@@ -609,6 +609,18 @@ describe('MemoriesService', () => {
       }),
     )
     expect(publish).toHaveBeenCalledTimes(2)
+    expect(publish).toHaveBeenNthCalledWith(1, {
+      type: 'memory_shared',
+      userId: guestUserId,
+      actorUserId: USER_ID,
+      memoryId: MEMORY_ID,
+    })
+    expect(publish).toHaveBeenNthCalledWith(2, {
+      type: 'memory_collaboration_invited',
+      userId: collabUserId,
+      actorUserId: USER_ID,
+      memoryId: MEMORY_ID,
+    })
     expect(detail.access).toEqual({
       viewMode: 'selected',
       uploadMode: 'selected',
@@ -618,6 +630,121 @@ describe('MemoriesService', () => {
       peopleCount: 2,
       preview: [],
     })
+  })
+
+  it('publishes memory_shared and memory_collaboration_invited for all newly granted users on create', async () => {
+    const repo = createRepoMock()
+    const access = createAccessMock()
+    const publish = vi.fn<NotificationsPublisher['publish']>().mockResolvedValue()
+    const sharedUserA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const sharedUserB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const collabUserA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const collabUserB = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const personA = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    const tagB = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+
+    access.resolveMemory.mockResolvedValue({
+      role: 'owner',
+      accountId: ACCOUNT_ID,
+      highestAccessibleFolderId: FOLDER_ID,
+    })
+    access.getFolderChainRootToLeaf.mockResolvedValue([
+      { id: FOLDER_ID, name: 'Familia', parentId: null, inheritsAccess: true },
+    ])
+    repo.create.mockResolvedValueOnce({
+      status: 'created',
+      memoryId: MEMORY_ID,
+      newlySharedUserIds: [sharedUserA, sharedUserB],
+      newlyCollabUserIds: [collabUserA, collabUserB],
+    })
+    repo.findDetailById.mockResolvedValueOnce({
+      id: MEMORY_ID,
+      accountId: ACCOUNT_ID,
+      title: 'Viaje en familia',
+      description: null,
+      happenedAt: null,
+      place: null,
+      emotions: [],
+      folder: { id: FOLDER_ID, name: 'Familia' },
+      owner: { userId: USER_ID, displayName: 'Ana Ruiz', username: 'ana.ruiz', avatarPath: null },
+      cover: null,
+      mentions: [],
+      counts: { photos: 0, videos: 0, audios: 0, comments: 0, likes: 0 },
+      likes: {
+        likedByMe: false,
+        myReaction: null,
+        reactionCounts: createEmptyReactionCounts(),
+        preview: [],
+      },
+      contributions: [],
+      storageBytes: 0,
+      access: null,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    })
+
+    const service = new MemoriesService(
+      repo,
+      access,
+      createFakeStorage('memories').storage,
+      createFakeStorage('avatars').storage,
+      undefined,
+      undefined,
+      undefined,
+      { publish },
+    )
+
+    await service.create(USER_ID, ACCOUNT_ID, {
+      folderId: FOLDER_ID,
+      title: 'Viaje en familia',
+      description: null,
+      happenedAt: null,
+      place: null,
+      emotions: [],
+      mentionPersonIds: [],
+      privacy: {
+        viewMode: 'inherit',
+        uploadMode: 'selected',
+        viewGrants: [{ personId: personA }],
+        uploadGrants: [{ tagId: tagB }],
+        public: false,
+      },
+    })
+
+    expect(publish.mock.calls).toEqual([
+      [
+        {
+          type: 'memory_shared',
+          userId: sharedUserA,
+          actorUserId: USER_ID,
+          memoryId: MEMORY_ID,
+        },
+      ],
+      [
+        {
+          type: 'memory_shared',
+          userId: sharedUserB,
+          actorUserId: USER_ID,
+          memoryId: MEMORY_ID,
+        },
+      ],
+      [
+        {
+          type: 'memory_collaboration_invited',
+          userId: collabUserA,
+          actorUserId: USER_ID,
+          memoryId: MEMORY_ID,
+        },
+      ],
+      [
+        {
+          type: 'memory_collaboration_invited',
+          userId: collabUserB,
+          actorUserId: USER_ID,
+          memoryId: MEMORY_ID,
+        },
+      ],
+    ])
   })
 
   it('passes viewerUserId when non-owner lists memories in a shared folder', async () => {

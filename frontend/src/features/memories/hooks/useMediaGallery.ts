@@ -13,7 +13,14 @@ import {
   mediaGalleryReducer,
 } from '@/features/memories/hooks/mediaGallery.reducer'
 import type { MediaFilter, MediaGrouping } from '@/features/memories/media-gallery'
-import type { LikeStateData, MediaListData } from '@/features/memories/types'
+import { buildOptimisticLikeState } from '@/features/memories/reactions'
+import { setMediaReactionAction } from '@/features/memories/social-actions'
+import type {
+  LikeStateData,
+  MediaItem,
+  MediaListData,
+  ReactionKind,
+} from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
 
 export function useMediaGallery({
@@ -38,11 +45,21 @@ export function useMediaGallery({
   const extra = synced ? state.extra : []
   const removedIds = synced ? state.removedIds : []
   const likeOverrides = synced ? state.likeOverrides : {}
+  const commentDeltas = synced ? state.commentDeltas : {}
   const nextCursor = synced ? state.nextCursor : initial.nextCursor
   const items = applyMediaLikeOverrides(
     [...initial.items, ...extra].filter((item) => !removedIds.includes(item.id)),
     likeOverrides,
+    commentDeltas,
   )
+  const quickCommentItem =
+    state.quickSheet === null
+      ? null
+      : (items.find((item) => item.id === state.quickSheet?.mediaId) ?? null)
+  const quickCommentTarget =
+    quickCommentItem !== null && state.quickSheet !== null
+      ? { item: quickCommentItem, mode: state.quickSheet.mode }
+      : null
 
   function syncSeed() {
     if (!synced) {
@@ -109,6 +126,30 @@ export function useMediaGallery({
     onMutated()
   }
 
+  async function reactToTile(item: MediaItem, nextKind: ReactionKind | null) {
+    if (state.reactingIds.includes(item.id)) {
+      return
+    }
+    syncSeed()
+    const previousOverride = likeOverrides[item.id]
+    const optimistic = buildOptimisticLikeState(
+      {
+        myReaction: item.myReaction,
+        likeCount: item.counts.likes,
+        reactionCounts: item.reactionCounts,
+      },
+      nextKind,
+    )
+    dispatch({ type: 'optimistic_react', mediaId: item.id, like: optimistic })
+    const res = await setMediaReactionAction(item.id, memoryId, nextKind)
+    if (!res.ok) {
+      dispatch({ type: 'revert_react', mediaId: item.id, previous: previousOverride })
+      toast.error(toasts.likeFailed)
+      return
+    }
+    dispatch({ type: 'commit_react', mediaId: item.id, like: res.data })
+  }
+
   return {
     items,
     hasMore: nextCursor !== null,
@@ -118,10 +159,20 @@ export function useMediaGallery({
     selecting: state.selecting,
     selectedIds: state.selectedIds,
     busy: state.busy,
+    reactingIds: state.reactingIds,
+    quickCommentTarget,
     loadMore,
     resetExtra: () => dispatch({ type: 'reset', seedKey, nextCursor: initial.nextCursor }),
     deleteSelected,
     setSelectedAsCover,
+    reactToTile,
+    adjustCommentCount: (mediaId: string, delta: number) => {
+      syncSeed()
+      dispatch({ type: 'adjust_comment_count', mediaId, delta })
+    },
+    openQuickComment: (mediaId: string, mode: 'desktop' | 'mobile') =>
+      dispatch({ type: 'open_quick_sheet', mediaId, mode }),
+    closeQuickComment: () => dispatch({ type: 'close_quick_sheet' }),
     setFilter: (filter: MediaFilter) => dispatch({ type: 'set_filter', filter }),
     setGrouping: (grouping: MediaGrouping) => dispatch({ type: 'set_grouping', grouping }),
     startSelecting: () => dispatch({ type: 'start_selecting' }),

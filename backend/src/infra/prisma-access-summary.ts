@@ -5,6 +5,7 @@ export interface StoredGrantPreviewPerson {
 
 interface GrantPersonRow {
   readonly id: string
+  readonly fullName: string | null
   readonly nickname: string | null
   readonly avatarPath: string | null
   readonly linkedUser: {
@@ -28,6 +29,7 @@ export interface FolderInheritanceNode {
 
 const GRANT_PERSON_SELECT = {
   id: true,
+  fullName: true,
   nickname: true,
   avatarPath: true,
   linkedUser: { select: { displayName: true, avatarPath: true } },
@@ -48,7 +50,7 @@ export const GRANT_PEOPLE_SELECT = {
 
 export function toGrantPreviewPerson(person: GrantPersonRow): StoredGrantPreviewPerson {
   return {
-    displayName: person.nickname ?? person.linkedUser?.displayName ?? '',
+    displayName: person.nickname ?? person.fullName ?? person.linkedUser?.displayName ?? '',
     avatarPath: person.avatarPath ?? person.linkedUser?.avatarPath ?? null,
   }
 }

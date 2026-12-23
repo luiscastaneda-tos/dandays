@@ -52,6 +52,7 @@ const tagFamilia: TagItem = {
 
 const createdPerson: PersonItem = {
   id: '55555555-5555-4555-8555-555555555555',
+  fullName: null,
   nickname: 'Tía Ana',
   relationship: 'Tía',
   birthday: null,
@@ -103,6 +104,7 @@ describe('PersonFormModal', () => {
     )
 
     expect(screen.getByRole('tab', { name: personsCopy.form.tabSearch })).toBeInTheDocument()
+    expect(screen.getByLabelText(personsCopy.form.fullName)).toBeInTheDocument()
     expect(screen.getByLabelText(/Apodo/)).toBeInTheDocument()
     expect(screen.getByLabelText(personsCopy.form.relationship)).toBeInTheDocument()
     expect(screen.getByLabelText(personsCopy.form.birthday)).toBeInTheDocument()
@@ -134,6 +136,7 @@ describe('PersonFormModal', () => {
 
     expect(screen.queryByRole('tab', { name: personsCopy.form.tabSearch })).not.toBeInTheDocument()
     expect(screen.getByLabelText(personsCopy.form.photoUpload)).toBeInTheDocument()
+    expect(screen.getByLabelText(personsCopy.form.fullName)).toBeInTheDocument()
     expect(screen.getByLabelText(/Apodo/)).toBeInTheDocument()
     expect(screen.getByLabelText(personsCopy.form.relationship)).toBeInTheDocument()
     expect(screen.queryByLabelText(personsCopy.form.birthday)).not.toBeInTheDocument()
@@ -148,6 +151,7 @@ describe('PersonFormModal', () => {
 
     await waitFor(() => {
       expect(createPersonActionMock).toHaveBeenCalledWith({
+        fullName: '',
         nickname: 'Tía Ana',
         relationship: 'Tía',
         birthday: '',
@@ -160,6 +164,112 @@ describe('PersonFormModal', () => {
     })
     expect(onSaved).toHaveBeenCalledWith(createdPerson)
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('creates with only fullName (no nickname) in both short and full variants', async () => {
+    const user = userEvent.setup()
+    const fullNameOnlyPerson: PersonItem = {
+      ...createdPerson,
+      fullName: 'Guadalupe Ruiz',
+      nickname: null,
+      displayName: 'Guadalupe Ruiz',
+    }
+    createPersonActionMock.mockResolvedValue(success(fullNameOnlyPerson))
+
+    const { unmount } = render(
+      <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+        <PersonFormModal
+          open
+          mode="create"
+          variant="short"
+          tags={[tagFamilia]}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+          onTagCreated={vi.fn()}
+        />
+      </ToastProvider>,
+    )
+
+    await user.type(screen.getByLabelText(personsCopy.form.fullName), 'Guadalupe Ruiz')
+    await user.click(screen.getByRole('button', { name: personsCopy.form.addSubmit }))
+
+    await waitFor(() => {
+      expect(createPersonActionMock).toHaveBeenCalledWith({
+        fullName: 'Guadalupe Ruiz',
+        nickname: '',
+        relationship: '',
+        birthday: '',
+        lifeStatus: 'unknown',
+        phone: '',
+        email: '',
+        avatarPath: null,
+        tagIds: [],
+      })
+    })
+    unmount()
+
+    createPersonActionMock.mockClear()
+
+    render(
+      <NotificationsProvider fetchUnreadCount={() => Promise.resolve(0)}>
+        <LinkRequestModalProvider>
+          <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+            <PersonFormModal
+              open
+              mode="create"
+              variant="full"
+              tags={[tagFamilia]}
+              onClose={vi.fn()}
+              onSaved={vi.fn()}
+              onTagCreated={vi.fn()}
+            />
+          </ToastProvider>
+        </LinkRequestModalProvider>
+      </NotificationsProvider>,
+    )
+
+    await user.type(screen.getByLabelText(personsCopy.form.fullName), 'Guadalupe Ruiz')
+    await user.click(screen.getByRole('button', { name: personsCopy.form.addSubmit }))
+
+    await waitFor(() => {
+      expect(createPersonActionMock).toHaveBeenCalledWith({
+        fullName: 'Guadalupe Ruiz',
+        nickname: '',
+        relationship: '',
+        birthday: '',
+        lifeStatus: 'unknown',
+        phone: '',
+        email: '',
+        avatarPath: null,
+        tagIds: [],
+      })
+    })
+  })
+
+  it('shows validation error when neither fullName nor nickname is provided', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+        <PersonFormModal
+          open
+          mode="create"
+          variant="short"
+          tags={[tagFamilia]}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+          onTagCreated={vi.fn()}
+        />
+      </ToastProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: personsCopy.form.addSubmit }))
+
+    expect(
+      await screen.findByText(personsCopy.validation.fullNameOrNicknameRequired),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(personsCopy.form.fullName)).toHaveAttribute('aria-invalid', 'true')
+    expect(createPersonActionMock).not.toHaveBeenCalled()
   })
 
   it('passes variant="short" from GlobalCreatePersonDialog', async () => {
@@ -177,6 +287,7 @@ describe('PersonFormModal', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir rápido' }))
 
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByLabelText(personsCopy.form.fullName)).toBeInTheDocument()
     expect(screen.getByLabelText(/Apodo/)).toBeInTheDocument()
     expect(screen.getByLabelText(personsCopy.form.relationship)).toBeInTheDocument()
     expect(screen.queryByLabelText(personsCopy.form.birthday)).not.toBeInTheDocument()

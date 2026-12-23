@@ -11,6 +11,7 @@ import type { FileStorage, SignedUpload } from '../../shared/storage/file-storag
 import type { PersonsRepository } from './persons.repository'
 import { selectUpcomingBirthdays } from './upcoming-birthdays'
 
+export const PERSON_FULL_NAME_MAX_LENGTH = 80
 export const PERSON_NICKNAME_MAX_LENGTH = 50
 export const PERSON_RELATIONSHIP_MAX_LENGTH = 50
 export const PERSON_PHONE_MAX_LENGTH = 30
@@ -54,6 +55,7 @@ export interface PendingLinkSummary {
 
 export interface StoredPerson {
   readonly id: string
+  readonly fullName: string | null
   readonly nickname: string | null
   readonly relationship: string | null
   readonly birthday: string | null
@@ -70,6 +72,7 @@ export interface StoredPerson {
 
 export interface Person {
   readonly id: string
+  readonly fullName: string | null
   readonly nickname: string | null
   readonly relationship: string | null
   readonly birthday: string | null
@@ -126,7 +129,8 @@ export interface UpcomingBirthdayItem {
 }
 
 export interface CreatePersonInput {
-  readonly nickname: string
+  readonly fullName?: string | null | undefined
+  readonly nickname?: string | null | undefined
   readonly relationship: string | null
   readonly birthday: string | null
   readonly lifeStatus: PersonLifeStatus
@@ -137,6 +141,7 @@ export interface CreatePersonInput {
 }
 
 export interface UpdatePersonInput {
+  readonly fullName?: string | null | undefined
   readonly nickname?: string | null | undefined
   readonly relationship?: string | null | undefined
   readonly birthday?: string | null | undefined
@@ -158,7 +163,7 @@ export type UpdatePersonResult =
       readonly previousAvatarPath: string | null
     }
   | { readonly status: 'not_found' }
-  | { readonly status: 'nickname_required' }
+  | { readonly status: 'name_required' }
   | { readonly status: 'invalid_tags' }
 
 export type RemovePersonResult =
@@ -234,8 +239,22 @@ function collectAvatarPaths(persons: readonly StoredPerson[]): string[] {
   return paths
 }
 
+function normalizeOptionalName(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) {
+    return null
+  }
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+function nameRequiredError(field: 'body.fullName' | 'body.nickname', message: string): AppError {
+  return new AppError('VALIDATION_ERROR', {
+    fields: [{ field, message }],
+  })
+}
+
 function toPerson(stored: StoredPerson, signedUrls: ReadonlyMap<string, string>): Person {
-  const displayName = stored.nickname ?? stored.linkedUser?.displayName ?? ''
+  const displayName = stored.nickname ?? stored.fullName ?? stored.linkedUser?.displayName ?? ''
   const customAvatarUrl =
     stored.avatarPath === null ? null : (signedUrls.get(stored.avatarPath) ?? null)
   const linkedAvatarUrl =
@@ -244,6 +263,7 @@ function toPerson(stored: StoredPerson, signedUrls: ReadonlyMap<string, string>)
       : (signedUrls.get(stored.linkedUser.avatarPath) ?? null)
   return {
     id: stored.id,
+    fullName: stored.fullName,
     nickname: stored.nickname,
     relationship: stored.relationship,
     birthday: stored.birthday,
@@ -352,6 +372,11 @@ export class PersonsService {
   }
 
   async create(accountId: string, input: CreatePersonInput): Promise<Person> {
+    const fullName = normalizeOptionalName(input.fullName)
+    const nickname = normalizeOptionalName(input.nickname)
+    if (fullName === null && nickname === null) {
+      throw nameRequiredError('body.fullName', 'Write a full name or a nickname.')
+    }
     if (
       input.avatarPath !== null &&
       !isAvatarPathInPrefix(personAvatarPrefix(accountId), input.avatarPath)
@@ -360,6 +385,8 @@ export class PersonsService {
     }
     const result = await this.repository.create(accountId, {
       ...input,
+      fullName,
+      nickname,
       tagIds: uniqueIds(input.tagIds),
     })
     switch (result.status) {
@@ -380,6 +407,8 @@ export class PersonsService {
     }
     const normalized: UpdatePersonInput = {
       ...input,
+      ...(input.fullName === undefined ? {} : { fullName: normalizeOptionalName(input.fullName) }),
+      ...(input.nickname === undefined ? {} : { nickname: normalizeOptionalName(input.nickname) }),
       ...(input.tagIds === undefined ? {} : { tagIds: uniqueIds(input.tagIds) }),
     }
     const result = await this.repository.update(accountId, personId, normalized)
@@ -396,15 +425,13 @@ export class PersonsService {
       }
       case 'not_found':
         throw new AppError('NOT_FOUND', { resource: 'person' })
-      case 'nickname_required':
-        throw new AppError('VALIDATION_ERROR', {
-          fields: [
-            {
-              field: 'body.nickname',
-              message: 'A nickname is required until this person is linked to an account.',
-            },
-          ],
-        })
+      case 'name_required':
+        throw nameRequiredError(
+          normalized.fullName === null && normalized.nickname !== null
+            ? 'body.fullName'
+            : 'body.nickname',
+          'A full name or nickname is required until this person is linked to an account.',
+        )
       case 'invalid_tags':
         throw invalidTagsError()
     }

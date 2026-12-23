@@ -1074,6 +1074,8 @@ export interface paths {
                             items: {
                                 /** Format: uuid */
                                 id: string;
+                                /** @example Ana Sofía Ruiz */
+                                fullName: string | null;
                                 /** @example Ana de la prepa */
                                 nickname: string | null;
                                 /** @example Prima */
@@ -1197,10 +1199,15 @@ export interface paths {
                 content: {
                     "application/json": {
                         /**
-                         * @description Nickname given by the account.
+                         * @description Optional full name.
+                         * @example Ana Sofía Ruiz
+                         */
+                        fullName?: string | null;
+                        /**
+                         * @description Optional nickname given by the account.
                          * @example Ana de la prepa
                          */
-                        nickname: string;
+                        nickname?: string | null;
                         /**
                          * @description Optional relationship label.
                          * @example Prima
@@ -1244,6 +1251,8 @@ export interface paths {
                         "application/json": {
                             /** Format: uuid */
                             id: string;
+                            /** @example Ana Sofía Ruiz */
+                            fullName: string | null;
                             /** @example Ana de la prepa */
                             nickname: string | null;
                             /** @example Prima */
@@ -1497,6 +1506,8 @@ export interface paths {
                                 person: {
                                     /** Format: uuid */
                                     id: string;
+                                    /** @example Ana Sofía Ruiz */
+                                    fullName: string | null;
                                     /** @example Ana de la prepa */
                                     nickname: string | null;
                                     /** @example Prima */
@@ -1746,6 +1757,8 @@ export interface paths {
                         "application/json": {
                             /** Format: uuid */
                             id: string;
+                            /** @example Ana Sofía Ruiz */
+                            fullName: string | null;
                             /** @example Ana de la prepa */
                             nickname: string | null;
                             /** @example Prima */
@@ -1908,7 +1921,7 @@ export interface paths {
         head?: never;
         /**
          * Update a person
-         * @description Omit a field to leave it unchanged, or send null to clear optional fields. Nickname can only be cleared when the person is linked to an account.
+         * @description Omit a field to leave it unchanged, or send null to clear optional fields. Unlinked persons must keep at least a full name or a nickname.
          */
         patch: {
             parameters: {
@@ -1923,7 +1936,12 @@ export interface paths {
                 content: {
                     "application/json": {
                         /**
-                         * @description Nickname given by the account.
+                         * @description Optional full name.
+                         * @example Ana Sofía Ruiz
+                         */
+                        fullName?: string | null;
+                        /**
+                         * @description Optional nickname given by the account.
                          * @example Ana de la prepa
                          */
                         nickname?: string | null;
@@ -1970,6 +1988,8 @@ export interface paths {
                         "application/json": {
                             /** Format: uuid */
                             id: string;
+                            /** @example Ana Sofía Ruiz */
+                            fullName: string | null;
                             /** @example Ana de la prepa */
                             nickname: string | null;
                             /** @example Prima */

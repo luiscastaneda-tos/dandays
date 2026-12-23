@@ -1,5 +1,6 @@
 export interface ViewerPersonOverride {
   readonly nickname: string | null
+  readonly fullName: string | null
   readonly avatarPath: string | null
 }
 
@@ -27,7 +28,7 @@ export function applyViewerOverride(
     return { displayName: user.displayName, avatarPath: user.avatarPath }
   }
   return {
-    displayName: override.nickname ?? user.displayName,
+    displayName: override.nickname ?? override.fullName ?? user.displayName,
     avatarPath: override.avatarPath ?? user.avatarPath,
   }
 }

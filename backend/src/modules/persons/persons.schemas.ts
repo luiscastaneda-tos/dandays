@@ -6,6 +6,7 @@ import {
 } from '../../shared/storage/avatar.schemas'
 import {
   PERSON_EMAIL_MAX_LENGTH,
+  PERSON_FULL_NAME_MAX_LENGTH,
   PERSON_LIFE_STATUSES,
   PERSON_NICKNAME_MAX_LENGTH,
   PERSON_PHONE_MAX_LENGTH,
@@ -21,12 +22,22 @@ import {
   BIRTHDAYS_MAX_LIMIT,
 } from './upcoming-birthdays'
 
+const fullNameSchema = z
+  .string()
+  .trim()
+  .max(
+    PERSON_FULL_NAME_MAX_LENGTH,
+    `Use at most ${String(PERSON_FULL_NAME_MAX_LENGTH)} characters.`,
+  )
+  .transform((value) => (value === '' ? null : value))
+  .meta({ description: 'Optional full name.', example: 'Ana Sofía Ruiz' })
+
 const nicknameSchema = z
   .string()
   .trim()
-  .min(1, 'Write a nickname.')
   .max(PERSON_NICKNAME_MAX_LENGTH, `Use at most ${String(PERSON_NICKNAME_MAX_LENGTH)} characters.`)
-  .meta({ description: 'Nickname given by the account.', example: 'Ana de la prepa' })
+  .transform((value) => (value === '' ? null : value))
+  .meta({ description: 'Optional nickname given by the account.', example: 'Ana de la prepa' })
 
 const relationshipSchema = z
   .string()
@@ -96,6 +107,7 @@ const pendingLinkSchema = z.object({
 export const personSchema = z
   .object({
     id: z.uuid(),
+    fullName: z.string().nullable().meta({ example: 'Ana Sofía Ruiz' }),
     nickname: z.string().nullable().meta({ example: 'Ana de la prepa' }),
     relationship: z.string().nullable().meta({ example: 'Prima' }),
     birthday: z.iso.date().nullable().meta({ example: '1995-04-18' }),
@@ -196,18 +208,25 @@ export const listPersonsQuerySchema = z.object({
   cursor: z.uuid().optional(),
 })
 
-export const createPersonBodySchema = z.object({
-  nickname: nicknameSchema,
-  relationship: relationshipSchema.nullable().optional(),
-  birthday: birthdaySchema.nullable().optional(),
-  lifeStatus: lifeStatusSchema.optional(),
-  phone: phoneSchema.nullable().optional(),
-  email: emailSchema.nullable().optional(),
-  avatarPath: avatarPathSchema,
-  tagIds: tagIdsSchema.optional(),
-})
+export const createPersonBodySchema = z
+  .object({
+    fullName: fullNameSchema.nullable().optional(),
+    nickname: nicknameSchema.nullable().optional(),
+    relationship: relationshipSchema.nullable().optional(),
+    birthday: birthdaySchema.nullable().optional(),
+    lifeStatus: lifeStatusSchema.optional(),
+    phone: phoneSchema.nullable().optional(),
+    email: emailSchema.nullable().optional(),
+    avatarPath: avatarPathSchema,
+    tagIds: tagIdsSchema.optional(),
+  })
+  .refine((value) => (value.fullName ?? null) !== null || (value.nickname ?? null) !== null, {
+    error: 'Write a full name or a nickname.',
+    path: ['fullName'],
+  })
 
 export const updatePersonBodySchema = z.object({
+  fullName: fullNameSchema.nullable().optional(),
   nickname: nicknameSchema.nullable().optional(),
   relationship: relationshipSchema.nullable().optional(),
   birthday: birthdaySchema.nullable().optional(),

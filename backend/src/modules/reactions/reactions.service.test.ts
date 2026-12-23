@@ -292,7 +292,10 @@ describe('ReactionsService', () => {
       findOverridesByAccount: () =>
         Promise.resolve(
           new Map([
-            [USER_ID, { nickname: 'Ana de la prepa', avatarPath: 'persons/acc-v/ana.jpg' }],
+            [
+              USER_ID,
+              { nickname: 'Ana de la prepa', fullName: null, avatarPath: 'persons/acc-v/ana.jpg' },
+            ],
           ]),
         ),
       findOverridesByUser: () => Promise.resolve(new Map()),

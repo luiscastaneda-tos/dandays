@@ -143,12 +143,15 @@ export class PrismaSharedRepository implements SharedRepository {
 
     const myLabels = await this.prisma.person.findMany({
       where: { accountId: viewerAccountId, linkedUserId: { in: ownerUserIds } },
-      select: { linkedUserId: true, relationship: true, nickname: true },
+      select: { linkedUserId: true, relationship: true, fullName: true, nickname: true },
     })
     const labelByUserId = new Map<string, string | null>()
     for (const row of myLabels) {
       if (row.linkedUserId !== null) {
-        labelByUserId.set(row.linkedUserId, row.relationship ?? row.nickname ?? null)
+        labelByUserId.set(
+          row.linkedUserId,
+          row.relationship ?? row.nickname ?? row.fullName ?? null,
+        )
       }
     }
 

@@ -5,6 +5,7 @@ import type {
 
 export interface StoredRelationPerson {
   readonly id: string
+  readonly fullName: string | null
   readonly nickname: string | null
   readonly avatarPath: string | null
   readonly linkedUserId: string | null

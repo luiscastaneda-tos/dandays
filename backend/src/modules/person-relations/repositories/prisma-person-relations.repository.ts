@@ -14,6 +14,7 @@ const RECORD_NOT_FOUND = 'P2025'
 
 const RELATION_PERSON_SELECT = {
   id: true,
+  fullName: true,
   nickname: true,
   avatarPath: true,
   linkedUserId: true,

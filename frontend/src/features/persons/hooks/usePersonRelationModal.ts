@@ -101,10 +101,17 @@ export function usePersonRelationModal({
     }
     return otherPersons.filter((candidate) => {
       const name = candidate.displayName.toLowerCase()
+      const fullName = (candidate.fullName ?? '').toLowerCase()
       const nick = (candidate.nickname ?? '').toLowerCase()
       const rel = (candidate.relationship ?? '').toLowerCase()
       const username = (candidate.linkedUser?.username ?? '').toLowerCase()
-      return name.includes(q) || nick.includes(q) || rel.includes(q) || username.includes(q)
+      return (
+        name.includes(q) ||
+        fullName.includes(q) ||
+        nick.includes(q) ||
+        rel.includes(q) ||
+        username.includes(q)
+      )
     })
   }, [otherPersons, state.searchQuery])
 

@@ -4,7 +4,8 @@ import { personsCopy } from '@/features/persons/copy'
 const { validation } = personsCopy
 
 const messageByApiField: Partial<Record<string, { field: string; message: string }>> = {
-  nickname: { field: 'nickname', message: validation.nicknameRequired },
+  fullName: { field: 'fullName', message: validation.fullNameOrNicknameRequired },
+  nickname: { field: 'nickname', message: validation.fullNameOrNicknameRequired },
   relationship: { field: 'relationship', message: validation.relationshipTooLong },
   birthday: { field: 'birthday', message: validation.birthdayInvalid },
   phone: { field: 'phone', message: validation.phoneInvalid },

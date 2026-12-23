@@ -6,17 +6,27 @@ import type { CurrentProfile } from '@/lib/api/me'
 import { appCopy } from '@/lib/app-copy'
 import { routes } from '@/lib/routes'
 import { personsCopy } from '@/features/persons/copy'
-import type { PersonItem, TagItem } from '@/features/persons/types'
+import type { PersonItem, PersonRelationItem, TagItem } from '@/features/persons/types'
 import { ProfileProvider } from '@/providers/ProfileProvider'
 import { ToastProvider } from '@/providers/ToastProvider'
 
-const { routerMock, deletePersonActionMock, sendEmailInvitationActionMock } = vi.hoisted(() => ({
+const {
+  routerMock,
+  deletePersonActionMock,
+  sendEmailInvitationActionMock,
+  listPersonsForRelationActionMock,
+  createPersonRelationActionMock,
+  deletePersonRelationActionMock,
+} = vi.hoisted(() => ({
   routerMock: {
     replace: vi.fn(),
     refresh: vi.fn(),
   },
   deletePersonActionMock: vi.fn(),
   sendEmailInvitationActionMock: vi.fn(),
+  listPersonsForRelationActionMock: vi.fn(),
+  createPersonRelationActionMock: vi.fn(),
+  deletePersonRelationActionMock: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -47,10 +57,10 @@ vi.mock('@/features/persons/link-actions', () => ({
 
 vi.mock('@/features/persons/relation-actions', () => ({
   listPersonRelationsAction: vi.fn(),
-  createPersonRelationAction: vi.fn(),
+  createPersonRelationAction: createPersonRelationActionMock,
   updatePersonRelationAction: vi.fn(),
-  deletePersonRelationAction: vi.fn(),
-  listPersonsForRelationAction: vi.fn(),
+  deletePersonRelationAction: deletePersonRelationActionMock,
+  listPersonsForRelationAction: listPersonsForRelationActionMock,
 }))
 
 import { PersonProfileView } from '@/features/persons/components/PersonProfileView'
@@ -63,6 +73,7 @@ const tagFamilia: TagItem = {
 
 const unlinkedLupita: PersonItem = {
   id: '22222222-2222-4222-8222-222222222222',
+  fullName: null,
   nickname: 'Lupita',
   relationship: 'Abuela',
   birthday: '1950-02-02',
@@ -98,6 +109,9 @@ beforeEach(() => {
   routerMock.refresh.mockReset()
   deletePersonActionMock.mockReset()
   sendEmailInvitationActionMock.mockReset()
+  listPersonsForRelationActionMock.mockReset()
+  createPersonRelationActionMock.mockReset()
+  deletePersonRelationActionMock.mockReset()
 })
 
 describe('PersonProfileView', () => {
@@ -209,6 +223,121 @@ describe('PersonProfileView', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('tab', { name: personsCopy.relations.mobileTabRelations(1) }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows Nombre in details card when fullName is set and omits it when null', () => {
+    const { rerender } = render(
+      <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+        <PersonProfileView
+          initialPerson={{ ...unlinkedLupita, fullName: 'Guadalupe Ruiz' }}
+          initialTags={[tagFamilia]}
+          initialMemories={{ items: [], counts: { all: 0, me: 0, them: 0 }, nextCursor: null }}
+        />
+      </ToastProvider>,
+    )
+
+    expect(screen.getByText(personsCopy.profile.labelFullName)).toBeInTheDocument()
+    expect(screen.getByText('Guadalupe Ruiz')).toBeInTheDocument()
+
+    rerender(
+      <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+        <PersonProfileView
+          initialPerson={unlinkedLupita}
+          initialTags={[tagFamilia]}
+          initialMemories={{ items: [], counts: { all: 0, me: 0, them: 0 }, nextCursor: null }}
+        />
+      </ToastProvider>,
+    )
+
+    expect(screen.queryByText(personsCopy.profile.labelFullName)).not.toBeInTheDocument()
+  })
+
+  it('switches main column to Red de Lupita, shares state with sidebar, and expands top-5 list on +N', async () => {
+    const user = userEvent.setup()
+    const initialRelations: PersonRelationItem[] = Array.from({ length: 14 }, (_, index) => ({
+      relationId: `rel-${String(index)}`,
+      other: {
+        personId: `person-${String(index)}`,
+        nickname: `Contacto ${String(index + 1)}`,
+        avatarUrl: null,
+        hasAccount: false,
+      },
+      kind: 'friend',
+      form: 'n',
+      inverseForm: 'n',
+    }))
+    const newPerson: PersonItem = {
+      ...unlinkedLupita,
+      id: '99999999-9999-4999-8999-999999999999',
+      nickname: 'Camila',
+      displayName: 'Camila',
+      relationship: 'Prima',
+      tags: [],
+    }
+    const createdRelation: PersonRelationItem = {
+      relationId: 'rel-camila',
+      other: {
+        personId: newPerson.id,
+        nickname: 'Camila',
+        avatarUrl: null,
+        hasAccount: false,
+      },
+      kind: 'cousin',
+      form: 'f',
+      inverseForm: 'f',
+    }
+    listPersonsForRelationActionMock.mockResolvedValueOnce(
+      success({ items: [unlinkedLupita, newPerson], hasMore: false }),
+    )
+    createPersonRelationActionMock.mockResolvedValueOnce(
+      success({ status: 'created', relation: createdRelation }),
+    )
+
+    render(
+      <ProfileProvider profile={sampleProfile}>
+        <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+          <PersonProfileView
+            initialPerson={unlinkedLupita}
+            initialTags={[tagFamilia]}
+            initialMemories={{ items: [], counts: { all: 0, me: 0, them: 0 }, nextCursor: null }}
+            initialRelations={initialRelations}
+          />
+        </ToastProvider>
+      </ProfileProvider>,
+    )
+
+    expect(screen.getByText('Contacto 1')).toBeInTheDocument()
+    expect(screen.queryByText('Contacto 6')).not.toBeInTheDocument()
+
+    const networkTab = screen.getByRole('tab', {
+      name: personsCopy.relations.networkTabTitle('Lupita'),
+    })
+    await user.click(networkTab)
+
+    expect(screen.getByRole('heading', { name: /Red de Lupita/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: personsCopy.relations.graphAriaLabel('Lupita') }),
+    ).toBeInTheDocument()
+
+    const overflowButton = screen.getByRole('button', {
+      name: personsCopy.relations.graphMoreAriaLabel(2),
+    })
+    await user.click(overflowButton)
+    expect(screen.getByText('Contacto 14')).toBeInTheDocument()
+
+    const addButtons = screen.getAllByRole('button', { name: personsCopy.relations.addButton })
+    await user.click(addButtons[0]!)
+    await user.click(await screen.findByRole('button', { name: /Camila/i }))
+    await user.click(screen.getByRole('radio', { name: 'Prima' }))
+    await user.click(screen.getByRole('button', { name: personsCopy.relations.modalSave }))
+
+    expect(
+      await screen.findByRole('tab', { name: personsCopy.relations.mobileTabRelations(15) }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Camila')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: personsCopy.relations.graphMoreAriaLabel(3) }),
     ).toBeInTheDocument()
   })
 })

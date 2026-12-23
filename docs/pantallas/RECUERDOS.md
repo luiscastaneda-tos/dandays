@@ -5,7 +5,7 @@ Guía de pantallas para `features/memories/`. Antes de tocar código, lee:
 - `docs/contratos/RECUERDOS.md`: endpoints, respuestas, permisos y errores.
 - El lienzo Design, sección "Dandays nuevo · Recuerdos y ramas" (https://claude.ai/artifact/XnWLsiA3RgE2ngLdHZhCyh). Cada pantalla de este documento nombra su tablero.
 
-Estado: **Implementado completo (Bloques 1, 2 y 3)** — `/recuerdos` (ramas + línea de tiempo `?vista=tiempo`), `/recuerdos/compartidos`, `/recuerdos/compartidos/[userId]`, `/recuerdos/ramas/[folderId]`, `/recuerdos/[memoryId]` (comentarios, me gusta, visor `?foto=`, compartir ramas/recuerdos), avisos nuevos en `/avisos` y recuerdos reales dentro de `/personas/[personId]`.
+Estado: **Implementado completo (Bloques 1, 2 y 3)** — `/recuerdos` (ramas + línea de tiempo `?vista=tiempo`), `/recuerdos/compartidos`, `/recuerdos/compartidos/[userId]`, `/recuerdos/ramas/[folderId]`, `/recuerdos/[memoryId]` (comentarios, reacciones, acciones rápidas de galería, visor `?foto=`, privacidad/compartir), `/recuerdos/[memoryId]/fotos` (galería dedicada con acciones rápidas de reacción y comentario + visor `?foto=`), avisos nuevos en `/avisos` y recuerdos reales dentro de `/personas/[personId]`.
 
 ## Rutas y ubicación
 
@@ -17,7 +17,8 @@ Estado: **Implementado completo (Bloques 1, 2 y 3)** — `/recuerdos` (ramas + l
 | `/recuerdos/compartidos/[userId]` | Todo lo que me compartió una persona ("Ver todo") | Lista de `Compartidos` |
 | `/recuerdos/ramas/[folderId]` | Dentro de una rama | `Rama`, `M-Rama` |
 | `/recuerdos/[memoryId]` | Detalle del recuerdo | `Recuerdo`, `M-Recuerdo` |
-| `/recuerdos/[memoryId]?foto=<mediaId>` | Visor de foto encima del detalle | `Foto` |
+| `/recuerdos/[memoryId]/fotos` | Galería completa del recuerdo (`MemoryGalleryView`) | `Galeria-Reacciones`, `M-Galeria-Reacciones` |
+| `/recuerdos/[memoryId]?foto=<mediaId>` | Visor de foto encima del detalle (o sobre `/fotos`) | `Foto` |
 
 - El visor de foto usa `?foto=` y no una ruta propia: así se puede compartir el enlace y el botón de volver cierra el visor.
 - Las pestañas "Mis recuerdos" y "Compartidos conmigo" son **enlaces** entre `/recuerdos` y `/recuerdos/compartidos`, no estado local.
@@ -158,25 +159,21 @@ Es una ventana (`Modal`; en celular, a pantalla completa). Tiene tres estados en
   - **Quién lo ve** (solo dueño): caritas, "7 personas", "Heredado de Familia · 5 ven y comentan" y "Diego y Lupita suben fotos". "Administrar" abre Compartir.
   - **Aportaciones · 24:** quién subió qué, y "Ocupa 182 MB de tu espacio" (solo dueño).
 - **Me gusta:** se marca en pantalla de inmediato y, si el servidor falla, se revierte con un aviso emergente.
-- **Reacciones y acciones rápidas en la galería (rediseño, `Galeria-Reacciones` y `M-Galeria-Reacciones`; sin implementar).** Contrato en `docs/contratos/RECUERDOS.md` §8.1.
+- **Reacciones y acciones rápidas en la galería (`GalleryTileQuickActions` + `GalleryQuickCommentSheet`, implementado en `/recuerdos/[memoryId]` y `/recuerdos/[memoryId]/fotos`).** Contrato en `docs/contratos/RECUERDOS.md` §8.1.
   - **Barra del recuerdo:**
     - el botón «Me gusta · 15» pasa a «Reaccionar» o a tu reacción («❤️ Me encanta»);
     - al lado, los hasta 3 emojis más usados y el total. Al tocar el total se abre el diálogo «Reacciones», con pestañas «Todas 15», «👍 6», «❤️ 5»… y la lista de personas con su emoji sobre el avatar.
-  - **Selector:** una barra blanca de 5 emojis (👍 ❤️ 😂 😢 😮).
-    - En escritorio se abre al pasar el mouse un momento o al hacer clic. Al pasar por cada emoji se ve su nombre en una etiqueta oscura.
-    - Usa `role="menu"` con `menuitemradio`. Se navega con ← y → y se cierra con Esc.
-    - Tocar la reacción que ya tienes la quita.
+  - **Selector:** una barra de 5 emojis (👍 ❤️ 😂 😢 😮). Tocar la reacción que ya tienes la quita.
   - **Miniaturas en escritorio:**
-    - si la foto tiene actividad, una **píldora siempre visible** abajo a la izquierda: «❤️👍 12 · 💬 3»;
-    - al pasar el mouse **o con foco de teclado**, un degradado abajo con un botón redondo de reacción (🙂 o tu emoji, con anillo) y «💬 2». El resto de la miniatura sigue abriendo el visor;
-    - el botón de reacción abre el selector **encima** de la miniatura;
-    - «💬» abre un popover: «Comentarios de esta foto · 2», los últimos 2, el campo «Comenta esta foto…» y «Abrir foto», que abre el visor.
+    - si la foto tiene actividad, una **píldora siempre visible** abajo a la izquierda con los top 3 emojis + conteo de reacciones y «💬 N»;
+    - al pasar el mouse **o con foco de teclado**, la píldora de resumen se oculta y aparece la barra rápida con los 5 emojis de reacción y el botón de comentario rápido («💬» + conteo). El resto de la miniatura sigue abriendo el visor;
+    - el botón de comentario abre el diálogo `GalleryQuickCommentSheet` (`mode: 'desktop'`): miniatura, quién la subió, conteo, «Abrir foto» (lleva al visor), los últimos 2 comentarios y el campo para comentar.
   - **Miniaturas en celular:** **nada encima de la foto.**
-    - Debajo de cada miniatura va una píldora: «❤️😂 4 · 💬 2», o una píldora punteada 🙂💬 si no tiene actividad.
-    - Al tocarla se abre una hoja inferior con la miniatura, «Foto 2 de 24 · La subió Diego», «Ver en grande», el selector grande, «Tu reacción: ❤️ Me encanta · tócala otra vez para quitarla», los comentarios de esa foto y el campo para comentar.
-    - Tocar la foto la abre en grande, como hoy.
-    - No se usa mantener presionado, porque choca con el menú del sistema para guardar la imagen.
-  - Las reacciones se marcan en pantalla de inmediato y se revierten con un aviso emergente si el servidor falla. El comentario rápido aparece en la lista sin esperar al servidor, igual que en el detalle.
+    - Debajo de cada miniatura va una píldora: resumen de reacciones/comentarios o ícono de corazón + comentario si no tiene actividad;
+    - al tocarla se abre `GalleryQuickCommentSheet` (`mode: 'mobile'`) con la miniatura, quién la subió, «Ver en grande», los 5 botones de reacción con sus conteos, los últimos 2 comentarios y el campo para comentar;
+    - tocar la foto la abre en grande, sin usar mantener presionado.
+  - **En `/recuerdos/[memoryId]/fotos` (`MemoryGalleryView`):** usa `GalleryTileQuickActions` y `GalleryQuickCommentSheet` igual que el detalle; al activar el modo de selección múltiple (`Seleccionar`) las acciones rápidas de la miniatura se ocultan para evitar conflictos al marcar archivos.
+  - Las reacciones son optimistas (se revierten con toast si el servidor falla) y los comentarios rápidos actualizan de inmediato el conteo en la miniatura.
 - **404:** "Este recuerdo ya no está disponible".
 
 ## 6. Subir archivos · tercer panel de `Recuerdo-Nuevo`

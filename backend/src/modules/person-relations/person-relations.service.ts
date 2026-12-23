@@ -31,7 +31,7 @@ function resolveAvatarPath(person: StoredRelationPerson): string | null {
 }
 
 function resolveDisplayName(person: StoredRelationPerson): string {
-  return person.nickname ?? person.linkedUser?.displayName ?? ''
+  return person.nickname ?? person.fullName ?? person.linkedUser?.displayName ?? ''
 }
 
 function resolvePerspective(viewerPersonId: string, relation: StoredPersonRelation): Perspective {

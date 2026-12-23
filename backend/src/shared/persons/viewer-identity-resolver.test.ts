@@ -9,10 +9,11 @@ describe('viewer identity overrides', () => {
     expect(applyViewerAvatarOnly(publicUser, undefined)).toEqual(publicUser)
   })
 
-  it('prefers custom nickname and custom avatar when provided, falling back field by field', () => {
+  it('prefers custom nickname, then fullName, then public displayName, and falls back field by field', () => {
     expect(
       applyViewerOverride(publicUser, {
         nickname: 'Ana de la prepa',
+        fullName: 'Ana Sofía Ruiz',
         avatarPath: 'persons/acc-1/custom.webp',
       }),
     ).toEqual({
@@ -23,6 +24,7 @@ describe('viewer identity overrides', () => {
     expect(
       applyViewerOverride(publicUser, {
         nickname: 'Ana de la prepa',
+        fullName: null,
         avatarPath: null,
       }),
     ).toEqual({
@@ -33,6 +35,18 @@ describe('viewer identity overrides', () => {
     expect(
       applyViewerOverride(publicUser, {
         nickname: null,
+        fullName: 'Ana Sofía Ruiz',
+        avatarPath: null,
+      }),
+    ).toEqual({
+      displayName: 'Ana Sofía Ruiz',
+      avatarPath: 'users/u-1/public.webp',
+    })
+
+    expect(
+      applyViewerOverride(publicUser, {
+        nickname: null,
+        fullName: null,
         avatarPath: 'persons/acc-1/custom.webp',
       }),
     ).toEqual({
@@ -45,6 +59,7 @@ describe('viewer identity overrides', () => {
     expect(
       applyViewerAvatarOnly(publicUser, {
         nickname: 'Mamá',
+        fullName: 'María Ruiz',
         avatarPath: 'persons/acc-1/mama.webp',
       }),
     ).toEqual({

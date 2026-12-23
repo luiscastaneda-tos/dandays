@@ -198,6 +198,7 @@ describe('PersonRelationsService', () => {
 
     repository.seedPerson(ACCOUNT_A, {
       id: PATY_ID,
+      fullName: null,
       nickname: 'Paty',
       avatarPath: 'persons/acc-a/paty.jpg',
       linkedUserId: null,
@@ -205,6 +206,7 @@ describe('PersonRelationsService', () => {
     })
     repository.seedPerson(ACCOUNT_A, {
       id: ARMANDO_ID,
+      fullName: null,
       nickname: null,
       avatarPath: null,
       linkedUserId: 'user-armando',
@@ -215,6 +217,7 @@ describe('PersonRelationsService', () => {
     })
     repository.seedPerson(ACCOUNT_A, {
       id: TOBY_ID,
+      fullName: null,
       nickname: 'Toby',
       avatarPath: null,
       linkedUserId: null,
@@ -222,6 +225,7 @@ describe('PersonRelationsService', () => {
     })
     repository.seedPerson(ACCOUNT_A, {
       id: ROCIO_ID,
+      fullName: null,
       nickname: 'Rocío',
       avatarPath: 'persons/acc-a/rocio-custom.webp',
       linkedUserId: 'user-rocio',
@@ -232,6 +236,7 @@ describe('PersonRelationsService', () => {
     })
     repository.seedPerson(ACCOUNT_A, {
       id: CARLOS_ID,
+      fullName: null,
       nickname: 'Carlos',
       avatarPath: null,
       linkedUserId: null,
@@ -239,6 +244,7 @@ describe('PersonRelationsService', () => {
     })
     repository.seedPerson(ACCOUNT_B, {
       id: FOREIGN_PERSON_ID,
+      fullName: null,
       nickname: 'Ajena',
       avatarPath: null,
       linkedUserId: null,

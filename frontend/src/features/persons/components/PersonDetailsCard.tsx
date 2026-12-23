@@ -71,6 +71,12 @@ export function PersonDetailsCard({
       ) : null}
 
       <dl className="m-0 flex flex-col gap-3 text-sm">
+        {person.fullName !== null ? (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted">{profile.labelFullName}</dt>
+            <dd className="m-0 text-right font-medium text-ink">{person.fullName}</dd>
+          </div>
+        ) : null}
         <div className="flex items-baseline justify-between gap-4">
           <dt className="text-muted">{profile.labelNickname}</dt>
           <dd className="m-0 text-right font-medium text-ink">

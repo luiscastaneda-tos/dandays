@@ -69,7 +69,8 @@ export function PersonFormModal({
   const isEdit = editedPerson !== undefined
   const isShort = variant === 'short'
   const showTabs = !isEdit && !isShort
-  const displayFallback = linkedUser !== null ? linkedUser.displayName : state.nickname
+  const displayFallback =
+    state.nickname.trim() || state.fullName.trim() || linkedUser?.displayName || ''
   const initialAvatarSrc = state.clearCustomAvatar
     ? (linkedUser?.avatarUrl ?? null)
     : (editedPerson?.avatarUrl ?? null)
@@ -171,12 +172,23 @@ export function PersonFormModal({
                 />
 
                 <TextField
+                  id="person-full-name"
+                  name="fullName"
+                  label={form.fullName}
+                  placeholder={form.fullNamePlaceholder}
+                  maxLength={80}
+                  value={state.fullName}
+                  onChange={(event) => setField('fullName', event.target.value)}
+                  hint={linkedUser !== null ? form.fullNameHintLinked : form.fullNameHintUnlinked}
+                  error={state.fieldErrors.fullName?.[0]}
+                />
+
+                <TextField
                   id="person-nickname"
                   name="nickname"
-                  label={linkedUser !== null ? form.nickname : `${form.nickname} *`}
+                  label={form.nickname}
                   placeholder={form.nicknamePlaceholder}
                   maxLength={50}
-                  required={linkedUser === null}
                   value={state.nickname}
                   onChange={(event) => setField('nickname', event.target.value)}
                   hint={

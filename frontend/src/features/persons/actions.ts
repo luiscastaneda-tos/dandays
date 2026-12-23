@@ -75,7 +75,8 @@ export async function listPersonsPageAction(input: {
 }
 
 export async function createPersonAction(input: {
-  nickname: string
+  fullName?: string
+  nickname?: string
   relationship: string
   birthday: string
   lifeStatus: PersonLifeStatus
@@ -106,6 +107,7 @@ export async function createPersonAction(input: {
 export async function updatePersonAction(
   personId: string,
   input: {
+    fullName?: string
     nickname?: string
     relationship?: string
     birthday?: string

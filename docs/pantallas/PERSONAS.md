@@ -27,14 +27,15 @@ Toda la lógica de Personas y Etiquetas vive en `features/persons/` (`actions.ts
 ## 1. Cuadrícula de personas (`/personas`) — implementado
 
 - **Filtros en la URL:** `?q=`, `?tag=<tagId>` y `?cuenta=con-cuenta|sin-cuenta` (leídos por `readPersonsFilters` en `features/persons/schemas.ts`).
-- **Componentes actuales:** `PersonsView`, `PersonsFiltersBar`, `PersonCard` (muestra hasta 3 etiquetas + `+N`), `PersonsGridStates` (`PersonsLoadingSkeleton` en `<Suspense>`, vacío, sin resultados y error), `ManageTagsModal` (`useManageTags` + `manageTags.reducer.ts`) y `PersonFormModal` (`usePersonForm` + `personForm.reducer.ts`).
+- **Componentes actuales:** `PersonsView`, `PersonsFiltersBar`, `PersonCard` (muestra hasta 3 etiquetas + `+N`), `PersonsGridStates` (`PersonsLoadingSkeleton` en `<Suspense>`, vacío, sin resultados y error), `ManageTagsModal` (`useManageTags` + `manageTags.reducer.ts`) y `PersonFormModal` (`usePersonForm` + `personForm.reducer.ts`, en variantes `short` y `full`).
+- **`Agregar persona` / `Editar persona` (`PersonFormModal`):** tanto la variante `short` (modal rápido desde Recuerdos) como la `full` muestran los campos `Nombre` (`fullName`, máx. 80) y `Apodo` (`nickname`, máx. 50); mientras no esté vinculada se exige al menos uno de los dos.
 - **Pendiente en cuadrícula:** mostrar el badge «Solicitud enviada» en `PersonCard` cuando exista `pendingLink`.
 
 ## 2. Perfil de persona (`/personas/[personId]`) — implementado base
 
-> **Relaciones (diseñado, sin implementar):** tarjeta «Relaciones de ‹persona›» en la columna derecha, con vistas Lista y Red, y pestaña «Relaciones» en celular. Ver `docs/pantallas/RELACIONES_PERSONAS.md`.
+> **Relaciones (implementado):** pestaña «Red de ‹persona›» en la columna principal de escritorio, tarjeta «Relaciones de ‹persona›» en Lista (top 5 + «Ver más») en la columna derecha, y pestaña «Relaciones» en celular. Ver `docs/pantallas/RELACIONES_PERSONAS.md`.
 
-- **Componentes actuales:** `PersonProfileView`, `PersonDetailsCard` (columna derecha de 320 px), `PersonMemoriesSection` (estado vacío) y `PersonNotFoundState` (404).
+- **Componentes actuales:** `PersonProfileView`, `PersonDetailsCard` (columna derecha de 320 px; en «Datos de …» muestra `Nombre`, `Apodo`, parentesco, cumpleaños, estado, teléfono, correo, etiquetas y fecha de alta), `PersonMemoriesSection` (estado vacío) y `PersonNotFoundState` (404).
 - **Pendiente en perfil:**
   - Bloque de vinculación pendiente: «Solicitud enviada a @usuario» con botón **«Cancelar solicitud»** (`DELETE /persons/:personId/link-request`).
   - Conectar los botones «Vincular con su usuario» e «Invitar por correo» (hoy marcados «Próximamente»).

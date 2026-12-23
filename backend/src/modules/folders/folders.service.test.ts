@@ -133,7 +133,9 @@ describe('FoldersService', () => {
     const identityResolver: ViewerIdentityResolver = {
       findOverridesByAccount: vi
         .fn()
-        .mockResolvedValue(new Map([['owner-1', { nickname: 'Dieguito', avatarPath: null }]])),
+        .mockResolvedValue(
+          new Map([['owner-1', { nickname: 'Dieguito', fullName: null, avatarPath: null }]]),
+        ),
       findOverridesByUser: vi.fn().mockResolvedValue(new Map()),
     }
     const service = new FoldersService(

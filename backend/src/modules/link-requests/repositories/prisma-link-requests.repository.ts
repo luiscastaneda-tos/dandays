@@ -252,7 +252,7 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
           select: { id: true, displayName: true, username: true, avatarPath: true },
         },
         person: {
-          select: { relationship: true, nickname: true },
+          select: { relationship: true, fullName: true, nickname: true },
         },
       },
     })
@@ -266,7 +266,12 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
       }),
       this.prisma.person.findFirst({
         where: { accountId, linkedUserId: request.fromUserId },
-        select: { id: true, nickname: true, linkedUser: { select: { displayName: true } } },
+        select: {
+          id: true,
+          fullName: true,
+          nickname: true,
+          linkedUser: { select: { displayName: true } },
+        },
       }),
       this.prisma.person.findMany({
         where: { accountId, linkedUserId: null },
@@ -274,6 +279,7 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
         take: 100,
         select: {
           id: true,
+          fullName: true,
           nickname: true,
           relationship: true,
           avatarPath: true,
@@ -289,18 +295,25 @@ export class PrismaLinkRequestsRepository implements LinkRequestsRepository {
         username: request.fromUser.username,
         avatarPath: request.fromUser.avatarPath,
       },
-      senderPerson: request.person,
+      senderPerson: {
+        relationship: request.person.relationship,
+        nickname: request.person.nickname ?? request.person.fullName,
+      },
       recipientDisplayName: recipient?.displayName ?? null,
       alreadyLinkedPerson:
         alreadyLinked === null
           ? null
           : {
               personId: alreadyLinked.id,
-              displayName: alreadyLinked.nickname ?? alreadyLinked.linkedUser?.displayName ?? '',
+              displayName:
+                alreadyLinked.nickname ??
+                alreadyLinked.fullName ??
+                alreadyLinked.linkedUser?.displayName ??
+                '',
             },
       unlinkedCandidates: unlinkedRows.map((row) => ({
         personId: row.id,
-        displayName: row.nickname ?? '',
+        displayName: row.nickname ?? row.fullName ?? '',
         relationship: row.relationship,
         avatarPath: row.avatarPath,
       })),

@@ -59,6 +59,7 @@ const tagFamilia: TagItem = {
 
 const personDiego: PersonItem = {
   id: '11111111-1111-4111-8111-111111111111',
+  fullName: null,
   nickname: 'Diego',
   relationship: 'Hermano',
   birthday: '1998-04-18',
@@ -82,6 +83,7 @@ const personDiego: PersonItem = {
 
 const personFirulais: PersonItem = {
   id: '22222222-2222-4222-8222-222222222222',
+  fullName: null,
   nickname: 'Firulais',
   relationship: 'Mascota',
   birthday: null,
@@ -114,6 +116,7 @@ const sampleProfile: CurrentProfile = {
 
 const personPending: PersonItem = {
   id: '44444444-4444-4444-8444-444444444444',
+  fullName: null,
   nickname: 'Sofía',
   relationship: 'Prima',
   birthday: null,

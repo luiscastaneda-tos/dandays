@@ -86,7 +86,7 @@ export class PrismaEmailInvitationsRepository implements EmailInvitationsReposit
         select: {
           id: true,
           createdAt: true,
-          person: { select: { id: true, nickname: true } },
+          person: { select: { id: true, fullName: true, nickname: true } },
           toUser: { select: { id: true, displayName: true, username: true, avatarPath: true } },
         },
       }),
@@ -105,7 +105,7 @@ export class PrismaEmailInvitationsRepository implements EmailInvitationsReposit
           toEmailHint: true,
           toEmailHash: true,
           createdAt: true,
-          person: { select: { id: true, nickname: true, email: true } },
+          person: { select: { id: true, fullName: true, nickname: true, email: true } },
         },
       }),
       this.prisma.emailInvitation.findMany({
@@ -125,7 +125,10 @@ export class PrismaEmailInvitationsRepository implements EmailInvitationsReposit
     return {
       linkRequests: linkRequests.map((item) => ({
         id: item.id,
-        person: item.person,
+        person: {
+          id: item.person.id,
+          nickname: item.person.nickname ?? item.person.fullName,
+        },
         toUser: {
           userId: item.toUser.id,
           displayName: item.toUser.displayName,
@@ -139,7 +142,14 @@ export class PrismaEmailInvitationsRepository implements EmailInvitationsReposit
         toEmailHint: item.toEmailHint,
         toEmailHash: item.toEmailHash,
         createdAt: item.createdAt,
-        person: item.person,
+        person:
+          item.person === null
+            ? null
+            : {
+                id: item.person.id,
+                nickname: item.person.nickname ?? item.person.fullName,
+                email: item.person.email,
+              },
       })),
       recentAccountInvitations,
       nextCursor,

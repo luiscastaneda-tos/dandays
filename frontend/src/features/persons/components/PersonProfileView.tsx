@@ -1,18 +1,13 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useCallback, useReducer, type ChangeEvent } from 'react'
-import { Avatar } from '@/components/atoms/Avatar'
-import { avatarToneFor } from '@/components/atoms/avatar-tone'
+import { useReducer, type ChangeEvent } from 'react'
 import { Button } from '@/components/atoms/Button'
 import { Chip } from '@/components/atoms/Chip'
-import { ArrowLeftIcon, CakeIcon, PencilIcon, PlusIcon } from '@/components/atoms/icons'
-import { ActionLink, ButtonLink } from '@/components/atoms/Link'
-import { Spinner } from '@/components/atoms/Spinner'
+import { ArrowLeftIcon, PencilIcon } from '@/components/atoms/icons'
+import { ActionLink } from '@/components/atoms/Link'
 import { appCopy } from '@/lib/app-copy'
-import { avatarContentTypes, uploadPreparedAvatar } from '@/lib/avatar-upload'
-import { formatBirthdayShort } from '@/lib/format-date'
-import { initialsOf } from '@/lib/initials'
+import { uploadPreparedAvatar } from '@/lib/avatar-upload'
 import { routes } from '@/lib/routes'
 import { requestPersonAvatarUploadAction, updatePersonAction } from '@/features/persons/actions'
 import { InviteByEmailModal } from '@/features/persons/components/InviteByEmailModal'
@@ -20,12 +15,16 @@ import { LinkPersonModal } from '@/features/persons/components/LinkPersonModal'
 import { PersonDetailsCard } from '@/features/persons/components/PersonDetailsCard'
 import { PersonFormModal } from '@/features/persons/components/PersonFormModal'
 import { PersonMemoriesSection } from '@/features/persons/components/PersonMemoriesSection'
+import { PersonProfileHero } from '@/features/persons/components/PersonProfileHero'
 import { PersonRelationsCard } from '@/features/persons/components/PersonRelationsCard'
+import { PersonRelationsGraphPanel } from '@/features/persons/components/PersonRelationsGraphPanel'
+import { PersonRelationsModals } from '@/features/persons/components/PersonRelationsModals'
 import { personsCopy } from '@/features/persons/copy'
 import {
   createInitialPersonProfileState,
   personProfileReducer,
 } from '@/features/persons/hooks/personProfile.reducer'
+import { usePersonRelations } from '@/features/persons/hooks/usePersonRelations'
 import { cancelLinkRequestAction } from '@/features/persons/link-actions'
 import { personAvatarUploadMessages } from '@/features/persons/schemas'
 import type {
@@ -58,16 +57,16 @@ export function PersonProfileView({
   const { profile, toasts, relations: relationsCopy } = personsCopy
   const [state, dispatch] = useReducer(
     personProfileReducer,
-    initialRelations.length,
+    undefined,
     createInitialPersonProfileState,
   )
+  const relations = usePersonRelations({
+    personId: initialPerson.id,
+    initialRelations,
+    initialError: initialRelationsError,
+  })
 
   const person = initialPerson
-  const birthdayShort = formatBirthdayShort(person.birthday)
-
-  const handleRelationsCountChange = useCallback((count: number) => {
-    dispatch({ type: 'set_relations_count', count })
-  }, [])
 
   async function handleQuickPhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -139,84 +138,12 @@ export function PersonProfileView({
         </Button>
       </div>
 
-      <section className="flex flex-col items-center gap-5 rounded-card border border-line-soft bg-surface p-6 text-center md:flex-row md:items-center md:justify-between md:p-7 md:text-left">
-        <div className="flex flex-col items-center gap-4 md:flex-row md:gap-5">
-          <div className="relative">
-            <Avatar
-              src={person.avatarUrl}
-              alt={person.displayName}
-              initials={initialsOf(person.displayName)}
-              size="lg"
-              tone={avatarToneFor(person.id)}
-            />
-            <input
-              id="person-quick-photo"
-              type="file"
-              accept={avatarContentTypes.join(',')}
-              disabled={state.uploadingPhoto}
-              onChange={(event) => void handleQuickPhotoChange(event)}
-              className="peer sr-only"
-            />
-            <label
-              htmlFor="person-quick-photo"
-              aria-label={profile.changePhoto}
-              title={profile.changePhoto}
-              className={`absolute right-0 bottom-0 inline-flex size-8 items-center justify-center rounded-full border-2 border-surface bg-primary text-on-primary shadow-sm transition-colors hover:bg-primary-hover peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
-                state.uploadingPhoto ? 'pointer-events-none opacity-70' : 'cursor-pointer'
-              }`}
-            >
-              {state.uploadingPhoto ? <Spinner size={14} /> : <PencilIcon size={14} />}
-            </label>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <h1 className="m-0 font-serif text-[30px] leading-[1.1] font-medium tracking-[-0.02em] text-ink md:text-[36px]">
-              {person.displayName}
-            </h1>
-            {person.relationship !== null || birthdayShort !== null ? (
-              <p className="m-0 flex flex-wrap items-center justify-center gap-2 text-sm text-muted md:justify-start">
-                {person.relationship !== null ? <span>{person.relationship}</span> : null}
-                {person.relationship !== null && birthdayShort !== null ? (
-                  <span aria-hidden="true">·</span>
-                ) : null}
-                {birthdayShort !== null ? (
-                  <span className="inline-flex items-center gap-1">
-                    <CakeIcon />
-                    {birthdayShort}
-                  </span>
-                ) : null}
-              </p>
-            ) : null}
-            {person.tags.length > 0 ? (
-              <div className="mt-1 flex flex-wrap justify-center gap-1.5 md:justify-start">
-                {person.tags.map((tag) => (
-                  <span
-                    key={tag.id}
-                    className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink-soft"
-                  >
-                    {tag.name}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="hidden flex-wrap items-center gap-2.5 md:flex">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => dispatch({ type: 'set_modal', modal: 'edit' })}
-          >
-            <PencilIcon size={15} />
-            {profile.edit}
-          </Button>
-          <ButtonLink href={routes.memories} size="sm">
-            <PlusIcon size={16} />
-            {profile.newMemoryWith(person.displayName)}
-          </ButtonLink>
-        </div>
-      </section>
+      <PersonProfileHero
+        person={person}
+        uploadingPhoto={state.uploadingPhoto}
+        onQuickPhotoChange={(event) => void handleQuickPhotoChange(event)}
+        onEdit={() => dispatch({ type: 'set_modal', modal: 'edit' })}
+      />
 
       <div
         role="tablist"
@@ -254,18 +181,67 @@ export function PersonProfileView({
           onClick={() => dispatch({ type: 'set_mobile_tab', tab: 'relations' })}
           className="justify-center"
         >
-          {relationsCopy.mobileTabRelations(state.relationsCount)}
+          {relationsCopy.mobileTabRelations(relations.items.length)}
         </Chip>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className={state.mobileTab === 'memories' ? 'block' : 'hidden lg:block'}>
-          <PersonMemoriesSection
-            personId={person.id}
-            displayName={person.displayName}
-            hasLinkedAccount={person.linkedUser !== null}
-            initialMemories={initialMemories}
-          />
+        <div
+          className={
+            state.mobileTab === 'memories' ? 'flex flex-col gap-4' : 'hidden flex-col gap-4 lg:flex'
+          }
+        >
+          <div
+            role="tablist"
+            aria-label={relationsCopy.mainSectionTabsLabel(person.displayName)}
+            className="hidden self-start rounded-full border border-line-soft bg-surface p-1 lg:inline-flex lg:items-center lg:gap-1"
+          >
+            <Chip
+              role="tab"
+              variant="subtle"
+              size="sm"
+              selected={state.desktopTab === 'memories'}
+              aria-selected={state.desktopTab === 'memories'}
+              onClick={() => dispatch({ type: 'set_desktop_tab', tab: 'memories' })}
+            >
+              {profile.memoriesTitle(person.displayName)}
+            </Chip>
+            <Chip
+              role="tab"
+              variant="subtle"
+              size="sm"
+              selected={state.desktopTab === 'network'}
+              aria-selected={state.desktopTab === 'network'}
+              onClick={() => dispatch({ type: 'set_desktop_tab', tab: 'network' })}
+            >
+              {relationsCopy.networkTabTitle(person.displayName)}
+            </Chip>
+          </div>
+
+          <div className={state.desktopTab === 'memories' ? 'block' : 'block lg:hidden'}>
+            <PersonMemoriesSection
+              personId={person.id}
+              displayName={person.displayName}
+              hasLinkedAccount={person.linkedUser !== null}
+              initialMemories={initialMemories}
+            />
+          </div>
+
+          {state.desktopTab === 'network' ? (
+            <div className="hidden lg:block">
+              <PersonRelationsGraphPanel
+                personId={person.id}
+                personName={person.displayName}
+                personAvatarUrl={person.avatarUrl}
+                items={relations.items}
+                error={relations.error}
+                pending={relations.pending}
+                onRetry={() => void relations.handleRetry()}
+                onOpenAdd={relations.openAdd}
+                onExpandList={() => relations.setListExpanded(true)}
+              />
+            </div>
+          ) : null}
         </div>
 
         <div
@@ -289,10 +265,7 @@ export function PersonProfileView({
               personId={person.id}
               personName={person.displayName}
               personAvatarUrl={person.avatarUrl}
-              initialRelations={initialRelations}
-              initialError={initialRelationsError}
-              tags={initialTags}
-              onCountChange={handleRelationsCountChange}
+              relations={relations}
             />
           </div>
         </div>
@@ -330,6 +303,14 @@ export function PersonProfileView({
           onClose={() => dispatch({ type: 'set_modal', modal: 'none' })}
         />
       ) : null}
+
+      <PersonRelationsModals
+        personId={person.id}
+        personName={person.displayName}
+        personAvatarUrl={person.avatarUrl}
+        tags={initialTags}
+        relations={relations}
+      />
     </div>
   )
 }

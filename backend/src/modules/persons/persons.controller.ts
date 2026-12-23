@@ -14,7 +14,8 @@ import type {
 } from './persons.service'
 
 export interface CreatePersonBody {
-  readonly nickname: string
+  readonly fullName?: string | null | undefined
+  readonly nickname?: string | null | undefined
   readonly relationship?: string | null | undefined
   readonly birthday?: string | null | undefined
   readonly lifeStatus?: PersonLifeStatus | undefined
@@ -47,7 +48,8 @@ export class PersonsController {
 
   create = (accountId: string, body: CreatePersonBody): Promise<Person> =>
     this.service.create(accountId, {
-      nickname: body.nickname,
+      fullName: body.fullName ?? null,
+      nickname: body.nickname ?? null,
       relationship: body.relationship ?? null,
       birthday: body.birthday ?? null,
       lifeStatus: body.lifeStatus ?? 'unknown',

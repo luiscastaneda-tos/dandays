@@ -27,6 +27,7 @@ interface FolderNodeRow {
 
 interface GrantPersonDetail {
   readonly id: string
+  readonly fullName: string | null
   readonly nickname: string | null
   readonly avatarPath: string | null
   readonly linkedUserId: string | null
@@ -49,6 +50,7 @@ interface GrantRow {
 
 const GRANT_PERSON_SELECT = {
   id: true,
+  fullName: true,
   nickname: true,
   avatarPath: true,
   linkedUserId: true,
@@ -76,7 +78,8 @@ function toStoredTarget(row: GrantRow): StoredGrantTarget | null {
     return {
       type: 'person',
       id: row.person.id,
-      displayName: row.person.nickname ?? row.person.linkedUser?.displayName ?? '',
+      displayName:
+        row.person.nickname ?? row.person.fullName ?? row.person.linkedUser?.displayName ?? '',
       avatarPath: row.person.avatarPath ?? row.person.linkedUser?.avatarPath ?? null,
       linked: row.person.linkedUserId !== null,
     }
@@ -98,7 +101,7 @@ function toInheritedPreviewPerson(person: GrantPersonDetail): StoredInheritedPre
   return {
     type: 'person',
     id: person.id,
-    displayName: person.nickname ?? person.linkedUser?.displayName ?? '',
+    displayName: person.nickname ?? person.fullName ?? person.linkedUser?.displayName ?? '',
     avatarPath: person.avatarPath ?? person.linkedUser?.avatarPath ?? null,
     linked: person.linkedUserId !== null,
   }

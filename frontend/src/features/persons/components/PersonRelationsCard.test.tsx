@@ -55,6 +55,8 @@ vi.mock('@/features/persons/tag-actions', () => ({
 }))
 
 import { PersonRelationsCard } from '@/features/persons/components/PersonRelationsCard'
+import { PersonRelationsModals } from '@/features/persons/components/PersonRelationsModals'
+import { usePersonRelations } from '@/features/persons/hooks/usePersonRelations'
 
 const PATY_ID = '11111111-1111-4111-8111-111111111111'
 const ARMANDO_ID = '22222222-2222-4222-8222-222222222222'
@@ -64,9 +66,11 @@ function makePerson(
   id: string,
   displayName: string,
   relationship: string | null = null,
+  fullName: string | null = null,
 ): PersonItem {
   return {
     id,
+    fullName,
     nickname: displayName,
     relationship,
     birthday: null,
@@ -125,15 +129,47 @@ function makeRelations(count: number): PersonRelationItem[] {
   }))
 }
 
-function renderCard(props: { initialRelations?: PersonRelationItem[]; initialError?: boolean }) {
-  return render(
-    <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+function PersonRelationsCardHarness(props: {
+  initialRelations?: PersonRelationItem[]
+  initialError?: boolean
+  allPersons?: PersonItem[]
+}) {
+  const relations = usePersonRelations({
+    personId: PATY_ID,
+    initialRelations: props.initialRelations ?? [],
+    initialError: props.initialError,
+  })
+
+  return (
+    <>
       <PersonRelationsCard
         personId={PATY_ID}
         personName="Paty"
         personAvatarUrl={null}
-        initialRelations={props.initialRelations ?? []}
+        relations={relations}
+      />
+      <PersonRelationsModals
+        personId={PATY_ID}
+        personName="Paty"
+        personAvatarUrl={null}
+        allPersons={props.allPersons}
+        relations={relations}
+      />
+    </>
+  )
+}
+
+function renderCard(props: {
+  initialRelations?: PersonRelationItem[]
+  initialError?: boolean
+  allPersons?: PersonItem[]
+}) {
+  return render(
+    <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+      <PersonRelationsCardHarness
+        initialRelations={props.initialRelations}
         initialError={props.initialError}
+        allPersons={props.allPersons}
       />
     </ToastProvider>,
   )
@@ -161,12 +197,24 @@ describe('PersonRelationsCard', () => {
     ).toBeInTheDocument()
   })
 
-  it('toggles between Lista and Red views and switches back on +N click when > 7 relations', async () => {
+  it('shows only first 5 relations initially with Ver más/Ver menos and toggles Lista/Red +N', async () => {
     const user = userEvent.setup()
     renderCard({ initialRelations: makeRelations(9) })
 
     expect(screen.getByText('Persona 1')).toBeInTheDocument()
+    expect(screen.getByText('Persona 5')).toBeInTheDocument()
+    expect(screen.queryByText('Persona 6')).not.toBeInTheDocument()
+    expect(screen.queryByText('Persona 9')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: personsCopy.relations.showMoreList(4) }))
+
     expect(screen.getByText('Persona 9')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: personsCopy.relations.showLessList }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: personsCopy.relations.showLessList }))
+    expect(screen.queryByText('Persona 9')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: personsCopy.relations.viewGraph }))
 
@@ -179,7 +227,35 @@ describe('PersonRelationsCard', () => {
     expect(moreButton).toBeInTheDocument()
 
     await user.click(moreButton)
-    expect(screen.getByText('Persona 9')).toBeInTheDocument()
+    expect(screen.getByText('Persona 5')).toBeInTheDocument()
+  })
+
+  it('preserves group headers when slicing the first 5 relations across groups', async () => {
+    const user = userEvent.setup()
+    const familyItems: PersonRelationItem[] = Array.from({ length: 3 }, (_, index) => ({
+      relationId: `fam-${String(index)}`,
+      other: {
+        personId: `fam-person-${String(index)}`,
+        nickname: `Familiar ${String(index + 1)}`,
+        avatarUrl: null,
+        hasAccount: false,
+      },
+      kind: 'sibling',
+      form: 'n',
+      inverseForm: 'n',
+    }))
+    const friendItems = makeRelations(4)
+
+    renderCard({ initialRelations: [...familyItems, ...friendItems] })
+
+    expect(screen.getByText('Familia')).toBeInTheDocument()
+    expect(screen.getByText('Amistades')).toBeInTheDocument()
+    expect(screen.getByText('Familiar 3')).toBeInTheDocument()
+    expect(screen.getByText('Persona 2')).toBeInTheDocument()
+    expect(screen.queryByText('Persona 3')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: personsCopy.relations.showMoreList(2) }))
+    expect(screen.getByText('Persona 4')).toBeInTheDocument()
   })
 
   it('adds a relation with live inverse preview and saves it', async () => {

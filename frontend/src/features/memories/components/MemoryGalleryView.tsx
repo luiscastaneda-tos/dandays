@@ -14,6 +14,8 @@ import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { formatAddedDate, formatCalendarDateShort } from '@/lib/format-date'
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
+import { GalleryQuickCommentSheet } from '@/features/memories/components/GalleryQuickCommentSheet'
+import { GalleryTileQuickActions } from '@/features/memories/components/GalleryTileQuickActions'
 import { MediaLightbox } from '@/features/memories/components/MediaLightbox'
 import { MediaTileContent } from '@/features/memories/components/MediaTileContent'
 import { MediaUploadModal } from '@/features/memories/components/MediaUploadModal'
@@ -50,7 +52,7 @@ export function MemoryGalleryView({ memory, initialMedia, activePhotoId }: Memor
     initial: initialMedia,
     onMutated: () => router.refresh(),
   })
-  const { items, filter, grouping, selecting, selectedIds, busy } = galleryState
+  const { items, filter, grouping, selecting, selectedIds, busy, quickCommentTarget } = galleryState
 
   const isOwner = memory.viewer.role === 'owner'
   const galleryUrl = routes.memoryPhotos(memory.id)
@@ -86,38 +88,55 @@ export function MemoryGalleryView({ memory, initialMedia, activePhotoId }: Memor
   function renderTile(item: MediaItem) {
     const position = positionById.get(item.id) ?? 0
     const isSelected = selectedIds.includes(item.id)
+    const tileButton = (
+      <UnstyledButton
+        aria-label={
+          selecting ? gallery.selectItem(position) : gallery.openItem(position, ordered.length)
+        }
+        aria-pressed={selecting ? isSelected : undefined}
+        onClick={() => (selecting ? galleryState.toggleSelected(item.id) : openLightbox(item.id))}
+        className={`relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-canvas transition-shadow ${
+          isSelected ? 'ring-3 ring-primary ring-offset-2 ring-offset-canvas' : ''
+        }`}
+      >
+        <MediaTileContent item={item} />
+        {item.isCover ? (
+          <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ink">
+            <StarIcon size={11} />
+            {memoriesCopy.memoryDetail.coverBadge}
+          </span>
+        ) : null}
+        {selecting ? (
+          <span
+            aria-hidden="true"
+            className={`absolute top-2 right-2 flex size-6 items-center justify-center rounded-full border-2 ${
+              isSelected
+                ? 'border-primary bg-primary text-on-primary'
+                : 'border-on-primary bg-ink/25 text-transparent'
+            }`}
+          >
+            <CheckIcon size={14} />
+          </span>
+        ) : null}
+      </UnstyledButton>
+    )
+
     return (
       <li key={item.id}>
-        <UnstyledButton
-          aria-label={
-            selecting ? gallery.selectItem(position) : gallery.openItem(position, ordered.length)
-          }
-          aria-pressed={selecting ? isSelected : undefined}
-          onClick={() => (selecting ? galleryState.toggleSelected(item.id) : openLightbox(item.id))}
-          className={`relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-canvas transition-shadow ${
-            isSelected ? 'ring-3 ring-primary ring-offset-2 ring-offset-canvas' : ''
-          }`}
-        >
-          <MediaTileContent item={item} />
-          {item.isCover ? (
-            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ink">
-              <StarIcon size={11} />
-              {memoriesCopy.memoryDetail.coverBadge}
-            </span>
-          ) : null}
-          {selecting ? (
-            <span
-              aria-hidden="true"
-              className={`absolute top-2 right-2 flex size-6 items-center justify-center rounded-full border-2 ${
-                isSelected
-                  ? 'border-primary bg-primary text-on-primary'
-                  : 'border-on-primary bg-ink/25 text-transparent'
-              }`}
-            >
-              <CheckIcon size={14} />
-            </span>
-          ) : null}
-        </UnstyledButton>
+        {selecting ? (
+          tileButton
+        ) : (
+          <GalleryTileQuickActions
+            item={item}
+            reacting={galleryState.reactingIds.includes(item.id)}
+            frameClassName="aspect-[4/3]"
+            onReact={(kind) => void galleryState.reactToTile(item, kind)}
+            onOpenDesktopComments={() => galleryState.openQuickComment(item.id, 'desktop')}
+            onOpenMobileSheet={() => galleryState.openQuickComment(item.id, 'mobile')}
+          >
+            {tileButton}
+          </GalleryTileQuickActions>
+        )}
       </li>
     )
   }
@@ -333,6 +352,24 @@ export function MemoryGalleryView({ memory, initialMedia, activePhotoId }: Memor
         }}
         onClose={() => setDialog(null)}
       />
+
+      {quickCommentTarget !== null ? (
+        <GalleryQuickCommentSheet
+          memoryId={memory.id}
+          item={quickCommentTarget.item}
+          mode={quickCommentTarget.mode}
+          reacting={galleryState.reactingIds.includes(quickCommentTarget.item.id)}
+          onClose={galleryState.closeQuickComment}
+          onOpenLightbox={openLightbox}
+          onReact={(mediaId, kind) => {
+            const target = items.find((entry) => entry.id === mediaId)
+            if (target !== undefined) {
+              void galleryState.reactToTile(target, kind)
+            }
+          }}
+          onCommentAdded={(mediaId) => galleryState.adjustCommentCount(mediaId, 1)}
+        />
+      ) : null}
 
       <MediaLightbox
         items={ordered}

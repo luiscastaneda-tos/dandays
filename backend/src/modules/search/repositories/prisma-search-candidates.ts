@@ -91,6 +91,7 @@ export async function loadMineSearchCandidates(
           select: {
             person: {
               select: {
+                fullName: true,
                 nickname: true,
                 linkedUser: { select: { displayName: true } },
               },
@@ -126,8 +127,12 @@ export async function loadMineSearchCandidates(
     owner: null,
     folderPath: buildVisibleFolderPath(row.folderId, folderById),
     mentionNames: row.mentions
-      .map((entry) => entry.person.nickname ?? entry.person.linkedUser?.displayName ?? '')
-      .filter((name) => name !== ''),
+      .flatMap((entry) => [
+        entry.person.nickname,
+        entry.person.fullName,
+        entry.person.linkedUser?.displayName,
+      ])
+      .filter((name): name is string => name !== null && name !== undefined && name !== ''),
   }))
   return { folders, memories, folderTree }
 }
@@ -181,7 +186,7 @@ export async function loadSharedSearchCandidates(
   const [myLabels, allGrants] = await Promise.all([
     prisma.person.findMany({
       where: { accountId: viewerAccountId, linkedUserId: { in: ownerUserIds } },
-      select: { linkedUserId: true, relationship: true, nickname: true },
+      select: { linkedUserId: true, relationship: true, fullName: true, nickname: true },
     }),
     prisma.accessGrant.findMany({
       where: {
@@ -205,7 +210,7 @@ export async function loadSharedSearchCandidates(
   const labelByUserId = new Map<string, string | null>()
   for (const row of myLabels) {
     if (row.linkedUserId !== null) {
-      labelByUserId.set(row.linkedUserId, row.relationship ?? row.nickname ?? null)
+      labelByUserId.set(row.linkedUserId, row.relationship ?? row.nickname ?? row.fullName ?? null)
     }
   }
 

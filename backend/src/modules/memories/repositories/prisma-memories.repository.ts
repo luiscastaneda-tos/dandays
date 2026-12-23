@@ -894,6 +894,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
             person: {
               select: {
                 id: true,
+                fullName: true,
                 nickname: true,
                 avatarPath: true,
                 linkedUser: { select: { displayName: true, avatarPath: true } },
@@ -1003,7 +1004,11 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       cover: resolveMemoryCover(row.coverStorageKey, mediaSummary.cover),
       mentions: row.mentions.map((mention) => ({
         personId: mention.person.id,
-        displayName: mention.person.nickname ?? mention.person.linkedUser?.displayName ?? '',
+        displayName:
+          mention.person.nickname ??
+          mention.person.fullName ??
+          mention.person.linkedUser?.displayName ??
+          '',
         avatarPath: mention.person.avatarPath ?? mention.person.linkedUser?.avatarPath ?? null,
       })),
       counts: {
@@ -1282,6 +1287,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           person: {
             select: {
               id: true,
+              fullName: true,
               nickname: true,
               avatarPath: true,
               linkedUser: { select: { displayName: true, avatarPath: true } },
@@ -1293,7 +1299,11 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         status: 'updated',
         mentions: updated.map((entry) => ({
           personId: entry.person.id,
-          displayName: entry.person.nickname ?? entry.person.linkedUser?.displayName ?? '',
+          displayName:
+            entry.person.nickname ??
+            entry.person.fullName ??
+            entry.person.linkedUser?.displayName ??
+            '',
           avatarPath: entry.person.avatarPath ?? entry.person.linkedUser?.avatarPath ?? null,
         })),
       }

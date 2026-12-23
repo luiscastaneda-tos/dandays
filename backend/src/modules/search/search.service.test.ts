@@ -81,7 +81,12 @@ describe('SearchService', () => {
       findOverridesByAccount: vi
         .fn()
         .mockResolvedValue(
-          new Map([[OTHER_USER_ID, { nickname: 'Dieguito', avatarPath: 'persons/my-diego.jpg' }]]),
+          new Map([
+            [
+              OTHER_USER_ID,
+              { nickname: 'Dieguito', fullName: null, avatarPath: 'persons/my-diego.jpg' },
+            ],
+          ]),
         ),
       findOverridesByUser: vi.fn().mockResolvedValue(new Map()),
     }

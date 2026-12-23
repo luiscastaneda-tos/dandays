@@ -1614,6 +1614,13 @@
                             "type": "string",
                             "format": "uuid"
                           },
+                          "fullName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "example": "Ana Sofía Ruiz"
+                          },
                           "nickname": {
                             "type": [
                               "string",
@@ -1781,6 +1788,7 @@
                         },
                         "required": [
                           "id",
+                          "fullName",
                           "nickname",
                           "relationship",
                           "birthday",
@@ -1899,11 +1907,22 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "fullName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80,
+                    "description": "Optional full name.",
+                    "example": "Ana Sofía Ruiz"
+                  },
                   "nickname": {
-                    "type": "string",
-                    "minLength": 1,
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "maxLength": 50,
-                    "description": "Nickname given by the account.",
+                    "description": "Optional nickname given by the account.",
                     "example": "Ana de la prepa"
                   },
                   "relationship": {
@@ -1968,10 +1987,7 @@
                     },
                     "maxItems": 20
                   }
-                },
-                "required": [
-                  "nickname"
-                ]
+                }
               }
             }
           }
@@ -1987,6 +2003,13 @@
                     "id": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "fullName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "Ana Sofía Ruiz"
                     },
                     "nickname": {
                       "type": [
@@ -2155,6 +2178,7 @@
                   },
                   "required": [
                     "id",
+                    "fullName",
                     "nickname",
                     "relationship",
                     "birthday",
@@ -2422,6 +2446,13 @@
                                 "type": "string",
                                 "format": "uuid"
                               },
+                              "fullName": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "example": "Ana Sofía Ruiz"
+                              },
                               "nickname": {
                                 "type": [
                                   "string",
@@ -2589,6 +2620,7 @@
                             },
                             "required": [
                               "id",
+                              "fullName",
                               "nickname",
                               "relationship",
                               "birthday",
@@ -2892,6 +2924,13 @@
                       "type": "string",
                       "format": "uuid"
                     },
+                    "fullName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "Ana Sofía Ruiz"
+                    },
                     "nickname": {
                       "type": [
                         "string",
@@ -3059,6 +3098,7 @@
                   },
                   "required": [
                     "id",
+                    "fullName",
                     "nickname",
                     "relationship",
                     "birthday",
@@ -3123,7 +3163,7 @@
       },
       "patch": {
         "summary": "Update a person",
-        "description": "Omit a field to leave it unchanged, or send null to clear optional fields. Nickname can only be cleared when the person is linked to an account.",
+        "description": "Omit a field to leave it unchanged, or send null to clear optional fields. Unlinked persons must keep at least a full name or a nickname.",
         "tags": [
           "persons"
         ],
@@ -3150,14 +3190,22 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "fullName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80,
+                    "description": "Optional full name.",
+                    "example": "Ana Sofía Ruiz"
+                  },
                   "nickname": {
                     "type": [
                       "string",
                       "null"
                     ],
-                    "minLength": 1,
                     "maxLength": 50,
-                    "description": "Nickname given by the account.",
+                    "description": "Optional nickname given by the account.",
                     "example": "Ana de la prepa"
                   },
                   "relationship": {
@@ -3239,6 +3287,13 @@
                       "type": "string",
                       "format": "uuid"
                     },
+                    "fullName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "example": "Ana Sofía Ruiz"
+                    },
                     "nickname": {
                       "type": [
                         "string",
@@ -3406,6 +3461,7 @@
                   },
                   "required": [
                     "id",
+                    "fullName",
                     "nickname",
                     "relationship",
                     "birthday",

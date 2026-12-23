@@ -60,7 +60,7 @@ Reglas generales para todos los endpoints:
 
 **Cambios en `GET /persons`:**
 - **Orden estable (listo):** ordena por `createdAt desc, id desc`.
-- **Búsqueda (listo):** `q` busca también en el `username` y el `displayName` del usuario vinculado.
+- **Búsqueda (listo):** `q` busca en `fullName`, `nickname`, `relationship` y también en el `username` y el `displayName` del usuario vinculado.
 - **Fotos (listo):** `avatarUrl` y `linkedUser.avatarUrl` vienen firmadas en lote (TTL 6 h, degradando fallos de Storage a `null`).
 - **Vinculación pendiente (con `person_link_requests`):** agregar `pendingLink: { linkRequestId, toUser: { username, displayName }, sentAt } | null` (ver la sección 6).
 
@@ -126,7 +126,7 @@ Respuesta:
 
 ## 4. Perfil de persona (`/personas/[personId]`)
 
-> **Relaciones (diseñado, sin implementar):** el perfil gana la tarjeta «Relaciones de ‹persona›», una red privada y manual entre personas de mi lista (papá, hermana, mascota…). Es distinta de la vista de red (§3) y de `persons.relationship`. Contrato: `docs/contratos/RELACIONES_PERSONAS.md`.
+> **Relaciones (implementado):** el perfil incluye la tarjeta «Relaciones de ‹persona›» en Lista (top 5 + «Ver más») y la pestaña «Red de ‹persona›» en la columna principal de escritorio (y pestaña «Relaciones» en celular), una red privada y manual entre personas de mi lista (papá, hermana, mascota…). Es distinta de la vista de red (§3) y de `persons.relationship`. Contrato: `docs/contratos/RELACIONES_PERSONAS.md`.
 
 **Pantallas:**
 - Perfil con cuenta en escritorio.
@@ -138,13 +138,17 @@ Respuesta:
 - El bloque "Datos de…" muestra:
   - con cuenta: su nombre real, su @usuario y "Conectados";
   - sin cuenta: "Sin cuenta", con los botones "Vincular con su usuario" e "Invitar por correo";
-  - y en los dos casos: apodo, parentesco, cumpleaños, etiquetas y fecha en que lo agregaste.
+  - y en los dos casos: nombre completo (`fullName`), apodo (`nickname`), parentesco, cumpleaños, etiquetas y fecha en que lo agregaste.
 - **Recuerdos con la persona:** cada tarjeta dice quién lo compartió ("Lo compartiste tú" / "Lo compartió Diego") y lleva fecha y portada. El filtro es Todos / Tuyos / De Diego, con conteos.
 
 | Endpoint | Estado | Uso |
 |---|---|---|
-| `GET /persons/:personId` | Existe | Devuelve `avatarUrl` firmada y `pendingLink` (404 si no existe o es de otra cuenta). |
+| `GET /persons/:personId` | Existe | Devuelve `Person` (`fullName`, `displayName`, `avatarUrl` firmada y `pendingLink`; 404 si no existe o es de otra cuenta). |
 | `GET /persons/:personId/memories?sharedBy=all\|me\|them&cursor=&limit=` | **Nuevo** | Recuerdos con esa persona. |
+
+**Forma de `Person` (`GET /persons`, `GET /persons/:personId`, `POST /persons`, `PATCH /persons/:personId`):**
+- Incluye `fullName: string | null` (máx. 80 caracteres) y `nickname: string | null` (máx. 50).
+- Precedencia de `displayName`: `nickname ?? fullName ?? linkedUser.displayName`.
 
 Respuesta de `GET /persons/:personId/memories`:
 ```json
@@ -191,13 +195,13 @@ Depende del módulo de recuerdos (carpetas, recuerdos, permisos y menciones), qu
 
 **Cómo funciona:**
 - **Editar.** Cambias o quitas la foto. Si la persona está vinculada, "Usar la suya" pone `avatarPath: null` y se muestra la de su perfil.
-  - Apodo: obligatorio si no está vinculada, opcional si lo está.
+  - Nombre completo (`fullName`, hasta 80 caracteres) y apodo (`nickname`, hasta 50): ambos opcionales por separado, pero al menos uno es obligatorio si no está vinculada (si lo está, ambos son opcionales y se aplica la precedencia `nickname ?? fullName ?? linkedUser.displayName`).
   - Parentesco y cumpleaños: opcionales.
   - Estado (`lifeStatus`): `unknown` («No indicado», por defecto), `alive` («Vive») o `deceased` («Falleció»).
   - Teléfono o WhatsApp (`phone`, hasta 30 caracteres: números, espacios, `+`, `-`, `()` y `.`) y correo (`email`, hasta 254, se guarda en minúsculas): opcionales; vacío se guarda como `null`. Son datos de contacto privados del dueño de la cuenta; no envían invitaciones.
   - Etiquetas: se escriben con autocompletado, y "Crear etiqueta «x»" crea una al vuelo.
   - "Quitar de mis personas" pide confirmación.
-- **Agregar · Sin cuenta.** Mismo formulario, con el apodo obligatorio.
+- **Agregar · Sin cuenta.** Mismo formulario, con al menos nombre o apodo obligatorio.
 - **Agregar · Buscar en Dandays.** Buscas por nombre o @usuario.
   - Si el usuario ya está en tus personas, se marca así.
   - Si no, el botón "Agregar y vincular" crea la persona y envía la solicitud de vínculo (ver la sección 6).
@@ -209,8 +213,8 @@ Depende del módulo de recuerdos (carpetas, recuerdos, permisos y menciones), qu
 
 | Endpoint | Estado | Uso |
 |---|---|---|
-| `POST /persons` | Existe | Crear (acepta `avatarPath` opcional dentro de `persons/<accountId>/`). |
-| `PATCH /persons/:personId` | Existe | Acepta `avatarPath` (validando el prefijo `persons/<accountId>/`) y borra el archivo anterior. |
+| `POST /persons` | Existe | Crear: acepta `fullName` (máx. 80) y `nickname` (máx. 50), requiriendo al menos uno; acepta `avatarPath` opcional dentro de `persons/<accountId>/`. |
+| `PATCH /persons/:personId` | Existe | Editar: acepta `fullName` y `nickname` (`null` o `''` los limpia; si no está vinculada requiere conservar al menos uno); acepta `avatarPath` (validando el prefijo `persons/<accountId>/`) y borra el archivo anterior. |
 | `DELETE /persons/:personId` | Existe | Borra también su foto de Storage (best-effort). |
 | `POST /persons/avatar-upload` | Existe | `{ contentType, sizeBytes }` responde `{ path, uploadUrl, token }`. |
 | `POST /tags` | Existe | Crear etiqueta al vuelo. |

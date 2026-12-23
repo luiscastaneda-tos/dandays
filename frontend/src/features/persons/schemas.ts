@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { FieldErrors } from '@/lib/action-result'
 import { createAvatarUploadSchema } from '@/lib/avatar-upload'
 import { personsCopy } from '@/features/persons/copy'
 import type {
@@ -25,6 +26,11 @@ const optionalTrimmedText = (maxLength: number, tooLongMessage: string) =>
     .trim()
     .max(maxLength, { error: tooLongMessage })
     .transform((value) => (value === '' ? null : value))
+
+const optionalFormText = (maxLength: number, tooLongMessage: string) =>
+  optionalTrimmedText(maxLength, tooLongMessage)
+    .optional()
+    .transform((value) => value ?? null)
 
 const isoDateSchema = z.iso.date({ error: validation.birthdayInvalid })
 
@@ -62,22 +68,30 @@ const optionalEmailSchema = z
   })
   .transform((value) => (value === '' ? null : value))
 
-export const createPersonInputSchema = z.object({
-  nickname: z
-    .string({ error: validation.nicknameRequired })
-    .trim()
-    .min(1, { error: validation.nicknameRequired })
-    .max(50, { error: validation.nicknameTooLong }),
-  relationship: optionalTrimmedText(50, validation.relationshipTooLong),
-  birthday: optionalBirthdaySchema,
-  lifeStatus: lifeStatusSchema,
-  phone: optionalPhoneSchema,
-  email: optionalEmailSchema,
-  avatarPath: z.string().min(1).nullable(),
-  tagIds: z.array(z.uuid()).max(20),
-})
+export const createPersonInputSchema = z
+  .object({
+    fullName: optionalFormText(80, validation.fullNameTooLong),
+    nickname: optionalFormText(50, validation.nicknameTooLong),
+    relationship: optionalTrimmedText(50, validation.relationshipTooLong),
+    birthday: optionalBirthdaySchema,
+    lifeStatus: lifeStatusSchema,
+    phone: optionalPhoneSchema,
+    email: optionalEmailSchema,
+    avatarPath: z.string().min(1).nullable(),
+    tagIds: z.array(z.uuid()).max(20),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fullName === null && data.nickname === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fullName'],
+        message: validation.fullNameOrNicknameRequired,
+      })
+    }
+  })
 
 export const updatePersonInputSchema = z.object({
+  fullName: optionalTrimmedText(80, validation.fullNameTooLong).optional(),
   nickname: optionalTrimmedText(50, validation.nicknameTooLong).optional(),
   relationship: optionalTrimmedText(50, validation.relationshipTooLong).optional(),
   birthday: optionalBirthdaySchema.optional(),
@@ -87,6 +101,17 @@ export const updatePersonInputSchema = z.object({
   avatarPath: z.string().min(1).nullable().optional(),
   tagIds: z.array(z.uuid()).max(20).optional(),
 })
+
+export function validatePersonFormIdentity(input: {
+  fullName: string
+  nickname: string
+  isLinked: boolean
+}): FieldErrors | null {
+  if (!input.isLinked && input.fullName.trim() === '' && input.nickname.trim() === '') {
+    return { fullName: [validation.fullNameOrNicknameRequired] }
+  }
+  return null
+}
 
 export const tagNameSchema = z
   .string({ error: validation.tagRequired })

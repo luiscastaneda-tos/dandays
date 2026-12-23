@@ -16,6 +16,7 @@ import type {
 
 const PERSON_SELECT = {
   id: true,
+  fullName: true,
   nickname: true,
   relationship: true,
   birthday: true,
@@ -72,6 +73,7 @@ function mapPerson(row: PersonRow): StoredPerson {
   const pending = row.linkRequests[0]
   return {
     id: row.id,
+    fullName: row.fullName,
     nickname: row.nickname,
     relationship: row.relationship,
     birthday: formatBirthday(row.birthday),
@@ -106,6 +108,7 @@ function buildWhere(accountId: string, query: ListPersonsQuery): Prisma.PersonWh
   }
   if (query.q !== undefined && query.q !== '') {
     where.OR = [
+      { fullName: { contains: query.q, mode: 'insensitive' } },
       { nickname: { contains: query.q, mode: 'insensitive' } },
       { relationship: { contains: query.q, mode: 'insensitive' } },
       { linkedUser: { displayName: { contains: query.q, mode: 'insensitive' } } },
@@ -179,6 +182,7 @@ export class PrismaPersonsRepository implements PersonsRepository {
         },
         select: {
           id: true,
+          fullName: true,
           nickname: true,
           relationship: true,
           avatarPath: true,
@@ -195,7 +199,7 @@ export class PrismaPersonsRepository implements PersonsRepository {
     ])
     const allNodes: StoredGraphNode[] = personRows.map((row) => ({
       personId: row.id,
-      displayName: row.nickname ?? row.linkedUser?.displayName ?? '',
+      displayName: row.nickname ?? row.fullName ?? row.linkedUser?.displayName ?? '',
       relationship: row.relationship,
       username: row.linkedUser?.username ?? null,
       avatarPath: row.avatarPath ?? row.linkedUser?.avatarPath ?? null,
@@ -283,7 +287,8 @@ export class PrismaPersonsRepository implements PersonsRepository {
       const created = await tx.person.create({
         data: {
           accountId,
-          nickname: input.nickname,
+          fullName: input.fullName ?? null,
+          nickname: input.nickname ?? null,
           relationship: input.relationship,
           birthday: parseBirthday(input.birthday),
           lifeStatus: input.lifeStatus,
@@ -312,13 +317,15 @@ export class PrismaPersonsRepository implements PersonsRepository {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.person.findUnique({
         where: { id_accountId: { id: personId, accountId } },
-        select: { id: true, linkedUserId: true, avatarPath: true },
+        select: { id: true, linkedUserId: true, avatarPath: true, fullName: true, nickname: true },
       })
       if (existing === null) {
         return { status: 'not_found' }
       }
-      if (input.nickname === null && existing.linkedUserId === null) {
-        return { status: 'nickname_required' }
+      const nextFullName = input.fullName === undefined ? existing.fullName : input.fullName
+      const nextNickname = input.nickname === undefined ? existing.nickname : input.nickname
+      if (existing.linkedUserId === null && nextFullName === null && nextNickname === null) {
+        return { status: 'name_required' }
       }
       if (input.tagIds !== undefined && input.tagIds.length > 0) {
         const ownedCount = await tx.tag.count({
@@ -332,6 +339,7 @@ export class PrismaPersonsRepository implements PersonsRepository {
         await tx.personTag.deleteMany({ where: { personId, accountId } })
       }
       const data: Prisma.PersonUpdateInput = {
+        ...(input.fullName === undefined ? {} : { fullName: input.fullName }),
         ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
         ...(input.relationship === undefined ? {} : { relationship: input.relationship }),
         ...(input.birthday === undefined ? {} : { birthday: parseBirthday(input.birthday) }),

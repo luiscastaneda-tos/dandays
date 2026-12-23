@@ -2,12 +2,14 @@ export type ActiveProfileModal = 'none' | 'edit' | 'link' | 'invite'
 
 export type PersonProfileMobileTab = 'memories' | 'details' | 'relations'
 
+export type PersonProfileDesktopTab = 'memories' | 'network'
+
 export type PersonProfileState = {
   activeModal: ActiveProfileModal
   uploadingPhoto: boolean
   cancelingLink: boolean
   mobileTab: PersonProfileMobileTab
-  relationsCount: number
+  desktopTab: PersonProfileDesktopTab
 }
 
 export type PersonProfileAction =
@@ -15,15 +17,15 @@ export type PersonProfileAction =
   | { type: 'set_uploading_photo'; uploading: boolean }
   | { type: 'set_canceling_link'; canceling: boolean }
   | { type: 'set_mobile_tab'; tab: PersonProfileMobileTab }
-  | { type: 'set_relations_count'; count: number }
+  | { type: 'set_desktop_tab'; tab: PersonProfileDesktopTab }
 
-export function createInitialPersonProfileState(relationsCount: number): PersonProfileState {
+export function createInitialPersonProfileState(): PersonProfileState {
   return {
     activeModal: 'none',
     uploadingPhoto: false,
     cancelingLink: false,
     mobileTab: 'memories',
-    relationsCount,
+    desktopTab: 'memories',
   }
 }
 
@@ -40,9 +42,7 @@ export function personProfileReducer(
       return { ...state, cancelingLink: action.canceling }
     case 'set_mobile_tab':
       return { ...state, mobileTab: action.tab }
-    case 'set_relations_count':
-      return state.relationsCount === action.count
-        ? state
-        : { ...state, relationsCount: action.count }
+    case 'set_desktop_tab':
+      return { ...state, desktopTab: action.tab }
   }
 }

@@ -182,7 +182,10 @@ describe('CommentsService', () => {
         Promise.resolve(
           accountId === 'acc-owner'
             ? new Map([
-                [GUEST_ID, { nickname: 'Anita', avatarPath: 'persons/acc-owner/anita.png' }],
+                [
+                  GUEST_ID,
+                  { nickname: 'Anita', fullName: null, avatarPath: 'persons/acc-owner/anita.png' },
+                ],
               ])
             : new Map(),
         ),

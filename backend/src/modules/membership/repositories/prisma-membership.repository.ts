@@ -487,6 +487,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
+        fullName: true,
         nickname: true,
         relationship: true,
         avatarPath: true,
@@ -511,7 +512,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
         personId: person.id,
         userId: linked.id,
         username: linked.username,
-        displayName: person.nickname ?? linked.displayName,
+        displayName: person.nickname ?? person.fullName ?? linked.displayName,
         relationship: person.relationship,
         avatarPath: person.avatarPath ?? linked.avatarPath,
         status,

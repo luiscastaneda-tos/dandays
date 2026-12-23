@@ -115,7 +115,7 @@ export function createPersonsRoutes(controller: PersonsController): RouteDefinit
       path: '/persons/:personId',
       summary: 'Update a person',
       description:
-        'Omit a field to leave it unchanged, or send null to clear optional fields. Nickname can only be cleared when the person is linked to an account.',
+        'Omit a field to leave it unchanged, or send null to clear optional fields. Unlinked persons must keep at least a full name or a nickname.',
       tags: ['persons'],
       auth: true,
       account: true,

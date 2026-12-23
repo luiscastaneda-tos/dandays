@@ -479,6 +479,7 @@ model Media {
 model Person {
   id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   accountId    String           @map("account_id") @db.Uuid
+  fullName     String?          @map("full_name") @db.VarChar(80)
   nickname     String?
   relationship String?
   birthday     DateTime?        @db.Date

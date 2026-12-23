@@ -79,7 +79,13 @@ describe('summarizeOwnMemoryAccess', () => {
         {
           memoryId: 'm-private',
           level: 'comment',
-          person: { id: 'p-1', nickname: 'Ana', avatarPath: null, linkedUser: null },
+          person: {
+            id: 'p-1',
+            fullName: null,
+            nickname: 'Ana',
+            avatarPath: null,
+            linkedUser: null,
+          },
           tag: null,
         },
       ],
@@ -153,7 +159,15 @@ describe('summarizeOwnMemoryAccess', () => {
           person: null,
           tag: {
             persons: [
-              { person: { id: 'p-tag', nickname: 'Tío', avatarPath: null, linkedUser: null } },
+              {
+                person: {
+                  id: 'p-tag',
+                  fullName: null,
+                  nickname: 'Tío',
+                  avatarPath: null,
+                  linkedUser: null,
+                },
+              },
             ],
           },
         },

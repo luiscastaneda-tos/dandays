@@ -23,6 +23,7 @@ export class PrismaViewerIdentityResolver implements ViewerIdentityResolver {
       select: {
         linkedUserId: true,
         nickname: true,
+        fullName: true,
         avatarPath: true,
       },
     })
@@ -48,6 +49,7 @@ export class PrismaViewerIdentityResolver implements ViewerIdentityResolver {
       select: {
         linkedUserId: true,
         nickname: true,
+        fullName: true,
         avatarPath: true,
       },
     })
@@ -58,6 +60,7 @@ export class PrismaViewerIdentityResolver implements ViewerIdentityResolver {
     rows: readonly {
       readonly linkedUserId: string | null
       readonly nickname: string | null
+      readonly fullName: string | null
       readonly avatarPath: string | null
     }[],
   ): ReadonlyMap<string, ViewerPersonOverride> {
@@ -66,6 +69,7 @@ export class PrismaViewerIdentityResolver implements ViewerIdentityResolver {
       if (row.linkedUserId !== null) {
         map.set(row.linkedUserId, {
           nickname: row.nickname,
+          fullName: row.fullName,
           avatarPath: row.avatarPath,
         })
       }

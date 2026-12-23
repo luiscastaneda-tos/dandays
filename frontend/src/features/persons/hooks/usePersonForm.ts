@@ -15,7 +15,11 @@ import {
   personFormReducer,
   type PersonFormTextField,
 } from '@/features/persons/hooks/personForm.reducer'
-import { personAvatarUploadMessages, sortTags } from '@/features/persons/schemas'
+import {
+  personAvatarUploadMessages,
+  sortTags,
+  validatePersonFormIdentity,
+} from '@/features/persons/schemas'
 import type { PersonItem, PersonLifeStatus, TagItem } from '@/features/persons/types'
 import { useToast } from '@/providers/ToastProvider'
 
@@ -39,11 +43,13 @@ export function usePersonForm({ mode, person, onSaved, onDeleted, onClose }: Use
     if (isBusy) {
       return
     }
-    if (linkedUser === null && state.nickname.trim() === '') {
-      dispatch({
-        type: 'set-field-errors',
-        errors: { nickname: [personsCopy.validation.nicknameRequired] },
-      })
+    const identityErrors = validatePersonFormIdentity({
+      fullName: state.fullName,
+      nickname: state.nickname,
+      isLinked: linkedUser !== null,
+    })
+    if (identityErrors !== null) {
+      dispatch({ type: 'set-field-errors', errors: identityErrors })
       return
     }
 
@@ -72,6 +78,7 @@ export function usePersonForm({ mode, person, onSaved, onDeleted, onClose }: Use
 
       const result = isEdit
         ? await updatePersonAction(person.id, {
+            fullName: state.fullName,
             nickname: state.nickname,
             relationship: state.relationship,
             birthday: state.birthday,
@@ -82,6 +89,7 @@ export function usePersonForm({ mode, person, onSaved, onDeleted, onClose }: Use
             tagIds: state.tagIds,
           })
         : await createPersonAction({
+            fullName: state.fullName,
             nickname: state.nickname,
             relationship: state.relationship,
             birthday: state.birthday,

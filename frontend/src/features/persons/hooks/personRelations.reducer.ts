@@ -11,20 +11,21 @@ export type PersonRelationsModalState =
 export type PersonRelationsState = {
   items: PersonRelationItem[]
   viewMode: PersonRelationsViewMode
+  listExpanded: boolean
   modal: PersonRelationsModalState
   pending: boolean
   error: string | null
 }
 
 export type PersonRelationsAction =
-  | { type: 'sync_items'; items: PersonRelationItem[] }
   | { type: 'set_view_mode'; viewMode: PersonRelationsViewMode }
+  | { type: 'toggle_list_expanded' }
+  | { type: 'set_list_expanded'; expanded: boolean }
   | { type: 'open_add' }
   | { type: 'open_edit'; relation: PersonRelationItem }
   | { type: 'open_delete'; relation: PersonRelationItem }
   | { type: 'close_modal' }
   | { type: 'set_pending'; pending: boolean }
-  | { type: 'set_error'; error: string | null }
   | { type: 'reload_start' }
   | { type: 'reload_success'; items: PersonRelationItem[] }
   | { type: 'reload_error'; error: string }
@@ -38,6 +39,7 @@ export function createInitialPersonRelationsState(
   return {
     items,
     viewMode: 'list',
+    listExpanded: false,
     modal: null,
     pending: false,
     error: initialError,
@@ -49,10 +51,14 @@ export function personRelationsReducer(
   action: PersonRelationsAction,
 ): PersonRelationsState {
   switch (action.type) {
-    case 'sync_items':
-      return { ...state, items: action.items, error: null }
     case 'set_view_mode':
       return { ...state, viewMode: action.viewMode }
+    case 'toggle_list_expanded':
+      return { ...state, listExpanded: !state.listExpanded }
+    case 'set_list_expanded':
+      return state.listExpanded === action.expanded
+        ? state
+        : { ...state, listExpanded: action.expanded }
     case 'open_add':
       return { ...state, modal: { type: 'add' } }
     case 'open_edit':
@@ -63,8 +69,6 @@ export function personRelationsReducer(
       return { ...state, modal: null }
     case 'set_pending':
       return { ...state, pending: action.pending }
-    case 'set_error':
-      return { ...state, error: action.error }
     case 'reload_start':
       return { ...state, pending: true, error: null }
     case 'reload_success':

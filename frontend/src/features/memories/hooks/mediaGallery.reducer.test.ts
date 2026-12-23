@@ -84,4 +84,64 @@ describe('mediaGalleryReducer', () => {
     state = mediaGalleryReducer(state, { type: 'reset', seedKey: 'seed-2', nextCursor: null })
     expect(state.likeOverrides).toEqual({})
   })
+
+  it('tracks optimistic reactions, reverts cleanly on error, and adjusts comment counts', () => {
+    const baseItem: MediaItem = {
+      id: 'media-1',
+      kind: 'photo',
+      url: 'https://example.com/1.jpg',
+      uploadedBy: { userId: 'u-1', displayName: 'Ana', avatarUrl: null },
+      isCover: false,
+      counts: { comments: 1, likes: 1 },
+      likedByMe: false,
+      myReaction: null,
+      reactionCounts: { like: 1, love: 0, haha: 0, sad: 0, wow: 0 },
+      canDelete: true,
+      createdAt: '2026-12-20T12:00:00Z',
+    }
+
+    let state = createInitialMediaGalleryState('seed-1', null)
+    const optimisticLike = {
+      likeCount: 2,
+      likedByMe: true,
+      myReaction: 'wow' as const,
+      reactionCounts: { like: 1, love: 0, haha: 0, sad: 0, wow: 1 },
+    }
+    state = mediaGalleryReducer(state, {
+      type: 'optimistic_react',
+      mediaId: 'media-1',
+      like: optimisticLike,
+    })
+    expect(state.reactingIds).toEqual(['media-1'])
+
+    state = mediaGalleryReducer(state, {
+      type: 'revert_react',
+      mediaId: 'media-1',
+      previous: undefined,
+    })
+    expect(state.reactingIds).toEqual([])
+    expect(state.likeOverrides).toEqual({})
+
+    state = mediaGalleryReducer(state, {
+      type: 'adjust_comment_count',
+      mediaId: 'media-1',
+      delta: 1,
+    })
+    state = mediaGalleryReducer(state, {
+      type: 'adjust_comment_count',
+      mediaId: 'media-1',
+      delta: -5,
+    })
+    const [clamped] = applyMediaLikeOverrides([baseItem], state.likeOverrides, state.commentDeltas)
+    expect(clamped?.counts.comments).toBe(0)
+
+    state = mediaGalleryReducer(state, {
+      type: 'open_quick_sheet',
+      mediaId: 'media-1',
+      mode: 'desktop',
+    })
+    expect(state.quickSheet).toEqual({ mediaId: 'media-1', mode: 'desktop' })
+    state = mediaGalleryReducer(state, { type: 'start_selecting' })
+    expect(state.quickSheet).toBeNull()
+  })
 })

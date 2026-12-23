@@ -602,7 +602,7 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
             select: {
               id: true,
               status: true,
-              person: { select: { nickname: true, relationship: true } },
+              person: { select: { fullName: true, nickname: true, relationship: true } },
             },
           }),
       personIds.length === 0
@@ -611,6 +611,7 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
             where: { id: { in: personIds } },
             select: {
               id: true,
+              fullName: true,
               nickname: true,
               linkedUser: { select: { displayName: true } },
             },
@@ -740,12 +741,17 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
       {
         id: string
         status: 'pending' | 'accepted' | 'declined' | 'canceled'
-        person: { nickname: string | null; relationship: string | null }
+        person: { fullName: string | null; nickname: string | null; relationship: string | null }
       }
     >,
     personsById: ReadonlyMap<
       string,
-      { id: string; nickname: string | null; linkedUser: { displayName: string } | null }
+      {
+        id: string
+        fullName: string | null
+        nickname: string | null
+        linkedUser: { displayName: string } | null
+      }
     >,
     foldersById: ReadonlyMap<string, string>,
     memoriesById: ReadonlyMap<string, string>,
@@ -777,7 +783,7 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
           linkRequestId: row.linkRequestId,
           status: request.status,
           personRelationship: request.person.relationship,
-          personNickname: request.person.nickname,
+          personNickname: request.person.nickname ?? request.person.fullName,
         }
       }
       case 'invitation_accepted': {
@@ -788,7 +794,7 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
           personDisplayName:
             person === undefined
               ? null
-              : (person.nickname ?? person.linkedUser?.displayName ?? null),
+              : (person.nickname ?? person.fullName ?? person.linkedUser?.displayName ?? null),
         }
       }
       case 'folder_shared':

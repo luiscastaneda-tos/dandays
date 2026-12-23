@@ -15,12 +15,38 @@ import { personsCopy } from '@/features/persons/copy'
 import { RELATION_GROUP_STYLES } from '@/features/persons/relation-styles'
 import type { PersonRelationItem } from '@/features/persons/types'
 
-const GRAPH_WIDTH = 320
-const GRAPH_HEIGHT = 290
-const CENTER_X = 160
-const CENTER_Y = 145
-const ORBIT_RADIUS = 96
-const MAX_VISIBLE_NODES = 7
+const GRAPH_DIMENSIONS = {
+  compact: {
+    width: 320,
+    height: 290,
+    centerX: 160,
+    centerY: 145,
+    radiusX: 96,
+    radiusY: 96,
+    aspectClass: 'aspect-[320/290]',
+    centerAvatarSize: 'md' as const,
+    nodeAvatarSize: 'sm' as const,
+    centerLabelMaxWidth: 'max-w-[90px]',
+    nodeNameMaxWidth: 'max-w-[78px]',
+    nodePillMaxWidth: 'max-w-[82px]',
+  },
+  wide: {
+    width: 560,
+    height: 380,
+    centerX: 280,
+    centerY: 190,
+    radiusX: 195,
+    radiusY: 132,
+    aspectClass: 'aspect-[560/380]',
+    centerAvatarSize: 'lg' as const,
+    nodeAvatarSize: 'md' as const,
+    centerLabelMaxWidth: 'max-w-[120px]',
+    nodeNameMaxWidth: 'max-w-[104px]',
+    nodePillMaxWidth: 'max-w-[108px]',
+  },
+}
+
+const DEFAULT_MAX_VISIBLE_NODES = 7
 
 type PersonRelationsGraphProps = {
   personId: string
@@ -28,6 +54,8 @@ type PersonRelationsGraphProps = {
   personAvatarUrl: string | null
   items: PersonRelationItem[]
   onShowList: () => void
+  maxVisible?: number
+  variant?: 'compact' | 'wide'
 }
 
 export function PersonRelationsGraph({
@@ -36,17 +64,20 @@ export function PersonRelationsGraph({
   personAvatarUrl,
   items,
   onShowList,
+  maxVisible = DEFAULT_MAX_VISIBLE_NODES,
+  variant = 'compact',
 }: PersonRelationsGraphProps) {
   const { relations: copy } = personsCopy
-  const hasOverflow = items.length > MAX_VISIBLE_NODES
-  const visibleItems = items.slice(0, MAX_VISIBLE_NODES)
+  const dims = GRAPH_DIMENSIONS[variant]
+  const hasOverflow = items.length > maxVisible
+  const visibleItems = items.slice(0, maxVisible)
   const remainingCount = items.length - visibleItems.length
   const slotCount = hasOverflow ? visibleItems.length + 1 : visibleItems.length
 
   const positioned = visibleItems.map((item, index) => {
     const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(slotCount, 1)
-    const x = CENTER_X + ORBIT_RADIUS * Math.cos(angle)
-    const y = CENTER_Y + ORBIT_RADIUS * Math.sin(angle)
+    const x = dims.centerX + dims.radiusX * Math.cos(angle)
+    const y = dims.centerY + dims.radiusY * Math.sin(angle)
     const definition = getRelationDefinition(item.kind)
     const label = getRelationLabel(item.kind, item.form)
     const style = RELATION_GROUP_STYLES[definition.group]
@@ -57,17 +88,19 @@ export function PersonRelationsGraph({
     ? (() => {
         const angle = -Math.PI / 2 + (2 * Math.PI * visibleItems.length) / slotCount
         return {
-          x: CENTER_X + ORBIT_RADIUS * Math.cos(angle),
-          y: CENTER_Y + ORBIT_RADIUS * Math.sin(angle),
+          x: dims.centerX + dims.radiusX * Math.cos(angle),
+          y: dims.centerY + dims.radiusY * Math.sin(angle),
         }
       })()
     : null
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative aspect-[320/290] w-full overflow-hidden rounded-2xl border border-line-soft bg-canvas/55 select-none">
+      <div
+        className={`relative ${dims.aspectClass} w-full overflow-hidden rounded-2xl border border-line-soft bg-canvas/55 select-none`}
+      >
         <svg
-          viewBox={`0 0 ${String(GRAPH_WIDTH)} ${String(GRAPH_HEIGHT)}`}
+          viewBox={`0 0 ${String(dims.width)} ${String(dims.height)}`}
           role="img"
           aria-label={copy.graphAriaLabel(personName)}
           className="h-full w-full"
@@ -75,8 +108,8 @@ export function PersonRelationsGraph({
           {positioned.map((node) => (
             <line
               key={`spoke-${node.item.relationId}`}
-              x1={CENTER_X}
-              y1={CENTER_Y}
+              x1={dims.centerX}
+              y1={dims.centerY}
               x2={node.x}
               y2={node.y}
               stroke={node.style.stroke}
@@ -86,8 +119,8 @@ export function PersonRelationsGraph({
           ))}
           {overflowPosition !== null ? (
             <line
-              x1={CENTER_X}
-              y1={CENTER_Y}
+              x1={dims.centerX}
+              y1={dims.centerY}
               x2={overflowPosition.x}
               y2={overflowPosition.y}
               stroke="var(--color-line)"
@@ -99,8 +132,8 @@ export function PersonRelationsGraph({
 
         <div
           style={{
-            left: `${String((CENTER_X / GRAPH_WIDTH) * 100)}%`,
-            top: `${String((CENTER_Y / GRAPH_HEIGHT) * 100)}%`,
+            left: `${String((dims.centerX / dims.width) * 100)}%`,
+            top: `${String((dims.centerY / dims.height) * 100)}%`,
           }}
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
         >
@@ -110,11 +143,13 @@ export function PersonRelationsGraph({
                 src={personAvatarUrl}
                 alt={personName}
                 initials={initialsOf(personName)}
-                size="md"
+                size={dims.centerAvatarSize}
                 tone={avatarToneFor(personId)}
               />
             </span>
-            <span className="max-w-[90px] truncate rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-on-primary shadow-sm">
+            <span
+              className={`${dims.centerLabelMaxWidth} truncate rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-on-primary shadow-sm`}
+            >
               {personName}
             </span>
           </div>
@@ -124,8 +159,8 @@ export function PersonRelationsGraph({
           <div
             key={node.item.relationId}
             style={{
-              left: `${String((node.x / GRAPH_WIDTH) * 100)}%`,
-              top: `${String((node.y / GRAPH_HEIGHT) * 100)}%`,
+              left: `${String((node.x / dims.width) * 100)}%`,
+              top: `${String((node.y / dims.height) * 100)}%`,
             }}
             className="absolute -translate-x-1/2 -translate-y-1/2"
           >
@@ -141,15 +176,17 @@ export function PersonRelationsGraph({
                   src={node.item.other.avatarUrl}
                   alt={node.item.other.nickname}
                   initials={initialsOf(node.item.other.nickname)}
-                  size="sm"
+                  size={dims.nodeAvatarSize}
                   tone={avatarToneFor(node.item.other.personId)}
                 />
               </span>
-              <span className="max-w-[78px] truncate rounded-md bg-surface/95 px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-ink shadow-xs">
+              <span
+                className={`${dims.nodeNameMaxWidth} truncate rounded-md bg-surface/95 px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-ink shadow-xs`}
+              >
                 {node.item.other.nickname}
               </span>
               <span
-                className={`max-w-[82px] truncate rounded-full px-1.5 py-px text-[10px] leading-tight font-semibold ${node.style.pillClass}`}
+                className={`${dims.nodePillMaxWidth} truncate rounded-full px-1.5 py-px text-[10px] leading-tight font-semibold ${node.style.pillClass}`}
               >
                 {node.label}
               </span>
@@ -160,8 +197,8 @@ export function PersonRelationsGraph({
         {overflowPosition !== null ? (
           <div
             style={{
-              left: `${String((overflowPosition.x / GRAPH_WIDTH) * 100)}%`,
-              top: `${String((overflowPosition.y / GRAPH_HEIGHT) * 100)}%`,
+              left: `${String((overflowPosition.x / dims.width) * 100)}%`,
+              top: `${String((overflowPosition.y / dims.height) * 100)}%`,
             }}
             className="absolute -translate-x-1/2 -translate-y-1/2"
           >

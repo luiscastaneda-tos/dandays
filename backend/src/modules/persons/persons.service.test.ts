@@ -3,6 +3,7 @@ import { AppError } from '../../shared/errors/app-error'
 import type { ErrorCode } from '../../shared/errors/error-catalog'
 import { AVATAR_MAX_BYTES, AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
+import { createPersonBodySchema, personSchema, updatePersonBodySchema } from './persons.schemas'
 import type { PersonsRepository } from './persons.repository'
 import {
   type CreatePersonInput,
@@ -107,6 +108,7 @@ class FakePersonsRepository implements PersonsRepository {
       if (query.q !== undefined) {
         const needle = query.q.toLowerCase()
         const haystacks = [
+          person.fullName,
           person.nickname,
           person.relationship,
           person.linkedUser?.displayName,
@@ -155,7 +157,7 @@ class FakePersonsRepository implements PersonsRepository {
       )
     const nodes: StoredGraphNode[] = owned.map((person) => ({
       personId: person.id,
-      displayName: person.nickname ?? person.linkedUser?.displayName ?? '',
+      displayName: person.nickname ?? person.fullName ?? person.linkedUser?.displayName ?? '',
       relationship: person.relationship,
       username: person.linkedUser?.username ?? null,
       avatarPath: person.avatarPath ?? person.linkedUser?.avatarPath ?? null,
@@ -189,7 +191,8 @@ class FakePersonsRepository implements PersonsRepository {
     const now = '2026-12-11T19:00:00.000Z'
     const person: StoredPerson = {
       id: `person-${String(this.sequence)}`,
-      nickname: input.nickname,
+      fullName: input.fullName ?? null,
+      nickname: input.nickname ?? null,
       relationship: input.relationship,
       birthday: input.birthday,
       lifeStatus: input.lifeStatus,
@@ -215,8 +218,10 @@ class FakePersonsRepository implements PersonsRepository {
     if (entry?.accountId !== accountId) {
       return Promise.resolve({ status: 'not_found' })
     }
-    if (input.nickname === null && entry.person.linkedUser === null) {
-      return Promise.resolve({ status: 'nickname_required' })
+    const nextFullName = input.fullName === undefined ? entry.person.fullName : input.fullName
+    const nextNickname = input.nickname === undefined ? entry.person.nickname : input.nickname
+    if (entry.person.linkedUser === null && nextFullName === null && nextNickname === null) {
+      return Promise.resolve({ status: 'name_required' })
     }
     const ownedTags = this.tagsByAccount.get(accountId) ?? new Map<string, string>()
     if (input.tagIds !== undefined && !input.tagIds.every((id) => ownedTags.has(id))) {
@@ -225,7 +230,8 @@ class FakePersonsRepository implements PersonsRepository {
     const previousAvatarPath = entry.person.avatarPath
     const updated: StoredPerson = {
       ...entry.person,
-      nickname: input.nickname === undefined ? entry.person.nickname : input.nickname,
+      fullName: nextFullName,
+      nickname: nextNickname,
       relationship:
         input.relationship === undefined ? entry.person.relationship : input.relationship,
       birthday: input.birthday === undefined ? entry.person.birthday : input.birthday,
@@ -365,8 +371,71 @@ describe('PersonsService', () => {
     )
   })
 
-  it('prevents clearing nickname on an unlinked person, but allows it on a linked person', async () => {
-    const unlinked = await service.create(ACCOUNT_A, {
+  it('supports creating with only fullName, only nickname, both, and rejects neither', async () => {
+    const onlyFullName = await service.create(ACCOUNT_A, {
+      fullName: 'Ana Sofía Ruiz',
+      relationship: null,
+      birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+    expect(onlyFullName.fullName).toBe('Ana Sofía Ruiz')
+    expect(onlyFullName.nickname).toBeNull()
+    expect(onlyFullName.displayName).toBe('Ana Sofía Ruiz')
+
+    const onlyNickname = await service.create(ACCOUNT_A, {
+      nickname: 'Anita',
+      relationship: null,
+      birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+    expect(onlyNickname.fullName).toBeNull()
+    expect(onlyNickname.nickname).toBe('Anita')
+    expect(onlyNickname.displayName).toBe('Anita')
+
+    const both = await service.create(ACCOUNT_A, {
+      fullName: 'Diego Martínez',
+      nickname: 'Dieguito',
+      relationship: null,
+      birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+    expect(both.fullName).toBe('Diego Martínez')
+    expect(both.nickname).toBe('Dieguito')
+    expect(both.displayName).toBe('Dieguito')
+
+    const searchByFullName = await service.list(ACCOUNT_A, { q: 'Martínez', limit: 50 })
+    expect(searchByFullName.items.map((item) => item.id)).toEqual([both.id])
+
+    await expectAppError(
+      service.create(ACCOUNT_A, {
+        fullName: '   ',
+        nickname: null,
+        relationship: null,
+        birthday: null,
+        lifeStatus: 'unknown',
+        phone: null,
+        email: null,
+        avatarPath: null,
+        tagIds: [],
+      }),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('prevents clearing both fullName and nickname on an unlinked person, but allows it on a linked person', async () => {
+    const unlinkedNicknameOnly = await service.create(ACCOUNT_A, {
       nickname: 'Tía Ana',
       relationship: 'Tía',
       birthday: null,
@@ -378,7 +447,31 @@ describe('PersonsService', () => {
     })
 
     await expectAppError(
-      service.update(ACCOUNT_A, unlinked.id, { nickname: null }),
+      service.update(ACCOUNT_A, unlinkedNicknameOnly.id, { nickname: null }),
+      'VALIDATION_ERROR',
+    )
+
+    const unlinkedBoth = await service.create(ACCOUNT_A, {
+      fullName: 'Ana Sofía Ruiz',
+      nickname: 'Tía Ana',
+      relationship: 'Tía',
+      birthday: null,
+      lifeStatus: 'unknown',
+      phone: null,
+      email: null,
+      avatarPath: null,
+      tagIds: [],
+    })
+
+    const afterClearingNickname = await service.update(ACCOUNT_A, unlinkedBoth.id, {
+      nickname: null,
+    })
+    expect(afterClearingNickname.nickname).toBeNull()
+    expect(afterClearingNickname.fullName).toBe('Ana Sofía Ruiz')
+    expect(afterClearingNickname.displayName).toBe('Ana Sofía Ruiz')
+
+    await expectAppError(
+      service.update(ACCOUNT_A, unlinkedBoth.id, { fullName: null }),
       'VALIDATION_ERROR',
     )
 
@@ -386,6 +479,7 @@ describe('PersonsService', () => {
     const linkedPath = `users/user-ana/${AVATAR_FILE_2}`
     repository.seed(ACCOUNT_A, {
       id: 'linked-1',
+      fullName: 'Ana Sofía Ruiz',
       nickname: 'Ana de la prepa',
       relationship: 'Amiga',
       birthday: null,
@@ -405,12 +499,17 @@ describe('PersonsService', () => {
       updatedAt: '2026-12-11T19:00:00.000Z',
     })
 
-    const cleared = await service.update(ACCOUNT_A, 'linked-1', { nickname: null })
-    expect(cleared.nickname).toBeNull()
-    expect(cleared.displayName).toBe('Ana Ruiz')
-    expect(cleared.hasCustomAvatar).toBe(true)
-    expect(cleared.avatarUrl).toContain(customPath)
-    expect(cleared.linkedUser?.avatarUrl).toContain(linkedPath)
+    const clearedNickname = await service.update(ACCOUNT_A, 'linked-1', { nickname: null })
+    expect(clearedNickname.nickname).toBeNull()
+    expect(clearedNickname.displayName).toBe('Ana Sofía Ruiz')
+
+    const clearedBoth = await service.update(ACCOUNT_A, 'linked-1', { fullName: null })
+    expect(clearedBoth.nickname).toBeNull()
+    expect(clearedBoth.fullName).toBeNull()
+    expect(clearedBoth.displayName).toBe('Ana Ruiz')
+    expect(clearedBoth.hasCustomAvatar).toBe(true)
+    expect(clearedBoth.avatarUrl).toContain(customPath)
+    expect(clearedBoth.linkedUser?.avatarUrl).toContain(linkedPath)
   })
 
   it('batch-signs avatars in list and falls back to linkedUser avatar when custom avatar is absent', async () => {
@@ -428,6 +527,7 @@ describe('PersonsService', () => {
     })
     repository.seed(ACCOUNT_A, {
       id: 'linked-1',
+      fullName: null,
       nickname: null,
       relationship: 'Prima',
       birthday: '1995-04-18',
@@ -593,6 +693,7 @@ describe('PersonsService', () => {
     repository.graphMe = { displayName: 'Ana Ruiz', avatarPath: meAvatarPath }
     repository.seed(ACCOUNT_A, {
       id: 'person-pau',
+      fullName: null,
       nickname: 'Pau',
       relationship: 'Prima',
       birthday: null,
@@ -613,6 +714,7 @@ describe('PersonsService', () => {
     })
     repository.seed(ACCOUNT_A, {
       id: 'person-diego',
+      fullName: null,
       nickname: 'Diego',
       relationship: 'Hermano',
       birthday: null,
@@ -651,5 +753,20 @@ describe('PersonsService', () => {
       service.getGraph('user-me', ACCOUNT_A, { tagId: TAG_FOREIGN }),
       'NOT_FOUND',
     )
+  })
+
+  it('validates fullName and nickname rules in person schemas', () => {
+    expect(createPersonBodySchema.parse({ fullName: '  Ana Ruiz  ', nickname: '   ' })).toEqual({
+      fullName: 'Ana Ruiz',
+      nickname: null,
+    })
+    expect(createPersonBodySchema.parse({ nickname: '  Anita  ' })).toEqual({
+      nickname: 'Anita',
+    })
+    expect(createPersonBodySchema.safeParse({}).success).toBe(false)
+    expect(createPersonBodySchema.safeParse({ fullName: '   ', nickname: '' }).success).toBe(false)
+    expect(createPersonBodySchema.safeParse({ fullName: 'a'.repeat(81) }).success).toBe(false)
+    expect(updatePersonBodySchema.parse({ fullName: '' })).toEqual({ fullName: null })
+    expect(personSchema.shape.fullName.safeParse(null).success).toBe(true)
   })
 })

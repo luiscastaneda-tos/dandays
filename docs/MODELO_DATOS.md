@@ -155,7 +155,8 @@ erDiagram
     persons {
         uuid id PK
         uuid account_id FK "de quien es este registro"
-        string nickname "obligatorio si no esta vinculada"
+        varchar full_name "opcional, max 80"
+        string nickname "opcional; requiere nickname o full_name si no esta vinculada"
         string relationship "opcional: tia, mama"
         date birthday "opcional"
         enum life_status "unknown (default), alive, deceased"
@@ -271,7 +272,7 @@ erDiagram
 **Personas.**
 - Una persona es tu registro de alguien: tu apodo, tu foto, tu parentesco y tus etiquetas.
 - Tu "ma" y "la jefa" de tu hermano son **dos registros distintos**. Cuando tu mamá acepta cada solicitud (`person_link_requests`), los dos apuntan a su usuario (`linked_user_id`), pero cada uno conserva su apodo y su foto.
-- El apodo es obligatorio mientras la persona no está vinculada. Vinculada, apodo y foto son opcionales y sin ellos se muestran el nombre y la foto de su perfil.
+- Mientras la persona no está vinculada, debe tener al menos nombre (`full_name`, máx. 80) o apodo (`nickname`). Vinculada, ambos y la foto son opcionales; el nombre visible sigue la precedencia `nickname ?? full_name ?? users.display_name`.
 - Invitar a alguien sin cuenta crea un registro mínimo en `email_invitations` (solo `to_email_hash` para anti-spam; sin PII ni `status`). Ya con cuenta, se le envía una solicitud en `person_link_requests` sin vencimiento (puede aceptarse, rechazarse o cancelarse).
 - Al aceptar una solicitud de vínculo, quien acepta elige si vincula a una de sus personas sin cuenta (conservando apodo, foto, etiquetas y recuerdos) o si crea una persona nueva ya vinculada con apodo y parentesco opcionales. Si ya tenía a esa persona vinculada, solo confirma sin duplicar.
 - `users.email_hash` guarda el HMAC-SHA256 del correo normalizado para comprobar si un correo ya tiene cuenta sin consultar `auth.users` de Supabase ni guardar correos en texto claro.
@@ -314,7 +315,8 @@ Reglas que la base garantiza además de las llaves foráneas simples. Las marcad
 | memories | Portada independiente (`cover_storage_key`) excluyente con `cover_media_id` (`memories_cover_exclusive`) | CHECK (SQL) |
 | folders, memories, persons, tags | `(id, account_id)` único, para las llaves compuestas | Único (Prisma) |
 | media | `(id, memory_id)` único, para la llave compuesta de portada en `memories`; índice parcial de galería `WHERE status = 'ready'` | Único (Prisma) + índice parcial (SQL) |
-| persons | Apodo obligatorio si no está vinculada | CHECK (SQL) |
+| persons | `persons_displayable_check`: requiere `nickname IS NOT NULL OR full_name IS NOT NULL OR linked_user_id IS NOT NULL` | CHECK (SQL) |
+| persons | `persons_full_name_nonempty_check`: `full_name` nulo o no vacío (`full_name IS NULL OR length(btrim(full_name)) > 0`, máx. 80) | CHECK (SQL) |
 | persons | Un registro por usuario vinculado en cada cuenta | Único parcial (SQL) |
 | tags | `name` en minúsculas, sin espacios al inicio/fin y no vacío | CHECK (SQL) |
 | person_link_requests | `person_id` pertenece a `from_account_id` | Llave compuesta `(person_id, from_account_id)` (Prisma) |

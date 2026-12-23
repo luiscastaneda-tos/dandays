@@ -1,11 +1,14 @@
 import type { FieldErrors } from '@/lib/action-result'
+import { personsCopy } from '@/features/persons/copy'
 import type { PersonItem, PersonLifeStatus, TagItem } from '@/features/persons/types'
 
-export type PersonFormTextField = 'nickname' | 'relationship' | 'birthday' | 'phone' | 'email'
+export type PersonFormTextField =
+  'fullName' | 'nickname' | 'relationship' | 'birthday' | 'phone' | 'email'
 
 export type PersonFormStatus = 'idle' | 'submitting' | 'confirm-delete' | 'deleting'
 
 export type PersonFormState = {
+  fullName: string
   nickname: string
   relationship: string
   birthday: string
@@ -32,6 +35,7 @@ export type PersonFormAction =
 
 export function createPersonFormState(person: PersonItem | undefined): PersonFormState {
   return {
+    fullName: person?.fullName ?? '',
     nickname: person?.nickname ?? '',
     relationship: person?.relationship ?? '',
     birthday: person?.birthday ?? '',
@@ -52,12 +56,22 @@ export function personFormReducer(
   action: PersonFormAction,
 ): PersonFormState {
   switch (action.type) {
-    case 'set-field':
+    case 'set-field': {
+      const nextErrors: FieldErrors = { ...state.fieldErrors, [action.field]: undefined }
+      if (action.field === 'fullName' || action.field === 'nickname') {
+        if (nextErrors.fullName?.[0] === personsCopy.validation.fullNameOrNicknameRequired) {
+          nextErrors.fullName = undefined
+        }
+        if (nextErrors.nickname?.[0] === personsCopy.validation.fullNameOrNicknameRequired) {
+          nextErrors.nickname = undefined
+        }
+      }
       return {
         ...state,
         [action.field]: action.value,
-        fieldErrors: { ...state.fieldErrors, [action.field]: undefined },
+        fieldErrors: nextErrors,
       }
+    }
     case 'set-life-status':
       return { ...state, lifeStatus: action.value }
     case 'set-tags':
