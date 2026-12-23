@@ -2,6 +2,7 @@ import type { PrismaClient } from '../../generated/prisma/client'
 import type { EmailHasher } from '../../shared/crypto/email-hash'
 import type { EmailSender } from '../../shared/email/email-sender'
 import type { RouteDefinition } from '../../shared/http/contract/define-route'
+import type { FileStorage } from '../../shared/storage/file-storage'
 import { EmailInvitationsController } from './email-invitations.controller'
 import { createEmailInvitationsRoutes } from './email-invitations.routes'
 import { EmailInvitationsService } from './email-invitations.service'
@@ -12,6 +13,7 @@ export interface EmailInvitationsModuleDeps {
   readonly emailHasher: EmailHasher
   readonly emailSender: EmailSender
   readonly appUrl: string
+  readonly avatars: FileStorage
 }
 
 export interface EmailInvitationsModule {
@@ -28,6 +30,7 @@ export function createEmailInvitationsModule(
     deps.emailHasher,
     deps.emailSender,
     deps.appUrl,
+    deps.avatars,
   )
   const controller = new EmailInvitationsController(service)
   return {

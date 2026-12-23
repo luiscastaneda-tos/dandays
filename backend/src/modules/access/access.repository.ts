@@ -1,6 +1,8 @@
 import type {
   FolderGrantInput,
   MemoryGrantInput,
+  MemoryUploadMode,
+  MemoryViewMode,
   StoredFolderAccess,
   StoredMemoryAccess,
   UpdateAccessOutcome,
@@ -20,6 +22,9 @@ export interface AccessRepository {
     readonly accountId: string
     readonly actorUserId: string
     readonly memoryId: string
+    readonly viewMode: MemoryViewMode
+    readonly uploadMode: MemoryUploadMode
     readonly grants: readonly MemoryGrantInput[]
+    readonly isPublic: boolean
   }): Promise<UpdateAccessOutcome<StoredMemoryAccess>>
 }

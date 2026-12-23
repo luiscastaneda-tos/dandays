@@ -37,7 +37,7 @@ export async function findFolderAutoCovers(
     FROM subtree s
     INNER JOIN memories mem ON mem.folder_id = s.folder_id
     INNER JOIN media m ON m.memory_id = mem.id
-    WHERE m.kind = 'photo' AND m.status = 'ready'
+    WHERE m.kind = 'photo' AND m.status = 'ready' AND mem.view_mode = 'inherit'
     ORDER BY s.root_id, m.created_at DESC, m.id DESC
   `
   return new Map(

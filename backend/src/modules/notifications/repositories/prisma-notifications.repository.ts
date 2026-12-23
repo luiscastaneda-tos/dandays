@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '../../../generated/prisma/client'
 import type { NotificationEvent } from '../../../shared/notifications/notifications-publisher'
+import type { ReactionKindValue } from '../../../shared/reactions/reaction-kinds'
 import {
   addMediaToPayload,
   buildNotificationPayload,
@@ -12,7 +13,9 @@ import {
   memoryLikedPayloadSchema,
   memoryMediaAddedPayloadSchema,
   memorySharedPayloadSchema,
+  mergeLikeToPayload,
   subscriptionPaymentFailedPayloadSchema,
+  type MemoryLikedPayload,
 } from '../notification-payload'
 import type { NotificationsRepository } from '../notifications.repository'
 import type {
@@ -27,6 +30,8 @@ import type {
   StoredNotificationTarget,
   SubscriptionStatusValue,
 } from '../notifications.service'
+
+const EMAIL_INVITATION_VISIBLE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
 
 type ParsedNotificationRow =
   | {
@@ -90,6 +95,8 @@ type ParsedNotificationRow =
       readonly actorUserId: string
       readonly memoryId: string
       readonly mediaId: string | null
+      readonly reactionKind: ReactionKindValue
+      readonly actorsCount: number
     }
   | {
       readonly id: string
@@ -249,6 +256,8 @@ function parseRow(row: {
         actorUserId: parsed.data.actorUserId,
         memoryId: parsed.data.memoryId,
         mediaId: parsed.data.mediaId,
+        reactionKind: parsed.data.reactionKind,
+        actorsCount: parsed.data.actorsCount,
       }
     }
     case 'family_invitation_received': {
@@ -308,15 +317,32 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
     userId: string,
     query: ListNotificationsQuery,
   ): Promise<StoredListNotificationsResult> {
-    const [recipient, unreadCount, pendingIncoming] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
-      this.prisma.notification.count({ where: { userId, readAt: null } }),
-      this.prisma.personLinkRequest.findMany({
-        where: { toUserId: userId, status: 'pending' },
-        select: { id: true },
-      }),
-    ])
-    const counts = { unread: unreadCount, pendingRequests: pendingIncoming.length }
+    const emailInvitationSince = new Date(Date.now() - EMAIL_INVITATION_VISIBLE_WINDOW_MS)
+    const [recipient, unreadCount, pendingIncoming, pendingOutgoingCount, visibleEmailCount] =
+      await Promise.all([
+        this.prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } }),
+        this.prisma.notification.count({ where: { userId, readAt: null } }),
+        this.prisma.personLinkRequest.findMany({
+          where: { toUserId: userId, status: 'pending' },
+          select: { id: true },
+        }),
+        this.prisma.personLinkRequest.count({
+          where: { fromUserId: userId, status: 'pending' },
+        }),
+        this.prisma.emailInvitation.count({
+          where: {
+            fromUserId: userId,
+            dismissedAt: null,
+            createdAt: { gte: emailInvitationSince },
+            OR: [{ personId: null }, { person: { linkedUserId: null } }],
+          },
+        }),
+      ])
+    const counts = {
+      unread: unreadCount,
+      pendingRequests: pendingIncoming.length,
+      sent: pendingOutgoingCount + visibleEmailCount,
+    }
     const recipientDisplayName = recipient?.displayName ?? null
     if (query.filter === 'requests' && pendingIncoming.length === 0) {
       return { recipientDisplayName, items: [], nextCursor: null, counts }
@@ -431,27 +457,48 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
   }
 
   async createMemoryLikeIfNotRecent(event: MemoryLikedEvent, since: Date): Promise<void> {
-    const lockKey = `memory_liked:${event.userId}:${event.memoryId}:${event.mediaId ?? 'memory'}:${event.actorUserId}`
+    const lockKey = `memory_liked:${event.userId}:${event.memoryId}:${event.mediaId ?? 'memory'}`
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
       const recent = await tx.notification.findMany({
         where: {
           userId: event.userId,
           type: 'memory_liked',
-          OR: [{ readAt: null }, { createdAt: { gte: since } }],
-          AND: [
-            { payload: { path: ['memoryId'], equals: event.memoryId } },
-            { payload: { path: ['actorUserId'], equals: event.actorUserId } },
-          ],
+          createdAt: { gte: since },
+          payload: { path: ['memoryId'], equals: event.memoryId },
         },
-        select: { id: true, payload: true },
-        take: 20,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true, payload: true, readAt: true },
       })
-      const alreadyExists = recent.some((row) => {
+      let openUnread: { id: string; payload: MemoryLikedPayload } | null = null
+      let hasReadMatch = false
+      for (const row of recent) {
         const parsed = memoryLikedPayloadSchema.safeParse(row.payload)
-        return parsed.success && parsed.data.mediaId === event.mediaId
-      })
-      if (alreadyExists) {
+        if (!parsed.success || parsed.data.mediaId !== event.mediaId) {
+          continue
+        }
+        if (row.readAt === null) {
+          openUnread = { id: row.id, payload: parsed.data }
+          break
+        }
+        if (
+          parsed.data.actorUserId === event.actorUserId ||
+          parsed.data.actorUserIds.includes(event.actorUserId)
+        ) {
+          hasReadMatch = true
+        }
+      }
+      if (openUnread !== null) {
+        await tx.notification.update({
+          where: { id: openUnread.id },
+          data: {
+            payload: mergeLikeToPayload(openUnread.payload, event.actorUserId, event.reactionKind),
+            createdAt: new Date(),
+          },
+        })
+        return
+      }
+      if (hasReadMatch) {
         return
       }
       await tx.notification.create({
@@ -788,6 +835,8 @@ export class PrismaNotificationsRepository implements NotificationsRepository {
           mediaId: row.mediaId,
           mediaKind,
           available: mediaReady,
+          reactionKind: row.reactionKind,
+          actorsCount: row.actorsCount,
         }
       }
       case 'family_invitation_received': {

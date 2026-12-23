@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { failure, success, type ActionResult } from '@/lib/action-result'
 import { redirectOnAuthError, requireAuthenticatedApi } from '@/lib/api/auth-guard'
 import { createApiClient } from '@/lib/api/client'
@@ -8,7 +9,21 @@ import { readApiError } from '@/lib/api/errors'
 import { attempt } from '@/lib/attempt'
 import { routes } from '@/lib/routes'
 import { notificationsCopy } from '@/features/notifications/copy'
-import type { NotificationFilterParam, NotificationsListData } from '@/features/notifications/types'
+import type {
+  NotificationFilterParam,
+  NotificationsListData,
+  SentInvitationsData,
+} from '@/features/notifications/types'
+
+const resendEmailSchema = z.string().trim().pipe(z.email(notificationsCopy.sent.emailInvalidError))
+
+export type ResendEmailInvitationOutcome =
+  | { readonly ok: true }
+  | {
+      readonly ok: false
+      readonly code: 'VALIDATION_ERROR' | 'EMAIL_INVITATION_LIMIT_REACHED' | 'NOT_FOUND' | 'UNKNOWN'
+      readonly message: string
+    }
 
 export async function getUnreadNotificationsCountAction(): Promise<number | null> {
   const client = await createApiClient()
@@ -161,5 +176,136 @@ export async function declineFamilyInvitationFromNotificationAction(
   }
   revalidatePath(routes.notifications)
   revalidatePath(routes.accountBilling)
+  return success(null)
+}
+
+export async function getSentInvitationsAction(
+  cursor?: string,
+): Promise<ActionResult<SentInvitationsData>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.GET('/api/v1/sent', {
+      params: {
+        query: cursor !== undefined ? { cursor } : {},
+      },
+    }),
+  )
+  if (result === null) {
+    return failure(notificationsCopy.sent.errorTitle)
+  }
+  if (result.data === undefined) {
+    redirectOnAuthError(result.response.status, result.error)
+    return failure(notificationsCopy.sent.errorTitle)
+  }
+  return success(result.data)
+}
+
+export async function cancelSentLinkRequestAction(personId: string): Promise<ActionResult<null>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.DELETE('/api/v1/persons/{personId}/link-request', {
+      params: { path: { personId } },
+    }),
+  )
+  if (result === null) {
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  if (!result.response.ok) {
+    redirectOnAuthError(result.response.status, result.error)
+    const apiError = readApiError(result.error)
+    if (apiError.code === 'LINK_REQUEST_NOT_PENDING' || apiError.code === 'NOT_FOUND') {
+      return failure(notificationsCopy.toasts.notPending)
+    }
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  revalidatePath(routes.notifications)
+  revalidatePath(routes.persons)
+  revalidatePath(routes.personDetail(personId))
+  return success(null)
+}
+
+export async function resendEmailInvitationAction(
+  id: string,
+  email?: string,
+): Promise<ResendEmailInvitationOutcome> {
+  let normalizedEmail: string | undefined
+  if (email !== undefined) {
+    const parsed = resendEmailSchema.safeParse(email)
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message ?? notificationsCopy.sent.emailInvalidError,
+      }
+    }
+    normalizedEmail = parsed.data.toLowerCase()
+  }
+
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.POST('/api/v1/email-invitations/{id}/resend', {
+      params: { path: { id } },
+      body: normalizedEmail !== undefined ? { email: normalizedEmail } : {},
+    }),
+  )
+  if (result === null) {
+    return { ok: false, code: 'UNKNOWN', message: notificationsCopy.toasts.actionError }
+  }
+  if (result.data === undefined) {
+    redirectOnAuthError(result.response.status, result.error)
+    const apiError = readApiError(result.error)
+    if (apiError.code === 'EMAIL_INVITATION_LIMIT_REACHED') {
+      return {
+        ok: false,
+        code: 'EMAIL_INVITATION_LIMIT_REACHED',
+        message: notificationsCopy.sent.limitReachedError,
+      }
+    }
+    if (apiError.code === 'VALIDATION_ERROR') {
+      return {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        message: notificationsCopy.sent.emailMismatchError,
+      }
+    }
+    if (apiError.code === 'NOT_FOUND') {
+      return {
+        ok: false,
+        code: 'NOT_FOUND',
+        message: notificationsCopy.sent.emailNotFoundError,
+      }
+    }
+    if (apiError.code === 'EMAIL_DELIVERY_FAILED') {
+      return {
+        ok: false,
+        code: 'UNKNOWN',
+        message: notificationsCopy.sent.emailDeliveryFailedError,
+      }
+    }
+    return { ok: false, code: 'UNKNOWN', message: notificationsCopy.toasts.actionError }
+  }
+  revalidatePath(routes.notifications)
+  return { ok: true }
+}
+
+export async function dismissEmailInvitationAction(id: string): Promise<ActionResult<null>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.DELETE('/api/v1/email-invitations/{id}', {
+      params: { path: { id } },
+    }),
+  )
+  if (result === null) {
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  if (!result.response.ok) {
+    redirectOnAuthError(result.response.status, result.error)
+    const apiError = readApiError(result.error)
+    if (apiError.code === 'NOT_FOUND') {
+      return failure(notificationsCopy.sent.emailNotFoundError)
+    }
+    return failure(notificationsCopy.toasts.actionError)
+  }
+  revalidatePath(routes.notifications)
   return success(null)
 }

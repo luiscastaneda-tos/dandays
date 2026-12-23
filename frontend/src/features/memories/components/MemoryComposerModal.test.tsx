@@ -7,16 +7,26 @@ import type { FolderOption, MemoryDetail, PersonChoice } from '@/features/memori
 import { PersonQuickCreateProvider } from '@/providers/PersonQuickCreateProvider'
 import { ToastProvider } from '@/providers/ToastProvider'
 
-const { pushMock, createMemoryActionMock, updateMemoryActionMock, searchMentionPersonsActionMock } =
-  vi.hoisted(() => ({
-    pushMock: vi.fn(),
-    createMemoryActionMock: vi.fn(),
-    updateMemoryActionMock: vi.fn(),
-    searchMentionPersonsActionMock: vi.fn(),
-  }))
+const {
+  pushMock,
+  createMemoryActionMock,
+  updateMemoryActionMock,
+  searchMentionPersonsActionMock,
+  getLinkedContactsCountActionMock,
+  getFolderAccessActionMock,
+  searchShareTargetsActionMock,
+} = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  createMemoryActionMock: vi.fn(),
+  updateMemoryActionMock: vi.fn(),
+  searchMentionPersonsActionMock: vi.fn(),
+  getLinkedContactsCountActionMock: vi.fn(),
+  getFolderAccessActionMock: vi.fn(),
+  searchShareTargetsActionMock: vi.fn(),
+}))
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, refresh: vi.fn() }),
 }))
 
 vi.mock('@/providers/ProfileProvider', () => ({
@@ -31,6 +41,14 @@ vi.mock('@/features/memories/actions', () => ({
   createMemoryAction: createMemoryActionMock,
   updateMemoryAction: updateMemoryActionMock,
   searchMentionPersonsAction: searchMentionPersonsActionMock,
+}))
+
+vi.mock('@/features/memories/social-actions', () => ({
+  getLinkedContactsCountAction: getLinkedContactsCountActionMock,
+  getFolderAccessAction: getFolderAccessActionMock,
+  searchShareTargetsAction: searchShareTargetsActionMock,
+  getMemoryAccessAction: vi.fn(),
+  updateMemoryAccessAction: vi.fn(),
 }))
 
 import { MentionPickerPanel } from '@/features/memories/components/MentionPickerPanel'
@@ -49,7 +67,7 @@ const viajesFolder: FolderOption = {
   name: 'Viajes',
   parentId: null,
   depth: 0,
-  access: null,
+  access: { mode: 'shared', inheritsAccess: true, peopleCount: 5, preview: [] },
 }
 
 const folderOptions: FolderOption[] = [familiaFolder, viajesFolder]
@@ -101,6 +119,11 @@ describe('MemoryComposerModal', () => {
     vi.clearAllMocks()
     searchMentionPersonsActionMock.mockResolvedValue(success([]))
     createMemoryActionMock.mockResolvedValue(success(sampleMemory))
+    getLinkedContactsCountActionMock.mockResolvedValue(success(12))
+    getFolderAccessActionMock.mockResolvedValue(
+      success({ inheritsAccess: true, parent: null, direct: [], inherited: [] }),
+    )
+    searchShareTargetsActionMock.mockResolvedValue(success([]))
   })
 
   it('requires selecting a folder when opened without defaultFolderId', async () => {
@@ -205,6 +228,63 @@ describe('MemoryComposerModal', () => {
       expect(createMemoryActionMock).toHaveBeenCalledWith(
         expect.objectContaining({
           emotions: ['alegria', 'nostalgia'],
+        }),
+      )
+    })
+  })
+
+  it('opens Privacy modal in draft mode from the interactive pill and sends privacy on create', async () => {
+    const user = userEvent.setup()
+
+    renderWithProviders(
+      <MemoryComposerModal
+        open
+        mode="create"
+        folderOptions={folderOptions}
+        defaultFolderId={viajesFolder.id}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    )
+
+    const privacyPill = screen.getByRole('button', {
+      name: memoriesCopy.composer.privacyButtonAria('Heredado · 5'),
+    })
+    expect(privacyPill).toHaveTextContent('Heredado · 5')
+
+    await user.click(privacyPill)
+
+    const privacyDialog = screen.getByRole('dialog', {
+      name: memoriesCopy.privacyModal.draftTitle,
+    })
+    const viewGroup = within(privacyDialog).getByRole('radiogroup', {
+      name: memoriesCopy.privacyModal.viewHeading,
+    })
+    await user.click(within(viewGroup).getByRole('radio', { name: /Solo yo/i }))
+    await user.click(
+      within(privacyDialog).getByRole('button', { name: memoriesCopy.privacyModal.done }),
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: memoriesCopy.composer.privacyButtonAria(memoriesCopy.composer.privacyPillOnlyMe),
+      }),
+    ).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(memoriesCopy.composer.titleAriaLabel), 'Solo mío')
+    await user.click(screen.getByRole('button', { name: memoriesCopy.composer.submitCreate }))
+
+    await waitFor(() => {
+      expect(createMemoryActionMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Solo mío',
+          privacy: {
+            viewMode: 'only_me',
+            uploadMode: 'only_me',
+            viewGrants: [],
+            uploadGrants: [],
+            public: false,
+          },
         }),
       )
     })

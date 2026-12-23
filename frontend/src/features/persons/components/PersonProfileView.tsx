@@ -1,10 +1,11 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, type ChangeEvent } from 'react'
+import { useCallback, useReducer, type ChangeEvent } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
+import { Chip } from '@/components/atoms/Chip'
 import { ArrowLeftIcon, CakeIcon, PencilIcon, PlusIcon } from '@/components/atoms/icons'
 import { ActionLink, ButtonLink } from '@/components/atoms/Link'
 import { Spinner } from '@/components/atoms/Spinner'
@@ -19,42 +20,62 @@ import { LinkPersonModal } from '@/features/persons/components/LinkPersonModal'
 import { PersonDetailsCard } from '@/features/persons/components/PersonDetailsCard'
 import { PersonFormModal } from '@/features/persons/components/PersonFormModal'
 import { PersonMemoriesSection } from '@/features/persons/components/PersonMemoriesSection'
+import { PersonRelationsCard } from '@/features/persons/components/PersonRelationsCard'
 import { personsCopy } from '@/features/persons/copy'
+import {
+  createInitialPersonProfileState,
+  personProfileReducer,
+} from '@/features/persons/hooks/personProfile.reducer'
 import { cancelLinkRequestAction } from '@/features/persons/link-actions'
 import { personAvatarUploadMessages } from '@/features/persons/schemas'
-import type { PersonItem, PersonMemoriesData, TagItem } from '@/features/persons/types'
+import type {
+  PersonItem,
+  PersonMemoriesData,
+  PersonRelationItem,
+  TagItem,
+} from '@/features/persons/types'
 import { useToast } from '@/providers/ToastProvider'
+
+const EMPTY_RELATIONS: PersonRelationItem[] = []
 
 type PersonProfileViewProps = {
   initialPerson: PersonItem
   initialTags: TagItem[]
   initialMemories: PersonMemoriesData
+  initialRelations?: PersonRelationItem[]
+  initialRelationsError?: boolean
 }
-
-type ActiveProfileModal = 'none' | 'edit' | 'link' | 'invite'
 
 export function PersonProfileView({
   initialPerson,
   initialTags,
   initialMemories,
+  initialRelations = EMPTY_RELATIONS,
+  initialRelationsError = false,
 }: PersonProfileViewProps) {
   const router = useRouter()
   const toast = useToast()
-  const { profile, toasts } = personsCopy
-  const [activeModal, setActiveModal] = useState<ActiveProfileModal>('none')
-  const [uploadingPhoto, setUploadingPhoto] = useState(false)
-  const [cancelingLink, setCancelingLink] = useState(false)
+  const { profile, toasts, relations: relationsCopy } = personsCopy
+  const [state, dispatch] = useReducer(
+    personProfileReducer,
+    initialRelations.length,
+    createInitialPersonProfileState,
+  )
 
   const person = initialPerson
   const birthdayShort = formatBirthdayShort(person.birthday)
 
+  const handleRelationsCountChange = useCallback((count: number) => {
+    dispatch({ type: 'set_relations_count', count })
+  }, [])
+
   async function handleQuickPhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (file === undefined || uploadingPhoto) {
+    if (file === undefined || state.uploadingPhoto) {
       return
     }
-    setUploadingPhoto(true)
+    dispatch({ type: 'set_uploading_photo', uploading: true })
     try {
       const uploaded = await uploadPreparedAvatar(
         file,
@@ -75,15 +96,15 @@ export function PersonProfileView({
     } catch {
       toast.error(appCopy.errors.unexpected)
     } finally {
-      setUploadingPhoto(false)
+      dispatch({ type: 'set_uploading_photo', uploading: false })
     }
   }
 
   async function handleCancelPendingLink() {
-    if (cancelingLink) {
+    if (state.cancelingLink) {
       return
     }
-    setCancelingLink(true)
+    dispatch({ type: 'set_canceling_link', canceling: true })
     try {
       const result = await cancelLinkRequestAction(person.id)
       if (!result.ok) {
@@ -95,7 +116,7 @@ export function PersonProfileView({
     } catch {
       toast.error(appCopy.errors.unexpected)
     } finally {
-      setCancelingLink(false)
+      dispatch({ type: 'set_canceling_link', canceling: false })
     }
   }
 
@@ -109,7 +130,7 @@ export function PersonProfileView({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => setActiveModal('edit')}
+          onClick={() => dispatch({ type: 'set_modal', modal: 'edit' })}
           aria-label={profile.edit}
           className="md:hidden"
         >
@@ -132,7 +153,7 @@ export function PersonProfileView({
               id="person-quick-photo"
               type="file"
               accept={avatarContentTypes.join(',')}
-              disabled={uploadingPhoto}
+              disabled={state.uploadingPhoto}
               onChange={(event) => void handleQuickPhotoChange(event)}
               className="peer sr-only"
             />
@@ -141,10 +162,10 @@ export function PersonProfileView({
               aria-label={profile.changePhoto}
               title={profile.changePhoto}
               className={`absolute right-0 bottom-0 inline-flex size-8 items-center justify-center rounded-full border-2 border-surface bg-primary text-on-primary shadow-sm transition-colors hover:bg-primary-hover peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
-                uploadingPhoto ? 'pointer-events-none opacity-70' : 'cursor-pointer'
+                state.uploadingPhoto ? 'pointer-events-none opacity-70' : 'cursor-pointer'
               }`}
             >
-              {uploadingPhoto ? <Spinner size={14} /> : <PencilIcon size={14} />}
+              {state.uploadingPhoto ? <Spinner size={14} /> : <PencilIcon size={14} />}
             </label>
           </div>
 
@@ -182,7 +203,11 @@ export function PersonProfileView({
         </div>
 
         <div className="hidden flex-wrap items-center gap-2.5 md:flex">
-          <Button variant="secondary" size="sm" onClick={() => setActiveModal('edit')}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => dispatch({ type: 'set_modal', modal: 'edit' })}
+          >
             <PencilIcon size={15} />
             {profile.edit}
           </Button>
@@ -193,51 +218,116 @@ export function PersonProfileView({
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <PersonMemoriesSection
-          personId={person.id}
-          displayName={person.displayName}
-          hasLinkedAccount={person.linkedUser !== null}
-          initialMemories={initialMemories}
-        />
-        <PersonDetailsCard
-          person={person}
-          cancelingLink={cancelingLink}
-          onOpenLinkModal={() => setActiveModal('link')}
-          onOpenInviteModal={() => setActiveModal('invite')}
-          onCancelPendingLink={() => void handleCancelPendingLink()}
-        />
+      <div
+        role="tablist"
+        aria-label={person.displayName}
+        className="grid grid-cols-3 gap-1 rounded-full border border-line-soft bg-surface p-1 lg:hidden"
+      >
+        <Chip
+          role="tab"
+          variant="subtle"
+          size="sm"
+          selected={state.mobileTab === 'memories'}
+          aria-selected={state.mobileTab === 'memories'}
+          onClick={() => dispatch({ type: 'set_mobile_tab', tab: 'memories' })}
+          className="justify-center"
+        >
+          {relationsCopy.mobileTabMemories(initialMemories.counts.all)}
+        </Chip>
+        <Chip
+          role="tab"
+          variant="subtle"
+          size="sm"
+          selected={state.mobileTab === 'details'}
+          aria-selected={state.mobileTab === 'details'}
+          onClick={() => dispatch({ type: 'set_mobile_tab', tab: 'details' })}
+          className="justify-center"
+        >
+          {relationsCopy.mobileTabDetails}
+        </Chip>
+        <Chip
+          role="tab"
+          variant="subtle"
+          size="sm"
+          selected={state.mobileTab === 'relations'}
+          aria-selected={state.mobileTab === 'relations'}
+          onClick={() => dispatch({ type: 'set_mobile_tab', tab: 'relations' })}
+          className="justify-center"
+        >
+          {relationsCopy.mobileTabRelations(state.relationsCount)}
+        </Chip>
       </div>
 
-      {activeModal === 'edit' ? (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className={state.mobileTab === 'memories' ? 'block' : 'hidden lg:block'}>
+          <PersonMemoriesSection
+            personId={person.id}
+            displayName={person.displayName}
+            hasLinkedAccount={person.linkedUser !== null}
+            initialMemories={initialMemories}
+          />
+        </div>
+
+        <div
+          className={`flex flex-col gap-6 ${
+            state.mobileTab === 'memories' ? 'hidden lg:flex' : 'flex'
+          }`}
+        >
+          <div className={state.mobileTab === 'details' ? 'block' : 'hidden lg:block'}>
+            <PersonDetailsCard
+              person={person}
+              cancelingLink={state.cancelingLink}
+              onOpenLinkModal={() => dispatch({ type: 'set_modal', modal: 'link' })}
+              onOpenInviteModal={() => dispatch({ type: 'set_modal', modal: 'invite' })}
+              onCancelPendingLink={() => void handleCancelPendingLink()}
+            />
+          </div>
+
+          <div className={state.mobileTab === 'relations' ? 'block' : 'hidden lg:block'}>
+            <PersonRelationsCard
+              key={person.id}
+              personId={person.id}
+              personName={person.displayName}
+              personAvatarUrl={person.avatarUrl}
+              initialRelations={initialRelations}
+              initialError={initialRelationsError}
+              tags={initialTags}
+              onCountChange={handleRelationsCountChange}
+            />
+          </div>
+        </div>
+      </div>
+
+      {state.activeModal === 'edit' ? (
         <PersonFormModal
           key={`${person.id}-${person.updatedAt}`}
           open
           mode="edit"
           person={person}
           tags={initialTags}
-          onClose={() => setActiveModal('none')}
+          onClose={() => dispatch({ type: 'set_modal', modal: 'none' })}
           onSaved={() => router.refresh()}
           onDeleted={() => router.replace(routes.persons)}
           onTagCreated={() => router.refresh()}
         />
       ) : null}
 
-      {activeModal === 'link' ? (
+      {state.activeModal === 'link' ? (
         <LinkPersonModal
           open
           personId={person.id}
           personName={person.displayName}
-          onClose={() => setActiveModal('none')}
+          onClose={() => dispatch({ type: 'set_modal', modal: 'none' })}
           onLinked={() => router.refresh()}
         />
       ) : null}
 
-      {activeModal === 'invite' ? (
+      {state.activeModal === 'invite' ? (
         <InviteByEmailModal
           open
+          personId={person.id}
           personName={person.displayName}
-          onClose={() => setActiveModal('none')}
+          onClose={() => dispatch({ type: 'set_modal', modal: 'none' })}
         />
       ) : null}
     </div>

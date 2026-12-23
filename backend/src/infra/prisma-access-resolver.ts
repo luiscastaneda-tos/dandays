@@ -62,7 +62,7 @@ export class PrismaAccessResolver implements AccessResolver {
   async resolveMemory(userId: string, memoryId: string): Promise<ResolvedAccess | null> {
     const memory = await this.prisma.memory.findUnique({
       where: { id: memoryId },
-      select: { id: true, accountId: true, folderId: true },
+      select: { id: true, accountId: true, folderId: true, viewMode: true, uploadMode: true },
     })
     if (memory === null) {
       return null
@@ -115,13 +115,35 @@ export class PrismaAccessResolver implements AccessResolver {
     const matchingFolderGrantIds = new Set(
       folderGrants.flatMap((grant) => (grant.folderId === null ? [] : [grant.folderId])),
     )
-    return evaluateMemoryAccess({
+    const folderAccess = evaluateFolderAccess({
       accountId: memory.accountId,
       isOwner: false,
       leafToRootChain,
       matchingFolderGrantIds,
-      directMemoryGrants: memoryGrants,
     })
+    const canUpload =
+      memory.uploadMode === 'contacts' ||
+      (memory.uploadMode === 'selected' &&
+        memoryGrants.some((grant) => grant.level === 'contribute'))
+    if (canUpload) {
+      return {
+        role: 'contribute',
+        accountId: memory.accountId,
+        highestAccessibleFolderId: folderAccess?.highestAccessibleFolderId ?? null,
+      }
+    }
+    const canView =
+      (memory.viewMode === 'inherit' && (folderAccess !== null || memoryGrants.length > 0)) ||
+      memory.viewMode === 'contacts' ||
+      (memory.viewMode === 'selected' && memoryGrants.length > 0)
+    if (!canView) {
+      return null
+    }
+    return {
+      role: 'comment',
+      accountId: memory.accountId,
+      highestAccessibleFolderId: folderAccess?.highestAccessibleFolderId ?? null,
+    }
   }
 
   async getFolderChainRootToLeaf(folderId: string): Promise<readonly FolderChainNode[]> {

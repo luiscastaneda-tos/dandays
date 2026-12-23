@@ -10,6 +10,8 @@ import type { FileStorage, SignedUpload } from '../../shared/storage/file-storag
 import type { AccessRepository } from './access.repository'
 import {
   AccessService,
+  MAX_GRANTS_PER_RESOURCE,
+  type MemoryGrantInput,
   type StoredFolderAccess,
   type StoredMemoryAccess,
   type UpdateAccessOutcome,
@@ -79,10 +81,20 @@ class FakeAccessRepository implements AccessRepository {
     inherited: [],
   }
   memoryData: StoredMemoryAccess = {
-    parent: { id: FOLDER_ID, name: 'Familia' },
-    direct: [],
-    inherited: [],
+    viewMode: 'inherit',
+    uploadMode: 'only_me',
+    public: { active: false, link: null },
+    inherited: {
+      fromFolder: { id: FOLDER_ID, name: 'Familia' },
+      count: 0,
+      preview: [],
+    },
+    viewGrants: [],
+    uploadGrants: [],
+    contactsCount: 2,
+    effective: { viewers: 0, uploaders: 0 },
   }
+  lastMemoryGrants: readonly MemoryGrantInput[] = []
   getFolderAccess(): Promise<StoredFolderAccess | null> {
     return Promise.resolve(this.folderData)
   }
@@ -97,7 +109,10 @@ class FakeAccessRepository implements AccessRepository {
   getMemoryAccess(): Promise<StoredMemoryAccess | null> {
     return Promise.resolve(this.memoryData)
   }
-  replaceMemoryAccess(): Promise<UpdateAccessOutcome<StoredMemoryAccess>> {
+  replaceMemoryAccess(input: {
+    readonly grants: readonly MemoryGrantInput[]
+  }): Promise<UpdateAccessOutcome<StoredMemoryAccess>> {
+    this.lastMemoryGrants = input.grants
     return Promise.resolve({
       status: 'updated',
       data: this.memoryData,
@@ -118,7 +133,13 @@ describe('AccessService', () => {
     )
 
     await service.updateFolderAccess(OWNER_ID, FOLDER_ID, { inheritsAccess: true, grants: [] })
-    await service.updateMemoryAccess(OWNER_ID, MEMORY_ID, { grants: [] })
+    await service.updateMemoryAccess(OWNER_ID, MEMORY_ID, {
+      viewMode: 'selected',
+      uploadMode: 'selected',
+      viewGrants: [],
+      uploadGrants: [],
+      public: false,
+    })
 
     expect(notifications.events).toEqual([
       {
@@ -139,6 +160,121 @@ describe('AccessService', () => {
         actorUserId: OWNER_ID,
         memoryId: MEMORY_ID,
       },
+    ])
+  })
+
+  it('hydrates public link url and inherited preview avatars on getMemoryAccess', async () => {
+    const repo = new FakeAccessRepository()
+    repo.memoryData = {
+      viewMode: 'contacts',
+      uploadMode: 'selected',
+      public: {
+        active: true,
+        link: {
+          id: '66666666-6666-4666-8666-666666666666',
+          token: 'abc123tokenValueHere99',
+          accessMode: 'view_only',
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      },
+      inherited: {
+        fromFolder: { id: FOLDER_ID, name: 'Familia' },
+        count: 1,
+        preview: [
+          {
+            type: 'person',
+            id: '77777777-7777-4777-8777-777777777777',
+            displayName: 'Mamá',
+            avatarPath: 'persons/mama.jpg',
+            linked: true,
+          },
+        ],
+      },
+      viewGrants: [],
+      uploadGrants: [
+        {
+          target: {
+            type: 'tag',
+            id: '88888888-8888-4888-8888-888888888888',
+            name: 'Primos',
+            personCount: 3,
+            linkedCount: 2,
+          },
+        },
+      ],
+      contactsCount: 5,
+      effective: { viewers: 5, uploaders: 2 },
+    }
+    const service = new AccessService(
+      repo,
+      new FakeAccessResolver(),
+      new FakeStorage(),
+      new FakeNotifications(),
+      'https://dandays.app/',
+    )
+
+    const result = await service.getMemoryAccess(OWNER_ID, MEMORY_ID)
+
+    expect(result.public.link?.url).toBe('https://dandays.app/r/abc123tokenValueHere99')
+    expect(result.inherited.preview[0]?.avatarUrl).toBe('https://s.test/persons/mama.jpg')
+    expect(result.uploadGrants).toHaveLength(1)
+  })
+
+  it('rejects uploadMode=contacts when viewMode is not contacts and deduplicates grants keeping contribute', async () => {
+    const repo = new FakeAccessRepository()
+    const service = new AccessService(
+      repo,
+      new FakeAccessResolver(),
+      new FakeStorage(),
+      new FakeNotifications(),
+    )
+
+    await expect(
+      service.updateMemoryAccess(OWNER_ID, MEMORY_ID, {
+        viewMode: 'only_me',
+        uploadMode: 'contacts',
+        viewGrants: [],
+        uploadGrants: [],
+        public: false,
+      }),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: {
+        fields: [
+          {
+            field: 'body.viewMode',
+            message: 'When all contacts can upload, viewMode must be contacts.',
+          },
+        ],
+      },
+    })
+
+    const tooMany = Array.from({ length: MAX_GRANTS_PER_RESOURCE + 1 }, (_, index) => ({
+      personId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    }))
+    await expect(
+      service.updateMemoryAccess(OWNER_ID, MEMORY_ID, {
+        viewMode: 'selected',
+        uploadMode: 'only_me',
+        viewGrants: tooMany,
+        uploadGrants: [],
+        public: false,
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+
+    const personA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const tagB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    await service.updateMemoryAccess(OWNER_ID, MEMORY_ID, {
+      viewMode: 'selected',
+      uploadMode: 'selected',
+      viewGrants: [{ personId: personA }, { tagId: tagB }],
+      uploadGrants: [{ personId: personA }, { tagId: tagB }],
+      public: false,
+    })
+
+    expect(repo.lastMemoryGrants).toEqual([
+      { personId: personA, level: 'contribute' },
+      { tagId: tagB, level: 'contribute' },
     ])
   })
 

@@ -69,6 +69,7 @@
                   "PAYMENT_FAILED",
                   "PUBLIC_LINK_MODE_UNAVAILABLE",
                   "RATE_LIMITED",
+                  "PERSON_RELATION_EXISTS",
                   "INTERNAL_ERROR"
                 ]
               },
@@ -3545,6 +3546,796 @@
         }
       }
     },
+    "/api/v1/persons/{personId}/relations": {
+      "get": {
+        "summary": "List private relations for a person",
+        "description": "Returns all relations involving the person in the active account, inverted to their perspective and ordered by relation group and name.",
+        "tags": [
+          "persons"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "personId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Relations for the requested person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "relationId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "other": {
+                            "type": "object",
+                            "properties": {
+                              "personId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "nickname": {
+                                "type": "string",
+                                "example": "Armando"
+                              },
+                              "avatarUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uri"
+                              },
+                              "hasAccount": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "personId",
+                              "nickname",
+                              "avatarUrl",
+                              "hasAccount"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "parent",
+                              "child",
+                              "sibling",
+                              "grandparent",
+                              "grandchild",
+                              "uncle_aunt",
+                              "nephew_niece",
+                              "cousin",
+                              "partner",
+                              "spouse",
+                              "in_law_parent",
+                              "in_law_child",
+                              "in_law_sibling",
+                              "godparent",
+                              "godchild",
+                              "boss",
+                              "subordinate",
+                              "coworker",
+                              "teacher",
+                              "student",
+                              "coach",
+                              "trainee",
+                              "friend",
+                              "acquaintance",
+                              "pet",
+                              "pet_owner"
+                            ],
+                            "description": "Relation kind from the active person perspective.",
+                            "example": "parent"
+                          },
+                          "form": {
+                            "type": "string",
+                            "enum": [
+                              "f",
+                              "m",
+                              "n"
+                            ],
+                            "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                            "example": "n"
+                          },
+                          "inverseForm": {
+                            "type": "string",
+                            "enum": [
+                              "f",
+                              "m",
+                              "n"
+                            ],
+                            "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                            "example": "n"
+                          }
+                        },
+                        "required": [
+                          "relationId",
+                          "other",
+                          "kind",
+                          "form",
+                          "inverseForm"
+                        ],
+                        "description": "A relation between two persons from the requested person perspective."
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "count"
+                  ],
+                  "description": "All relations involving the requested person."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a private relation between two persons",
+        "description": "Creates a private relation between two distinct persons owned by the active account. Sends no notifications.",
+        "tags": [
+          "persons"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "personId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "relatedPersonId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "parent",
+                      "child",
+                      "sibling",
+                      "grandparent",
+                      "grandchild",
+                      "uncle_aunt",
+                      "nephew_niece",
+                      "cousin",
+                      "partner",
+                      "spouse",
+                      "in_law_parent",
+                      "in_law_child",
+                      "in_law_sibling",
+                      "godparent",
+                      "godchild",
+                      "boss",
+                      "subordinate",
+                      "coworker",
+                      "teacher",
+                      "student",
+                      "coach",
+                      "trainee",
+                      "friend",
+                      "acquaintance",
+                      "pet",
+                      "pet_owner"
+                    ],
+                    "description": "Relation kind from the active person perspective.",
+                    "example": "parent"
+                  },
+                  "form": {
+                    "type": "string",
+                    "enum": [
+                      "f",
+                      "m",
+                      "n"
+                    ],
+                    "default": "n",
+                    "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                    "example": "n"
+                  },
+                  "inverseForm": {
+                    "type": "string",
+                    "enum": [
+                      "f",
+                      "m",
+                      "n"
+                    ],
+                    "default": "n",
+                    "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                    "example": "n"
+                  }
+                },
+                "required": [
+                  "relatedPersonId",
+                  "kind"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created relation from the requested person perspective.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "relationId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "other": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nickname": {
+                          "type": "string",
+                          "example": "Armando"
+                        },
+                        "avatarUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "hasAccount": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "nickname",
+                        "avatarUrl",
+                        "hasAccount"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "parent",
+                        "child",
+                        "sibling",
+                        "grandparent",
+                        "grandchild",
+                        "uncle_aunt",
+                        "nephew_niece",
+                        "cousin",
+                        "partner",
+                        "spouse",
+                        "in_law_parent",
+                        "in_law_child",
+                        "in_law_sibling",
+                        "godparent",
+                        "godchild",
+                        "boss",
+                        "subordinate",
+                        "coworker",
+                        "teacher",
+                        "student",
+                        "coach",
+                        "trainee",
+                        "friend",
+                        "acquaintance",
+                        "pet",
+                        "pet_owner"
+                      ],
+                      "description": "Relation kind from the active person perspective.",
+                      "example": "parent"
+                    },
+                    "form": {
+                      "type": "string",
+                      "enum": [
+                        "f",
+                        "m",
+                        "n"
+                      ],
+                      "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                      "example": "n"
+                    },
+                    "inverseForm": {
+                      "type": "string",
+                      "enum": [
+                        "f",
+                        "m",
+                        "n"
+                      ],
+                      "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                      "example": "n"
+                    }
+                  },
+                  "required": [
+                    "relationId",
+                    "other",
+                    "kind",
+                    "form",
+                    "inverseForm"
+                  ],
+                  "description": "A relation between two persons from the requested person perspective."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error. Possible codes: PERSON_RELATION_EXISTS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/persons/{personId}/relations/{relationId}": {
+      "patch": {
+        "summary": "Update a private relation between two persons",
+        "description": "Updates kind and/or grammatical forms interpreted from the requested person perspective.",
+        "tags": [
+          "persons"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "personId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "relationId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "parent",
+                      "child",
+                      "sibling",
+                      "grandparent",
+                      "grandchild",
+                      "uncle_aunt",
+                      "nephew_niece",
+                      "cousin",
+                      "partner",
+                      "spouse",
+                      "in_law_parent",
+                      "in_law_child",
+                      "in_law_sibling",
+                      "godparent",
+                      "godchild",
+                      "boss",
+                      "subordinate",
+                      "coworker",
+                      "teacher",
+                      "student",
+                      "coach",
+                      "trainee",
+                      "friend",
+                      "acquaintance",
+                      "pet",
+                      "pet_owner"
+                    ],
+                    "description": "Relation kind from the active person perspective.",
+                    "example": "parent"
+                  },
+                  "form": {
+                    "type": "string",
+                    "enum": [
+                      "f",
+                      "m",
+                      "n"
+                    ],
+                    "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                    "example": "n"
+                  },
+                  "inverseForm": {
+                    "type": "string",
+                    "enum": [
+                      "f",
+                      "m",
+                      "n"
+                    ],
+                    "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                    "example": "n"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated relation from the requested person perspective.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "relationId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "other": {
+                      "type": "object",
+                      "properties": {
+                        "personId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "nickname": {
+                          "type": "string",
+                          "example": "Armando"
+                        },
+                        "avatarUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "hasAccount": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "personId",
+                        "nickname",
+                        "avatarUrl",
+                        "hasAccount"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "parent",
+                        "child",
+                        "sibling",
+                        "grandparent",
+                        "grandchild",
+                        "uncle_aunt",
+                        "nephew_niece",
+                        "cousin",
+                        "partner",
+                        "spouse",
+                        "in_law_parent",
+                        "in_law_child",
+                        "in_law_sibling",
+                        "godparent",
+                        "godchild",
+                        "boss",
+                        "subordinate",
+                        "coworker",
+                        "teacher",
+                        "student",
+                        "coach",
+                        "trainee",
+                        "friend",
+                        "acquaintance",
+                        "pet",
+                        "pet_owner"
+                      ],
+                      "description": "Relation kind from the active person perspective.",
+                      "example": "parent"
+                    },
+                    "form": {
+                      "type": "string",
+                      "enum": [
+                        "f",
+                        "m",
+                        "n"
+                      ],
+                      "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                      "example": "n"
+                    },
+                    "inverseForm": {
+                      "type": "string",
+                      "enum": [
+                        "f",
+                        "m",
+                        "n"
+                      ],
+                      "description": "Grammatical label form: f (feminine), m (masculine), or n (neutral).",
+                      "example": "n"
+                    }
+                  },
+                  "required": [
+                    "relationId",
+                    "other",
+                    "kind",
+                    "form",
+                    "inverseForm"
+                  ],
+                  "description": "A relation between two persons from the requested person perspective."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a private relation",
+        "description": "Removes the relation without modifying either person or their memories.",
+        "tags": [
+          "persons"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "personId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "relationId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The relation was deleted."
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/persons/link-requests": {
       "post": {
         "summary": "Create a person and send a link request in one transaction",
@@ -4917,6 +5708,24 @@
                                       "audio",
                                       null
                                     ]
+                                  },
+                                  "reactionKind": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "enum": [
+                                      "like",
+                                      "love",
+                                      "haha",
+                                      "sad",
+                                      "wow",
+                                      null
+                                    ]
+                                  },
+                                  "actorsCount": {
+                                    "type": "integer",
+                                    "minimum": 1
                                   }
                                 },
                                 "required": [
@@ -5047,11 +5856,16 @@
                         "pendingRequests": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "sent": {
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
                         "unread",
-                        "pendingRequests"
+                        "pendingRequests",
+                        "sent"
                       ]
                     }
                   },
@@ -5282,6 +6096,11 @@
                     "type": "string",
                     "description": "Email address to invite to Dandays.",
                     "example": "ana@correo.com"
+                  },
+                  "personId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Optional person in this account associated with the email invitation."
                   }
                 },
                 "required": [
@@ -5335,7 +6154,7 @@
             }
           },
           "404": {
-            "description": "Error. Possible codes: ONBOARDING_REQUIRED.",
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5376,6 +6195,436 @@
           },
           "502": {
             "description": "Error. Possible codes: EMAIL_DELIVERY_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sent": {
+      "get": {
+        "summary": "List pending link requests and active email invitations sent by this account",
+        "tags": [
+          "email-invitations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending link requests and paginated email invitations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "linkRequests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "person": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "nickname": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nickname"
+                            ]
+                          },
+                          "toUser": {
+                            "type": "object",
+                            "properties": {
+                              "userId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "displayName": {
+                                "type": "string",
+                                "example": "Lupita Ruiz"
+                              },
+                              "username": {
+                                "type": "string",
+                                "example": "lupitar"
+                              },
+                              "avatarUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uri"
+                              }
+                            },
+                            "required": [
+                              "userId",
+                              "displayName",
+                              "username",
+                              "avatarUrl"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "person",
+                          "toUser",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "emailInvitations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "emailHint": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "example": "t•••@correo.com"
+                          },
+                          "person": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "nickname": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nickname"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "canResendAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "needsEmailToResend": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "emailHint",
+                          "person",
+                          "createdAt",
+                          "canResendAt",
+                          "needsEmailToResend"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "linkRequests",
+                    "emailInvitations",
+                    "nextCursor"
+                  ],
+                  "description": "Pending link requests and active email invitations sent by this account."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/email-invitations/{id}/resend": {
+      "post": {
+        "summary": "Resend a previously sent email invitation",
+        "tags": [
+          "email-invitations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "Email address to confirm when resending.",
+                    "example": "ana@correo.com"
+                  }
+                },
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invitation reprocessed neutrally without revealing account existence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sent": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sent"
+                  ],
+                  "description": "Neutral confirmation response for email invitations."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error. Possible codes: PAYLOAD_TOO_LARGE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error. Possible codes: EMAIL_INVITATION_LIMIT_REACHED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error. Possible codes: EMAIL_DELIVERY_FAILED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/email-invitations/{id}": {
+      "delete": {
+        "summary": "Dismiss an email invitation from the sent list",
+        "tags": [
+          "email-invitations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Email invitation dismissed."
+          },
+          "400": {
+            "description": "Error. Possible codes: VALIDATION_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error. Possible codes: UNAUTHORIZED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error. Possible codes: INTERNAL_ERROR.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7292,6 +8541,107 @@
                       "format": "uuid"
                     },
                     "maxItems": 50
+                  },
+                  "privacy": {
+                    "type": "object",
+                    "properties": {
+                      "viewMode": {
+                        "type": "string",
+                        "enum": [
+                          "only_me",
+                          "inherit",
+                          "contacts",
+                          "selected"
+                        ]
+                      },
+                      "uploadMode": {
+                        "type": "string",
+                        "enum": [
+                          "only_me",
+                          "inherit",
+                          "contacts",
+                          "selected"
+                        ]
+                      },
+                      "viewGrants": {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "personId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "personId"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "tagId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "tagId"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "maxItems": 100
+                      },
+                      "uploadGrants": {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "personId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "personId"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "tagId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                }
+                              },
+                              "required": [
+                                "tagId"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "maxItems": 100
+                      },
+                      "public": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "viewMode",
+                      "uploadMode",
+                      "viewGrants",
+                      "uploadGrants",
+                      "public"
+                    ]
                   }
                 },
                 "required": [
@@ -7699,6 +9049,27 @@
                         "null"
                       ],
                       "properties": {
+                        "viewMode": {
+                          "type": "string",
+                          "enum": [
+                            "only_me",
+                            "inherit",
+                            "contacts",
+                            "selected"
+                          ]
+                        },
+                        "uploadMode": {
+                          "type": "string",
+                          "enum": [
+                            "only_me",
+                            "inherit",
+                            "contacts",
+                            "selected"
+                          ]
+                        },
+                        "isPublic": {
+                          "type": "boolean"
+                        },
                         "inherited": {
                           "type": [
                             "object",
@@ -7776,6 +9147,9 @@
                         }
                       },
                       "required": [
+                        "viewMode",
+                        "uploadMode",
+                        "isPublic",
                         "inherited",
                         "direct",
                         "peopleCount",
@@ -9443,6 +10817,27 @@
                         "null"
                       ],
                       "properties": {
+                        "viewMode": {
+                          "type": "string",
+                          "enum": [
+                            "only_me",
+                            "inherit",
+                            "contacts",
+                            "selected"
+                          ]
+                        },
+                        "uploadMode": {
+                          "type": "string",
+                          "enum": [
+                            "only_me",
+                            "inherit",
+                            "contacts",
+                            "selected"
+                          ]
+                        },
+                        "isPublic": {
+                          "type": "boolean"
+                        },
                         "inherited": {
                           "type": [
                             "object",
@@ -9520,6 +10915,9 @@
                         }
                       },
                       "required": [
+                        "viewMode",
+                        "uploadMode",
+                        "isPublic",
                         "inherited",
                         "direct",
                         "peopleCount",
@@ -10161,6 +11559,27 @@
                         "null"
                       ],
                       "properties": {
+                        "viewMode": {
+                          "type": "string",
+                          "enum": [
+                            "only_me",
+                            "inherit",
+                            "contacts",
+                            "selected"
+                          ]
+                        },
+                        "uploadMode": {
+                          "type": "string",
+                          "enum": [
+                            "only_me",
+                            "inherit",
+                            "contacts",
+                            "selected"
+                          ]
+                        },
+                        "isPublic": {
+                          "type": "boolean"
+                        },
                         "inherited": {
                           "type": [
                             "object",
@@ -10238,6 +11657,9 @@
                         }
                       },
                       "required": [
+                        "viewMode",
+                        "uploadMode",
+                        "isPublic",
                         "inherited",
                         "direct",
                         "peopleCount",
@@ -12769,6 +14191,21 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "like",
+                "love",
+                "haha",
+                "sad",
+                "wow"
+              ]
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid"
             },
             "required": false,
@@ -13620,134 +15057,146 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "parent": {
+                    "viewMode": {
+                      "type": "string",
+                      "enum": [
+                        "only_me",
+                        "inherit",
+                        "contacts",
+                        "selected"
+                      ]
+                    },
+                    "uploadMode": {
+                      "type": "string",
+                      "enum": [
+                        "only_me",
+                        "inherit",
+                        "contacts",
+                        "selected"
+                      ]
+                    },
+                    "public": {
                       "type": "object",
                       "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
+                        "active": {
+                          "type": "boolean"
                         },
-                        "name": {
-                          "type": "string"
+                        "link": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "token": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "accessMode": {
+                              "type": "string",
+                              "enum": [
+                                "view_only",
+                                "contribute"
+                              ]
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "token",
+                            "url",
+                            "accessMode",
+                            "createdAt"
+                          ]
                         }
                       },
                       "required": [
-                        "id",
-                        "name"
+                        "active",
+                        "link"
                       ]
                     },
-                    "direct": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "target": {
-                            "oneOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "type": {
-                                    "type": "string",
-                                    "enum": [
-                                      "person"
-                                    ]
-                                  },
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "displayName": {
-                                    "type": "string"
-                                  },
-                                  "avatarUrl": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "format": "uri"
-                                  },
-                                  "linked": {
-                                    "type": "boolean"
-                                  }
-                                },
-                                "required": [
-                                  "type",
-                                  "id",
-                                  "displayName",
-                                  "avatarUrl",
-                                  "linked"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "type": {
-                                    "type": "string",
-                                    "enum": [
-                                      "tag"
-                                    ]
-                                  },
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "personCount": {
-                                    "type": "integer",
-                                    "minimum": 0
-                                  },
-                                  "linkedCount": {
-                                    "type": "integer",
-                                    "minimum": 0
-                                  }
-                                },
-                                "required": [
-                                  "type",
-                                  "id",
-                                  "name",
-                                  "personCount",
-                                  "linkedCount"
-                                ]
-                              }
-                            ]
-                          },
-                          "level": {
-                            "type": "string",
-                            "enum": [
-                              "comment",
-                              "contribute"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "target",
-                          "level"
-                        ]
-                      }
-                    },
                     "inherited": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "fromFolder": {
+                      "type": "object",
+                      "properties": {
+                        "fromFolder": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "preview": {
+                          "type": "array",
+                          "items": {
                             "type": "object",
                             "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "person"
+                                ]
+                              },
                               "id": {
                                 "type": "string",
                                 "format": "uuid"
                               },
-                              "name": {
+                              "displayName": {
                                 "type": "string"
+                              },
+                              "avatarUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uri"
+                              },
+                              "linked": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
+                              "type",
                               "id",
-                              "name"
+                              "displayName",
+                              "avatarUrl",
+                              "linked"
                             ]
-                          },
+                          }
+                        }
+                      },
+                      "required": [
+                        "fromFolder",
+                        "count",
+                        "preview"
+                      ]
+                    },
+                    "viewGrants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
                           "target": {
                             "oneOf": [
                               {
@@ -13819,26 +15268,127 @@
                                 ]
                               }
                             ]
-                          },
-                          "level": {
-                            "type": "string",
-                            "enum": [
-                              "comment"
+                          }
+                        },
+                        "required": [
+                          "target"
+                        ]
+                      }
+                    },
+                    "uploadGrants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "person"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uri"
+                                  },
+                                  "linked": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "id",
+                                  "displayName",
+                                  "avatarUrl",
+                                  "linked"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "tag"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "personCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "linkedCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "id",
+                                  "name",
+                                  "personCount",
+                                  "linkedCount"
+                                ]
+                              }
                             ]
                           }
                         },
                         "required": [
-                          "fromFolder",
-                          "target",
-                          "level"
+                          "target"
                         ]
                       }
+                    },
+                    "contactsCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "effective": {
+                      "type": "object",
+                      "properties": {
+                        "viewers": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "uploaders": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "viewers",
+                        "uploaders"
+                      ]
                     }
                   },
                   "required": [
-                    "parent",
-                    "direct",
-                    "inherited"
+                    "viewMode",
+                    "uploadMode",
+                    "public",
+                    "inherited",
+                    "viewGrants",
+                    "uploadGrants",
+                    "contactsCount",
+                    "effective"
                   ]
                 }
               }
@@ -13924,7 +15474,25 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "grants": {
+                  "viewMode": {
+                    "type": "string",
+                    "enum": [
+                      "only_me",
+                      "inherit",
+                      "contacts",
+                      "selected"
+                    ]
+                  },
+                  "uploadMode": {
+                    "type": "string",
+                    "enum": [
+                      "only_me",
+                      "inherit",
+                      "contacts",
+                      "selected"
+                    ]
+                  },
+                  "viewGrants": {
                     "type": "array",
                     "items": {
                       "anyOf": [
@@ -13934,18 +15502,10 @@
                             "personId": {
                               "type": "string",
                               "format": "uuid"
-                            },
-                            "level": {
-                              "type": "string",
-                              "enum": [
-                                "comment",
-                                "contribute"
-                              ]
                             }
                           },
                           "required": [
-                            "personId",
-                            "level"
+                            "personId"
                           ],
                           "additionalProperties": false
                         },
@@ -13955,27 +15515,61 @@
                             "tagId": {
                               "type": "string",
                               "format": "uuid"
-                            },
-                            "level": {
-                              "type": "string",
-                              "enum": [
-                                "comment"
-                              ]
                             }
                           },
                           "required": [
-                            "tagId",
-                            "level"
+                            "tagId"
                           ],
                           "additionalProperties": false
                         }
                       ]
                     },
                     "maxItems": 100
+                  },
+                  "uploadGrants": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "personId": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "personId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "tagId": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "tagId"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "maxItems": 100
+                  },
+                  "public": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
-                  "grants"
+                  "viewMode",
+                  "uploadMode",
+                  "viewGrants",
+                  "uploadGrants",
+                  "public"
                 ]
               }
             }
@@ -13989,134 +15583,146 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "parent": {
+                    "viewMode": {
+                      "type": "string",
+                      "enum": [
+                        "only_me",
+                        "inherit",
+                        "contacts",
+                        "selected"
+                      ]
+                    },
+                    "uploadMode": {
+                      "type": "string",
+                      "enum": [
+                        "only_me",
+                        "inherit",
+                        "contacts",
+                        "selected"
+                      ]
+                    },
+                    "public": {
                       "type": "object",
                       "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
+                        "active": {
+                          "type": "boolean"
                         },
-                        "name": {
-                          "type": "string"
+                        "link": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "token": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "accessMode": {
+                              "type": "string",
+                              "enum": [
+                                "view_only",
+                                "contribute"
+                              ]
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "token",
+                            "url",
+                            "accessMode",
+                            "createdAt"
+                          ]
                         }
                       },
                       "required": [
-                        "id",
-                        "name"
+                        "active",
+                        "link"
                       ]
                     },
-                    "direct": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "target": {
-                            "oneOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "type": {
-                                    "type": "string",
-                                    "enum": [
-                                      "person"
-                                    ]
-                                  },
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "displayName": {
-                                    "type": "string"
-                                  },
-                                  "avatarUrl": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ],
-                                    "format": "uri"
-                                  },
-                                  "linked": {
-                                    "type": "boolean"
-                                  }
-                                },
-                                "required": [
-                                  "type",
-                                  "id",
-                                  "displayName",
-                                  "avatarUrl",
-                                  "linked"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "type": {
-                                    "type": "string",
-                                    "enum": [
-                                      "tag"
-                                    ]
-                                  },
-                                  "id": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                  },
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "personCount": {
-                                    "type": "integer",
-                                    "minimum": 0
-                                  },
-                                  "linkedCount": {
-                                    "type": "integer",
-                                    "minimum": 0
-                                  }
-                                },
-                                "required": [
-                                  "type",
-                                  "id",
-                                  "name",
-                                  "personCount",
-                                  "linkedCount"
-                                ]
-                              }
-                            ]
-                          },
-                          "level": {
-                            "type": "string",
-                            "enum": [
-                              "comment",
-                              "contribute"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "target",
-                          "level"
-                        ]
-                      }
-                    },
                     "inherited": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "fromFolder": {
+                      "type": "object",
+                      "properties": {
+                        "fromFolder": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "preview": {
+                          "type": "array",
+                          "items": {
                             "type": "object",
                             "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "person"
+                                ]
+                              },
                               "id": {
                                 "type": "string",
                                 "format": "uuid"
                               },
-                              "name": {
+                              "displayName": {
                                 "type": "string"
+                              },
+                              "avatarUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uri"
+                              },
+                              "linked": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
+                              "type",
                               "id",
-                              "name"
+                              "displayName",
+                              "avatarUrl",
+                              "linked"
                             ]
-                          },
+                          }
+                        }
+                      },
+                      "required": [
+                        "fromFolder",
+                        "count",
+                        "preview"
+                      ]
+                    },
+                    "viewGrants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
                           "target": {
                             "oneOf": [
                               {
@@ -14188,26 +15794,127 @@
                                 ]
                               }
                             ]
-                          },
-                          "level": {
-                            "type": "string",
-                            "enum": [
-                              "comment"
+                          }
+                        },
+                        "required": [
+                          "target"
+                        ]
+                      }
+                    },
+                    "uploadGrants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "person"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  },
+                                  "avatarUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "uri"
+                                  },
+                                  "linked": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "id",
+                                  "displayName",
+                                  "avatarUrl",
+                                  "linked"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "tag"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "personCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "linkedCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "id",
+                                  "name",
+                                  "personCount",
+                                  "linkedCount"
+                                ]
+                              }
                             ]
                           }
                         },
                         "required": [
-                          "fromFolder",
-                          "target",
-                          "level"
+                          "target"
                         ]
                       }
+                    },
+                    "contactsCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "effective": {
+                      "type": "object",
+                      "properties": {
+                        "viewers": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "uploaders": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "viewers",
+                        "uploaders"
+                      ]
                     }
                   },
                   "required": [
-                    "parent",
-                    "direct",
-                    "inherited"
+                    "viewMode",
+                    "uploadMode",
+                    "public",
+                    "inherited",
+                    "viewGrants",
+                    "uploadGrants",
+                    "contactsCount",
+                    "effective"
                   ]
                 }
               }

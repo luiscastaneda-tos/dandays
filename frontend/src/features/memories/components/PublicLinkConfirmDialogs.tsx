@@ -14,6 +14,7 @@ type PublicLinkConfirmDialogsProps = {
   modal: PublicLinkModal
   pendingAction: PublicLinkPendingAction
   ownerName?: string | null
+  disableExtraNote?: string | null
   onClose: () => void
   onConfirmEnable: () => void
   onConfirmDisable: () => void
@@ -24,6 +25,7 @@ export function PublicLinkConfirmDialogs({
   modal,
   pendingAction,
   ownerName = null,
+  disableExtraNote = null,
   onClose,
   onConfirmEnable,
   onConfirmDisable,
@@ -123,6 +125,9 @@ export function PublicLinkConfirmDialogs({
             <p className="m-0 rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
               {disableModal.redNote}
             </p>
+            {disableExtraNote !== null ? (
+              <p className="m-0 text-xs font-medium text-ink">{disableExtraNote}</p>
+            ) : null}
           </>
         }
         confirmLabel={disableModal.confirm}

@@ -136,4 +136,52 @@ describe('SearchService', () => {
     expect(result.folders.items).toEqual([])
     expect(result.memories.items).toEqual([])
   })
+
+  it('hydrates shared memories visible via contacts with viewer owner override', async () => {
+    const repo: SearchRepository = {
+      search: vi.fn().mockResolvedValue({
+        folders: { items: [], hasMore: false },
+        memories: {
+          items: [
+            {
+              card: {
+                id: MEMORY_ID,
+                title: 'Viaje de contactos',
+                description: null,
+                happenedAt: null,
+                place: null,
+                folder: { id: FOLDER_ID, path: null },
+                cover: null,
+                counts: { photos: 0, videos: 0, audios: 0, comments: 0, likes: 0 },
+                access: null,
+                createdAt: '2025-12-15T00:00:00.000Z',
+              },
+              isMine: false,
+              owner: {
+                userId: OTHER_USER_ID,
+                displayName: 'Diego Martínez',
+                username: 'diego',
+                avatarPath: 'users/diego/a.jpg',
+                myLabel: 'Hermano',
+              },
+              match: null,
+            },
+          ],
+          nextCursor: null,
+        },
+        otherScopeHasResults: false,
+      }),
+    }
+    const service = new SearchService(repo, createFakeStorage(), createFakeStorage())
+
+    const result = await service.search(VIEWER_ID, VIEWER_ACCOUNT, {
+      query: 'viaje',
+      scope: 'shared',
+      limit: 20,
+    })
+
+    expect(result.memories.items[0]?.isMine).toBe(false)
+    expect(result.memories.items[0]?.card.access).toBeNull()
+    expect(result.memories.items[0]?.owner?.avatarUrl).toBe('https://cdn.test/users/diego/a.jpg')
+  })
 })

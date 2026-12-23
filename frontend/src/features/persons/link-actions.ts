@@ -161,7 +161,10 @@ export async function declineLinkRequestAction(linkRequestId: string): Promise<A
   return success(null)
 }
 
-export async function sendEmailInvitationAction(rawEmail: string): Promise<ActionResult<string>> {
+export async function sendEmailInvitationAction(
+  rawEmail: string,
+  personId?: string,
+): Promise<ActionResult<string>> {
   const parsed = emailSchema.safeParse(rawEmail)
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? personsCopy.linkErrors.emailInvalid
@@ -171,7 +174,10 @@ export async function sendEmailInvitationAction(rawEmail: string): Promise<Actio
   const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
     api.POST('/api/v1/email-invitations', {
-      body: { email },
+      body: {
+        email,
+        ...(personId !== undefined && personId !== '' ? { personId } : {}),
+      },
     }),
   )
   if (result === null) {

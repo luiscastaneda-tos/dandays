@@ -27,6 +27,7 @@ export const notificationsCopy = {
     all: 'Todos',
     unread: (count: number) => (count > 0 ? `Sin leer · ${String(count)}` : 'Sin leer'),
     requests: (count: number) => (count > 0 ? `Solicitudes · ${String(count)}` : 'Solicitudes'),
+    sent: (count: number) => (count > 0 ? `Enviadas · ${String(count)}` : 'Enviadas'),
   },
   groups: {
     today: 'Hoy',
@@ -51,6 +52,25 @@ export const notificationsCopy = {
     likedMemory: (title: string) => ` le dio me gusta a «${title}».`,
     likedMedia: (mediaLabel: string, title: string) =>
       ` le dio me gusta a ${mediaLabel} de «${title}».`,
+    reactionEmojis: {
+      like: '👍',
+      love: '❤️',
+      haha: '😂',
+      sad: '😢',
+      wow: '😮',
+    },
+    reactionMediaLabel: {
+      photo: 'tu foto',
+      video: 'tu video',
+      audio: 'tu audio',
+    },
+    reactedSingleMemory: (emoji: string, title: string) => ` reaccionó con ${emoji} a «${title}».`,
+    reactedSingleMedia: (emoji: string, mediaLabel: string, title: string) =>
+      ` reaccionó con ${emoji} a ${mediaLabel} en «${title}».`,
+    reactedGroupedMemory: (others: number, emoji: string, title: string) =>
+      ` y ${String(others)} ${others === 1 ? 'persona más' : 'personas más'} reaccionaron con ${emoji} a «${title}».`,
+    reactedGroupedMedia: (others: number, emoji: string, mediaLabel: string, title: string) =>
+      ` y ${String(others)} ${others === 1 ? 'persona más' : 'personas más'} reaccionaron con ${emoji} a ${mediaLabel} en «${title}».`,
     activityMediaLabel: {
       photo: 'una foto',
       video: 'un video',
@@ -110,5 +130,65 @@ export const notificationsCopy = {
     familyBlockedPaidPlan: 'Primero cancela tu plan actual desde Membresía para aceptar.',
     familyBlockedOtherFamily: 'Primero sal de tu plan Familiar actual desde Membresía.',
     actionError: 'No pudimos completar esta acción. Intenta de nuevo.',
+  },
+  sent: {
+    linkRequestsTitle: (count: number) => `Solicitudes de vínculo · ${String(count)}`,
+    emailInvitationsTitle: (count: number) => `Invitaciones por correo · ${String(count)}`,
+    linkRequestSubtitle: (nickname: string, relativeTime: string) =>
+      `Para vincular con tu registro «${nickname}» · ${relativeTime}`,
+    linkRequestSubtitleFallback: (relativeTime: string) => `Solicitud enviada · ${relativeTime}`,
+    pendingBadge: 'Pendiente',
+    cancelAction: 'Cancelar',
+    emailFallbackLabel: 'Invitación por correo',
+    emailInvitationSubtitle: (nickname: string, relativeTime: string) =>
+      `Invitación para «${nickname}» · ${relativeTime}`,
+    emailInvitationSubtitleFallback: (relativeTime: string) => `Enviada · ${relativeTime}`,
+    resendAction: 'Reenviar',
+    loadMore: 'Ver más',
+    privacyFootnote:
+      'Por privacidad no te avisamos cuando alguien crea su cuenta con tu invitación. Cuando la tenga, búscala por su @usuario para vincularla.',
+    cancelLinkTitle: (username: string) => `¿Cancelar la solicitud a @${username}?`,
+    cancelLinkDescriptionWithPerson: (displayName: string, nickname: string) =>
+      `${displayName} ya no la verá en sus avisos y tu registro «${nickname}» vuelve a quedar sin cuenta. Puedes enviarla otra vez después.`,
+    cancelLinkDescriptionPlain: (displayName: string) =>
+      `${displayName} ya no la verá en sus avisos. Puedes enviarla otra vez después.`,
+    cancelLinkConfirm: 'Cancelar solicitud',
+    cancelDialogBack: 'Volver',
+    dismissEmailTitle: '¿Quitar esta invitación?',
+    dismissEmailDescription:
+      'Dejará de aparecer en «Enviadas» y no podrás reenviarla desde aquí. El correo que ya le llegó no se puede borrar.',
+    dismissEmailConfirm: 'Quitar invitación',
+    resendModalTitleWithPerson: (nickname: string) => `Reenviar a «${nickname}»`,
+    resendModalTitlePlain: 'Reenviar invitación',
+    resendModalDescription:
+      'Por privacidad no guardamos el correo completo. Escríbelo otra vez para confirmar.',
+    resendModalEmailLabelWithPerson: (nickname: string) => `Correo de ${nickname}`,
+    resendModalEmailLabelPlain: 'Correo de la persona',
+    resendModalEmailPlaceholder: 'nombre@correo.com',
+    resendModalHint: (hint: string) => `Debe coincidir con ${hint}`,
+    resendModalSubmit: 'Reenviar',
+    resendModalCancel: 'Cancelar',
+    resendModalClose: 'Cerrar',
+    loading: 'Cargando invitaciones enviadas…',
+    emptyTitle: 'No tienes invitaciones pendientes enviadas',
+    emptyText: 'Aquí verás las solicitudes de vínculo y las invitaciones por correo que mandes.',
+    emptyCta: 'Ir a Personas',
+    errorTitle: 'No pudimos cargar tus enviadas',
+    errorText: 'Revisa tu conexión e inténtalo de nuevo.',
+    retry: 'Reintentar',
+    linkCanceledToast: 'Solicitud cancelada.',
+    emailDismissedToast: 'Invitación quitada de Enviadas.',
+    emailResentToast: 'Si aún no tiene cuenta, le reenviamos la invitación.',
+    emailInvalidError: 'Escribe un correo válido.',
+    emailMismatchError: 'No coincide con el correo invitado.',
+    limitReachedError:
+      'Alcanzaste el límite diario de invitaciones por correo. Intenta de nuevo más tarde.',
+    emailDeliveryFailedError:
+      'No pudimos enviar el correo en este momento. Intenta de nuevo más tarde.',
+    emailNotFoundError: 'Esta invitación ya no está disponible.',
+    resendUnlockToday: (time: string) => `Podrás reenviar hoy a las ${time}`,
+    resendUnlockTomorrow: (time: string) => `Podrás reenviar mañana a las ${time}`,
+    resendUnlockDate: (date: string, time: string) => `Podrás reenviar el ${date} a las ${time}`,
+    resendUnlockFallback: 'Podrás reenviar más tarde',
   },
 } as const

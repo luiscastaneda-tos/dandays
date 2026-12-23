@@ -103,3 +103,119 @@ describe('NotificationRow billing notifications', () => {
     expect(container.querySelector('span.bg-danger-soft.text-danger')).not.toBeNull()
   })
 })
+
+function reactionNotification(
+  overrides: Partial<Extract<NotificationItem['target'], { kind: 'memory_activity' }>>,
+): NotificationItem {
+  return {
+    id: 'notif-reaction',
+    type: 'memory_liked',
+    createdAt: new Date().toISOString(),
+    readAt: null,
+    actor: {
+      userId: 'u-ana',
+      displayName: 'Ana Ruiz',
+      username: 'ana.ruiz',
+      avatarUrl: null,
+    },
+    target: {
+      kind: 'memory_activity',
+      memoryId: 'mem-1',
+      memoryTitle: 'Viaje a Oaxaca',
+      mediaId: null,
+      mediaKind: null,
+      ...overrides,
+    },
+  }
+}
+
+describe('NotificationRow grouped memory_liked notifications', () => {
+  it.each([
+    ['like', '👍'],
+    ['love', '❤️'],
+    ['haha', '😂'],
+    ['sad', '😢'],
+    ['wow', '😮'],
+  ] as const)(
+    'maps reactionKind %s to %s for a single actor on a memory',
+    (reactionKind, emoji) => {
+      renderRow(reactionNotification({ reactionKind, actorsCount: 1 }))
+
+      expect(
+        screen.getByText((_, node) => {
+          return (
+            node?.tagName === 'P' &&
+            node.textContent === `Ana Ruiz reaccionó con ${emoji} a «Viaje a Oaxaca».`
+          )
+        }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('shows single-actor copy for a photo reaction', () => {
+    renderRow(
+      reactionNotification({
+        reactionKind: 'love',
+        actorsCount: 1,
+        mediaId: 'm-1',
+        mediaKind: 'photo',
+      }),
+    )
+
+    expect(
+      screen.getByText((_, node) => {
+        return (
+          node?.tagName === 'P' &&
+          node.textContent === 'Ana Ruiz reaccionó con ❤️ a tu foto en «Viaje a Oaxaca».'
+        )
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('uses singular "persona más" when actorsCount is 2', () => {
+    renderRow(reactionNotification({ reactionKind: 'wow', actorsCount: 2 }))
+
+    expect(
+      screen.getByText((_, node) => {
+        return (
+          node?.tagName === 'P' &&
+          node.textContent === 'Ana Ruiz y 1 persona más reaccionaron con 😮 a «Viaje a Oaxaca».'
+        )
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('uses plural "personas más" for video reaction when actorsCount > 2', () => {
+    renderRow(
+      reactionNotification({
+        reactionKind: 'haha',
+        actorsCount: 4,
+        mediaId: 'm-2',
+        mediaKind: 'video',
+      }),
+    )
+
+    expect(
+      screen.getByText((_, node) => {
+        return (
+          node?.tagName === 'P' &&
+          node.textContent ===
+            'Ana Ruiz y 3 personas más reaccionaron con 😂 a tu video en «Viaje a Oaxaca».'
+        )
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps legacy like copy when reactionKind is absent for a single actor', () => {
+    renderRow(reactionNotification({}))
+
+    expect(
+      screen.getByText((_, node) => {
+        return (
+          node?.tagName === 'P' &&
+          node.textContent === 'Ana Ruiz le dio me gusta a «Viaje a Oaxaca».'
+        )
+      }),
+    ).toBeInTheDocument()
+  })
+})

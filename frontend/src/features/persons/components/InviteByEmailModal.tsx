@@ -13,11 +13,17 @@ import { useToast } from '@/providers/ToastProvider'
 
 type InviteByEmailModalProps = {
   open: boolean
+  personId?: string
   personName: string
   onClose: () => void
 }
 
-export function InviteByEmailModal({ open, personName, onClose }: InviteByEmailModalProps) {
+export function InviteByEmailModal({
+  open,
+  personId,
+  personName,
+  onClose,
+}: InviteByEmailModalProps) {
   const profile = useProfile()
   const toast = useToast()
   const { inviteEmailModal, form, toasts } = personsCopy
@@ -33,7 +39,7 @@ export function InviteByEmailModal({ open, personName, onClose }: InviteByEmailM
     setFieldError(null)
     setSending(true)
     try {
-      const result = await sendEmailInvitationAction(email)
+      const result = await sendEmailInvitationAction(email, personId)
       if (!result.ok) {
         const emailErr = result.error.fieldErrors?.email?.[0] ?? null
         if (emailErr !== null) {

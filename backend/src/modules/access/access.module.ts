@@ -13,6 +13,7 @@ export interface AccessModuleDeps {
   readonly accessResolver: AccessResolver
   readonly avatarsStorage: FileStorage
   readonly notifications: NotificationsPublisher
+  readonly appUrl?: string | undefined
 }
 
 export interface AccessModule {
@@ -27,6 +28,7 @@ export function createAccessModule(deps: AccessModuleDeps): AccessModule {
     deps.accessResolver,
     deps.avatarsStorage,
     deps.notifications,
+    deps.appUrl,
   )
   const controller = new AccessController(service)
   return {

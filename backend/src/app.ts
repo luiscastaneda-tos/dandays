@@ -22,6 +22,7 @@ import { createMediaModule } from './modules/media/media.module'
 import { createMembershipModule } from './modules/membership/membership.module'
 import { createMemoriesModule } from './modules/memories/memories.module'
 import { createNotificationsModule } from './modules/notifications/notifications.module'
+import { createPersonRelationsModule } from './modules/person-relations/person-relations.module'
 import { createPersonsModule } from './modules/persons/persons.module'
 import { createPublicLinksModule } from './modules/public-links/public-links.module'
 import { createReactionsModule } from './modules/reactions/reactions.module'
@@ -63,6 +64,7 @@ const health = createHealthModule()
 const me = createMeModule({ prisma, avatars, plan, emailHasher })
 const tags = createTagsModule({ prisma })
 const persons = createPersonsModule({ prisma, avatars })
+const personRelations = createPersonRelationsModule({ prisma, avatars })
 const users = createUsersModule({ prisma, avatars })
 const notifications = createNotificationsModule({
   prisma,
@@ -76,6 +78,7 @@ const emailInvitations = createEmailInvitationsModule({
   emailHasher,
   emailSender,
   appUrl,
+  avatars,
 })
 const folders = createFoldersModule({
   prisma,
@@ -90,6 +93,7 @@ const memories = createMemoriesModule({
   memoriesStorage,
   avatarsStorage: avatars,
   identityResolver,
+  notifications: notifications.publisher,
 })
 const media = createMediaModule({
   prisma,
@@ -120,6 +124,7 @@ const access = createAccessModule({
   accessResolver,
   avatarsStorage: avatars,
   notifications: notifications.publisher,
+  appUrl,
 })
 const shared = createSharedModule({
   prisma,
@@ -159,6 +164,7 @@ const apiRoutes: readonly RouteDefinition[] = [
   ...me.routes,
   ...tags.routes,
   ...persons.routes,
+  ...personRelations.routes,
   ...linkRequests.routes,
   ...users.routes,
   ...notifications.routes,

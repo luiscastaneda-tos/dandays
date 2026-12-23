@@ -220,13 +220,14 @@ export const memoriesCopy = {
       `${String(count)}/${String(max)} seleccionadas`,
     emotionsSelectedListLabel: (count: number) =>
       count === 1 ? '1 emoción seleccionada' : `${String(count)} emociones seleccionadas`,
-    privacyPrivate: 'Solo tú lo verás.',
-    privacySelectFolderHint: 'Elige una rama para saber quién podrá ver este recuerdo.',
-    privacyAudience: (audience: string) => `Lo verán: ${audience}.`,
-    privacyCreateHint:
-      'Hereda quién ve la rama. Al crearlo podrás compartirlo con más personas desde «Privacidad».',
-    privacyMoveHint: 'Al moverlo heredará quién ve la nueva rama.',
-    privacyEditHint: 'Para cambiar quién lo ve usa «Privacidad» en el detalle del recuerdo.',
+    privacyButtonAria: (summary: string) => `Privacidad: ${summary}. Cambiar`,
+    privacyPillInherited: (count: number) =>
+      count > 0 ? `Heredado · ${String(count)}` : 'Heredado',
+    privacyPillOnlyMe: 'Solo tú',
+    privacyPillSelected: (count: number) => (count > 0 ? `Algunos · ${String(count)}` : 'Algunos'),
+    privacyPillContacts: (count: number) =>
+      count > 0 ? `Contactos · ${String(count)}` : 'Contactos',
+    privacyPillPublic: 'Público',
     personsCreate: 'Agregar persona nueva',
     removeChip: (label: string) => `Quitar ${label}`,
     removeFile: (name: string) => `Quitar ${name}`,
@@ -277,7 +278,15 @@ export const memoriesCopy = {
     menuLabel: 'Opciones del recuerdo',
     privacyButton: 'Privacidad',
     privacyButtonAria: (summary: string) =>
-      `Privacidad del recuerdo: ${summary}. Cambiar quién lo ve`,
+      `Privacidad del recuerdo: ${summary}. Cambiar quién lo ve y quién sube`,
+    privacySummaryOnlyMe: 'Solo yo',
+    privacySummaryInherited: (count: number) =>
+      count > 0 ? `Heredado · ${String(count)}` : 'Heredado',
+    privacySummarySelected: (count: number) =>
+      count > 0 ? `Algunos · ${String(count)}` : 'Solo algunos',
+    privacySummaryContacts: 'Todos mis contactos',
+    privacySummaryPublic: 'Público',
+    publicPill: 'Público',
     edit: 'Editar recuerdo',
     chooseCover: 'Elegir portada',
     move: 'Mover a otra rama',
@@ -309,6 +318,20 @@ export const memoriesCopy = {
       'Todavía no hay fotos en este recuerdo. Sube otra imagen para usarla como portada.',
     seeAllTile: (total: number) => `Ver las ${String(total)}`,
     seeAll: (total: number) => `Ver todas (${String(total)})`,
+    openPhotoButton: 'Abrir foto',
+    viewLarge: 'Ver en grande',
+    tileQuickActionsAria: 'Reacciones y comentarios rápidos',
+    tileQuickCommentLabel: 'Comentarios rápidos',
+    tileQuickCommentAria: (count: number) =>
+      count > 0
+        ? `Comentar en archivo (${String(count)} ${count === 1 ? 'comentario' : 'comentarios'})`
+        : 'Comentar en archivo',
+    tileMobilePillAria: (reactions: number, comments: number) =>
+      `Reacciones (${String(reactions)}) y comentarios (${String(comments)})`,
+    tileQuickActionsShort: 'Reaccionar',
+    quickCommentsTitle: 'Comentarios del archivo',
+    quickCommentsEmpty: 'Aún no hay comentarios en este archivo.',
+    quickCommentsError: 'No pudimos cargar los comentarios.',
   },
   gallery: {
     metaTitle: 'Todas las fotos',
@@ -430,12 +453,14 @@ export const memoriesCopy = {
     },
     whoLikedTitle: 'Reacciones',
     whoLikedButton: (count: number) => (count === 1 ? '1 reacción' : `${String(count)} reacciones`),
+    tabsAriaLabel: 'Filtrar reacciones por tipo',
+    allTab: (count: number) => `Todas ${String(count)}`,
+    reactionTabAriaLabel: (label: string, count: number) => `${label} · ${String(count)}`,
     empty: 'Aún nadie ha reaccionado.',
     loadMore: 'Ver más',
   },
   share: {
     folderTitle: (name: string) => `Compartir «${name}»`,
-    memoryTitle: (title: string) => `Compartir «${title}»`,
     searchPlaceholder: 'Agrega personas o etiquetas',
     searchEmpty: 'No encontramos personas ni etiquetas.',
     inheritToggleTitle: (parentName: string) => `Heredar de «${parentName}»`,
@@ -448,10 +473,8 @@ export const memoriesCopy = {
     showInherited: 'Ver',
     hideInherited: 'Ocultar',
     levelComment: 'Ve y comenta',
-    levelContribute: 'Sube fotos',
     folderLevelNote:
       'En las ramas todos ven y comentan. Para que alguien suba fotos, invítalo desde un recuerdo.',
-    collabStorageWarning: (names: string[]) => `Lo que suban ${names.join(', ')} ocupa tu espacio.`,
     unlinkedNote: 'Aún sin vincular · lo verá cuando se vincule',
     tagBadge: (count: number) =>
       count === 1 ? 'Etiqueta · 1 persona' : `Etiqueta · ${String(count)} personas`,
@@ -462,6 +485,22 @@ export const memoriesCopy = {
     discardDescription: 'Tienes cambios sin guardar en los permisos.',
     discardConfirm: 'Descartar cambios',
     discardKeep: 'Seguir editando',
+    memoryShareModal: {
+      title: (memoryTitle: string) => `Compartir «${memoryTitle}»`,
+      activePill: 'Público · cualquiera con el enlace',
+      openPrivacy: 'Abrir Privacidad',
+      privacyHint: 'Para cambiar quién lo ve o quién sube, abre «Privacidad».',
+      disableConfirmExtra: (modeLabel: string) => `En Dandays lo seguirán viendo: ${modeLabel}.`,
+      notPublicTitle: 'Este recuerdo no es público',
+      notPublicViewers: (summary: string) =>
+        `No tiene enlace ni QR. Lo ven en Dandays: ${summary}.`,
+      notPublicOnlyMeWarning:
+        'No tiene enlace ni QR y solo tú puedes verlo. Nadie más tiene acceso en Dandays; si quieres invitar a alguien sin hacerlo público, abre «Privacidad».',
+      makePublic: 'Hacerlo público',
+      familyLinkTitle: 'Enlace para tu familia',
+      familyLinkDescription: 'Solo lo abren quienes ya tienen acceso, con su sesión.',
+      copy: 'Copiar',
+    },
     publicLink: {
       title: 'Enlace público y QR',
       activeBadge: 'Activo',
@@ -543,6 +582,93 @@ export const memoriesCopy = {
         brandAlt: 'Dandays',
         printAction: 'Imprimir',
       },
+    },
+  },
+  privacyModal: {
+    title: (memoryTitle: string) => `Privacidad de «${memoryTitle}»`,
+    draftTitle: '¿Quién verá este recuerdo?',
+    subtitle:
+      'Quién lo ve y quién puede agregar cosas. Para mandar el enlace o el QR usa «Compartir».',
+    draftSubtitle: 'Elige quién lo ve y quién puede subir fotos, videos o audios desde el inicio.',
+    viewHeading: '¿Quién puede ver este recuerdo?',
+    uploadHeading: '¿Quién puede subir fotos, videos o audios?',
+    modeLabels: {
+      only_me: 'Solo yo',
+      inherit: 'Heredar de la rama',
+      contacts: 'Todos mis contactos',
+      selected: 'Solo algunos',
+      public: 'Público',
+    },
+    viewOptions: {
+      onlyMeTitle: 'Solo yo',
+      onlyMeDescription: 'Nadie más lo ve.',
+      inheritTitle: 'Heredar de la rama',
+      inheritDescription: 'Quien ve la rama, más las personas que sumes aquí.',
+      contactsTitle: 'Todos mis contactos',
+      contactsDescription: (count: number) =>
+        `Todas las personas de tu lista que tienen cuenta en Dandays (hoy ${String(count)}). Incluye a las que vincules después.`,
+      selectedTitle: 'Solo algunos',
+      selectedDescription: 'Solo las personas o etiquetas elegidas aquí. No hereda de la rama.',
+      publicTitle: 'Público (todos con el enlace o QR)',
+      publicDescription: 'Cualquiera con el enlace o el QR lo verá sin iniciar sesión.',
+    },
+    uploadOptions: {
+      onlyMeTitle: 'Solo yo',
+      onlyMeDescription: 'Nadie más puede subir archivos.',
+      inheritTitle: 'Heredar de la rama',
+      inheritDescription: (folderName: string | null) =>
+        folderName !== null && folderName !== ''
+          ? `En «${folderName}» hoy solo tú subes.`
+          : 'En las ramas hoy solo tú subes.',
+      contactsTitle: 'Todos mis contactos',
+      contactsDescription: (count: number) =>
+        `Todas las personas vinculadas de tu lista (hoy ${String(count)}).`,
+      selectedTitle: 'Solo algunos',
+      selectedDescription: 'Las personas o etiquetas elegidas aquí.',
+      qrSoonTitle: 'Cualquiera con cuenta desde el QR',
+      qrSoonBadge: 'Próximamente',
+      qrSoonDescription:
+        'Para bodas o cumpleaños: los invitados suben sus fotos desde el QR. Cuando esté disponible pedirá iniciar sesión rápido en Dandays.',
+    },
+    inheritFolderSummary: (folderName: string, count: number) =>
+      count === 0
+        ? `En «${folderName}» hoy solo tú lo ves`
+        : count === 1
+          ? `1 persona ve «${folderName}»`
+          : `${String(count)} personas ven «${folderName}»`,
+    inheritNoFolderSummary: 'Elige una rama en el recuerdo para ver quién hereda acceso.',
+    inheritExtrasLabel: 'Además aquí:',
+    inheritAddMore: '+ Agregar a alguien más',
+    selectedViewEmpty: 'Todavía no has elegido quién puede ver este recuerdo.',
+    selectedUploadEmpty: 'Todavía no has elegido quién puede subir archivos.',
+    pinnedUploadBadge: 'Sube · también ve',
+    pinnedUploadNote: 'Para quitarlo de aquí, quítalo primero de la sección 2.',
+    publicWarning:
+      'Cualquiera con el enlace o el QR lo verá sin iniciar sesión. El QR y el enlace están en «Compartir».',
+    publicBaseLabel: 'Dentro de Dandays lo ven',
+    publicBaseHint: 'Si quitas el enlace público, el recuerdo se queda con esta opción.',
+    uploaderAlsoViewsNote: (names: string[]) =>
+      `${names.join(', ')} ${names.length === 1 ? 'puede' : 'pueden'} subir, así que también lo ve aunque no esté en la rama. Lo que suba ocupa tu espacio.`,
+    contactsLockReason: 'Quien puede subir también ve: elige «Todos mis contactos» o «Público».',
+    notifyFooter: 'A quien agregues le llegará un aviso.',
+    draftFooter: 'Se guardará al crear el recuerdo.',
+    save: 'Guardar',
+    done: 'Listo',
+    savedToast: 'Privacidad guardada',
+    retry: 'Reintentar',
+    confirmPublic: {
+      title: '¿Hacer público este recuerdo?',
+      saveNote: 'Después de guardar, el enlace y el QR quedan en «Compartir».',
+      draftNote: 'Al crear el recuerdo, el enlace y el QR quedarán en «Compartir».',
+      confirm: 'Hacer público',
+    },
+    confirmUnpublic: {
+      title: '¿Quitar el enlace público?',
+      bodyStart: 'El enlace y ',
+      bodyStrong: 'todos los QR que compartiste o imprimiste dejarán de funcionar al instante',
+      bodyEnd: '.',
+      remainingMode: (label: string) => `Quedará en: ${label}`,
+      confirm: 'Quitar enlace',
     },
   },
   shared: {

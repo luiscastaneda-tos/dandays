@@ -1,101 +1,49 @@
 'use client'
 
 import { useEffect, useReducer, useState } from 'react'
-import { Avatar } from '@/components/atoms/Avatar'
-import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
 import { IconButton } from '@/components/atoms/IconButton'
-import { CloseIcon, LockIcon, PlusIcon, UsersIcon } from '@/components/atoms/icons'
-import { Select } from '@/components/atoms/Select'
+import { CloseIcon, LockIcon, PlusIcon } from '@/components/atoms/icons'
 import { Switch } from '@/components/atoms/Switch'
 import { UnstyledButton } from '@/components/atoms/UnstyledButton'
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog'
 import { InlineAlert } from '@/components/molecules/InlineAlert'
 import { Modal } from '@/components/molecules/Modal'
 import { SearchInput } from '@/components/molecules/SearchInput'
-import { initialsOf } from '@/lib/initials'
+import { TargetIdentity } from '@/features/memories/components/PrivacyTargetIdentity'
 import { memoriesCopy } from '@/features/memories/copy'
-import { PublicLinkSection } from '@/features/memories/components/PublicLinkSection'
 import {
   INITIAL_SHARE_ACCESS_STATE,
   shareAccessReducer,
 } from '@/features/memories/hooks/shareAccess.reducer'
 import {
   getFolderAccessAction,
-  getMemoryAccessAction,
   searchShareTargetsAction,
   updateFolderAccessAction,
-  updateMemoryAccessAction,
 } from '@/features/memories/social-actions'
-import type { GrantTargetItem, ShareCandidate } from '@/features/memories/types'
+import type { ShareCandidate } from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
 
-type ShareAccessModalProps =
-  | {
-      open: boolean
-      resourceType: 'folder'
-      folderId: string
-      resourceTitle: string
-      onClose: () => void
-      onSaved: () => void
-    }
-  | {
-      open: boolean
-      resourceType: 'memory'
-      memoryId: string
-      folderId: string
-      resourceTitle: string
-      canShare?: boolean
-      ownerName?: string | null
-      memoryDateLabel?: string | null
-      memoryPlace?: string | null
-      onClose: () => void
-      onSaved: () => void
-    }
-
-function TargetIdentity({ target }: { target: GrantTargetItem }) {
-  const { share } = memoriesCopy
-  if (target.type === 'tag') {
-    return (
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-primary-soft text-primary">
-          <UsersIcon size={15} />
-        </span>
-        <div className="min-w-0">
-          <p className="m-0 truncate text-sm font-medium text-ink">#{target.name}</p>
-          <p className="m-0 truncate text-xs text-muted">{share.tagBadge(target.personCount)}</p>
-        </div>
-      </div>
-    )
-  }
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <Avatar
-        src={target.avatarUrl}
-        alt={target.displayName}
-        initials={initialsOf(target.displayName)}
-        tone={avatarToneFor(target.id)}
-        size="xs"
-      />
-      <div className="min-w-0">
-        <p className="m-0 truncate text-sm font-medium text-ink">{target.displayName}</p>
-        {!target.linked ? (
-          <p className="m-0 truncate text-[11px] text-warning">{share.unlinkedNote}</p>
-        ) : null}
-      </div>
-    </div>
-  )
+type ShareAccessModalProps = {
+  open: boolean
+  folderId: string
+  resourceTitle: string
+  onClose: () => void
+  onSaved: () => void
 }
 
-export function ShareAccessModal(props: ShareAccessModalProps) {
-  const { open, resourceType, resourceTitle, onClose, onSaved } = props
+export function ShareAccessModal({
+  open,
+  folderId,
+  resourceTitle,
+  onClose,
+  onSaved,
+}: ShareAccessModalProps) {
   const toast = useToast()
   const { folderDialogs, share, toasts } = memoriesCopy
   const [state, dispatch] = useReducer(shareAccessReducer, INITIAL_SHARE_ACCESS_STATE)
   const [searchQuery, setSearchQuery] = useState('')
   const [candidates, setCandidates] = useState<ShareCandidate[]>([])
-
-  const resourceId = resourceType === 'folder' ? props.folderId : props.memoryId
 
   useEffect(() => {
     if (!open) {
@@ -103,51 +51,27 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
     }
     let cancelled = false
     dispatch({ type: 'load_start' })
-    const loader =
-      resourceType === 'folder'
-        ? getFolderAccessAction(resourceId).then((res) =>
-            res.ok
-              ? {
-                  ok: true as const,
-                  inheritsAccess: res.data.inheritsAccess,
-                  parent: res.data.parent,
-                  direct: res.data.direct,
-                  inherited: res.data.inherited,
-                }
-              : { ok: false as const, message: res.error.message },
-          )
-        : getMemoryAccessAction(resourceId).then((res) =>
-            res.ok
-              ? {
-                  ok: true as const,
-                  inheritsAccess: true,
-                  parent: res.data.parent,
-                  direct: res.data.direct,
-                  inherited: res.data.inherited,
-                }
-              : { ok: false as const, message: res.error.message },
-          )
 
-    void loader.then((result) => {
+    void getFolderAccessAction(folderId).then((res) => {
       if (cancelled) {
         return
       }
-      if (!result.ok) {
-        dispatch({ type: 'load_error', message: result.message })
+      if (!res.ok) {
+        dispatch({ type: 'load_error', message: res.error.message })
         return
       }
       dispatch({
         type: 'load_success',
-        inheritsAccess: result.inheritsAccess,
-        parent: result.parent,
-        direct: result.direct,
-        inherited: result.inherited,
+        inheritsAccess: res.data.inheritsAccess,
+        parent: res.data.parent,
+        direct: res.data.direct,
+        inherited: res.data.inherited,
       })
     })
     return () => {
       cancelled = true
     }
-  }, [open, resourceId, resourceType])
+  }, [folderId, open])
 
   useEffect(() => {
     if (!open) {
@@ -177,29 +101,16 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
 
   async function handleSave() {
     dispatch({ type: 'save_start' })
-    if (props.resourceType === 'folder') {
-      const grants = state.direct.map((entry) =>
-        entry.target.type === 'person' ? { personId: entry.target.id } : { tagId: entry.target.id },
-      )
-      const res = await updateFolderAccessAction(props.folderId, {
-        inheritsAccess: state.inheritsAccess,
-        grants,
-      })
-      if (!res.ok) {
-        dispatch({ type: 'save_error', message: res.error.message })
-        return
-      }
-    } else {
-      const grants = state.direct.map((entry) =>
-        entry.target.type === 'person'
-          ? { personId: entry.target.id, level: entry.level }
-          : { tagId: entry.target.id, level: 'comment' as const },
-      )
-      const res = await updateMemoryAccessAction(props.memoryId, props.folderId, grants)
-      if (!res.ok) {
-        dispatch({ type: 'save_error', message: res.error.message })
-        return
-      }
+    const grants = state.direct.map((entry) =>
+      entry.target.type === 'person' ? { personId: entry.target.id } : { tagId: entry.target.id },
+    )
+    const res = await updateFolderAccessAction(folderId, {
+      inheritsAccess: state.inheritsAccess,
+      grants,
+    })
+    if (!res.ok) {
+      dispatch({ type: 'save_error', message: res.error.message })
+      return
     }
     dispatch({ type: 'save_done' })
     toast.success(toasts.shareSaved)
@@ -211,19 +122,12 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
   const filteredCandidates = candidates.filter(
     (candidate) => !directKeys.has(`${candidate.type}:${candidate.id}`),
   )
-  const contributors = state.direct
-    .filter((entry) => entry.target.type === 'person' && entry.level === 'contribute')
-    .map((entry) => (entry.target.type === 'person' ? entry.target.displayName : ''))
 
   return (
     <>
       <Modal
         open={open}
-        title={
-          resourceType === 'folder'
-            ? share.folderTitle(resourceTitle)
-            : share.memoryTitle(resourceTitle)
-        }
+        title={share.folderTitle(resourceTitle)}
         closeLabel={folderDialogs.close}
         onClose={handleRequestClose}
         busy={state.saving}
@@ -270,7 +174,7 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
                 ) : null}
               </div>
 
-              {resourceType === 'folder' && state.parent !== null ? (
+              {state.parent !== null ? (
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-line-soft bg-canvas/55 px-3.5 py-3">
                   <div className="min-w-0">
                     <p id="share-inherit-label" className="m-0 text-sm font-medium text-ink">
@@ -309,33 +213,10 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
                         >
                           <TargetIdentity target={entry.target} />
                           <div className="flex flex-none items-center gap-1.5">
-                            {resourceType === 'memory' && entry.target.type === 'person' ? (
-                              <Select
-                                size="sm"
-                                shape="pill"
-                                aria-label={labelName}
-                                value={entry.level}
-                                onChange={(event) =>
-                                  dispatch({
-                                    type: 'set_level',
-                                    personId: entry.target.id,
-                                    level:
-                                      event.target.value === 'contribute'
-                                        ? 'contribute'
-                                        : 'comment',
-                                  })
-                                }
-                                className="h-8 px-2.5 text-xs"
-                              >
-                                <option value="comment">{share.levelComment}</option>
-                                <option value="contribute">{share.levelContribute}</option>
-                              </Select>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-soft">
-                                <LockIcon size={11} />
-                                {share.levelComment}
-                              </span>
-                            )}
+                            <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-soft">
+                              <LockIcon size={11} />
+                              {share.levelComment}
+                            </span>
                             <IconButton
                               size="sm"
                               aria-label={share.removeAccess(labelName)}
@@ -361,7 +242,7 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
                 <div className="flex flex-col gap-2 rounded-2xl border border-line-soft bg-canvas/50 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-ink-soft">
-                      {state.parent !== null && resourceType === 'folder'
+                      {state.parent !== null
                         ? share.inheritedHeading(state.parent.name)
                         : share.inheritedSummary(state.inherited.length)}
                     </span>
@@ -390,15 +271,9 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
                 </div>
               ) : null}
 
-              {resourceType === 'folder' ? (
-                <p className="m-0 rounded-2xl bg-avatar-sky/45 px-3.5 py-2.5 text-xs leading-relaxed text-avatar-sky-ink">
-                  {share.folderLevelNote}
-                </p>
-              ) : contributors.length > 0 ? (
-                <p className="m-0 rounded-2xl bg-warning-soft px-3.5 py-2.5 text-xs leading-relaxed text-warning">
-                  {share.collabStorageWarning(contributors)}
-                </p>
-              ) : null}
+              <p className="m-0 rounded-2xl bg-avatar-sky/45 px-3.5 py-2.5 text-xs leading-relaxed text-avatar-sky-ink">
+                {share.folderLevelNote}
+              </p>
 
               <div className="flex items-center justify-between gap-3 border-t border-divider-soft pt-3">
                 <span className="text-xs text-muted">{share.notifyFooter}</span>
@@ -408,18 +283,6 @@ export function ShareAccessModal(props: ShareAccessModalProps) {
               </div>
             </>
           )}
-
-          {props.resourceType === 'memory' && props.canShare !== false ? (
-            <PublicLinkSection
-              open={open}
-              memoryId={props.memoryId}
-              memoryTitle={resourceTitle}
-              canShare={props.canShare ?? true}
-              ownerName={props.ownerName}
-              memoryDateLabel={props.memoryDateLabel}
-              memoryPlace={props.memoryPlace}
-            />
-          ) : null}
         </div>
       </Modal>
 

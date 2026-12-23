@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import type { PrismaClient } from '../../generated/prisma/client'
 import type { ResolvedAccess } from '../../shared/access/access-policy'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
 import type { NotificationEvent } from '../../shared/notifications/notifications-publisher'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
+import {
+  buildNotificationPayload,
+  memoryLikedPayloadSchema,
+  mergeLikeToPayload,
+} from './notification-payload'
 import type { NotificationsRepository } from './notifications.repository'
 import {
   MEMORY_LIKE_DEDUPE_WINDOW_MS,
@@ -14,6 +20,7 @@ import {
   type MemoryMediaAddedEvent,
   type StoredListNotificationsResult,
 } from './notifications.service'
+import { PrismaNotificationsRepository } from './repositories/prisma-notifications.repository'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const ACTOR_ID = '22222222-2222-4222-8222-222222222222'
@@ -71,7 +78,7 @@ class FakeNotificationsRepository implements NotificationsRepository {
     recipientDisplayName: 'Ana Ruiz',
     items: [],
     nextCursor: null,
-    counts: { unread: 0, pendingRequests: 0 },
+    counts: { unread: 0, pendingRequests: 0, sent: 0 },
   }
   unread = 2
   markReadResult = true
@@ -157,11 +164,13 @@ describe('NotificationsService', () => {
         },
       ],
       nextCursor: null,
-      counts: { unread: 2, pendingRequests: 1 },
+      counts: { unread: 2, pendingRequests: 1, sent: 3 },
     }
     const service = new NotificationsService(repo, new FakeStorage(), new FakeAccessResolver())
 
     const result = await service.list(USER_ID, { filter: 'all', limit: 20 })
+
+    expect(result.counts).toEqual({ unread: 2, pendingRequests: 1, sent: 3 })
 
     expect(result.items[0]?.actor?.avatarUrl).toBe('https://storage.test/users/actor/pic.png')
     expect(result.items[0]?.target).toEqual({
@@ -208,7 +217,7 @@ describe('NotificationsService', () => {
         },
       ],
       nextCursor: null,
-      counts: { unread: 2, pendingRequests: 0 },
+      counts: { unread: 2, pendingRequests: 0, sent: 0 },
     }
     const service = new NotificationsService(repo, new FakeStorage(), access)
 
@@ -251,7 +260,7 @@ describe('NotificationsService', () => {
         },
       ],
       nextCursor: null,
-      counts: { unread: 1, pendingRequests: 0 },
+      counts: { unread: 1, pendingRequests: 0, sent: 0 },
     }
     const service = new NotificationsService(repo, new FakeStorage(), access)
 
@@ -371,7 +380,7 @@ describe('NotificationsService', () => {
         },
       ],
       nextCursor: null,
-      counts: { unread: 2, pendingRequests: 0 },
+      counts: { unread: 2, pendingRequests: 0, sent: 0 },
     }
 
     const listed = await service.list(USER_ID, { filter: 'all', limit: 20 })
@@ -432,7 +441,7 @@ describe('NotificationsService', () => {
         },
       ],
       nextCursor: null,
-      counts: { unread: 3, pendingRequests: 0 },
+      counts: { unread: 3, pendingRequests: 0, sent: 0 },
     }
     const service = new NotificationsService(repo, new FakeStorage(), new FakeAccessResolver())
 
@@ -449,6 +458,319 @@ describe('NotificationsService', () => {
       kind: 'billing',
       status: 'past_due',
       planName: 'Familiar',
+    })
+  })
+
+  it('exposes reactionKind and actorsCount on memory_liked activity targets', async () => {
+    const repo = new FakeNotificationsRepository()
+    const access = new FakeAccessResolver()
+    access.memoryAccess.set(MEMORY_ID, {
+      role: 'owner',
+      accountId: 'acc-1',
+      highestAccessibleFolderId: null,
+    })
+    repo.listResult = {
+      recipientDisplayName: 'Ana Ruiz',
+      items: [
+        {
+          id: NOTIF_ID,
+          type: 'memory_liked',
+          createdAt: '2026-12-16T10:00:00.000Z',
+          readAt: null,
+          actor: null,
+          target: {
+            kind: 'memory_activity',
+            memoryId: MEMORY_ID,
+            memoryTitle: 'Viaje a Oaxaca',
+            mediaId: null,
+            mediaKind: null,
+            available: true,
+            reactionKind: 'love',
+            actorsCount: 3,
+          },
+        },
+      ],
+      nextCursor: null,
+      counts: { unread: 1, pendingRequests: 0, sent: 0 },
+    }
+    const service = new NotificationsService(repo, new FakeStorage(), access)
+
+    const listed = await service.list(USER_ID, { filter: 'all', limit: 20 })
+    expect(listed.items[0]?.target).toEqual({
+      kind: 'memory_activity',
+      memoryId: MEMORY_ID,
+      memoryTitle: 'Viaje a Oaxaca',
+      mediaId: null,
+      mediaKind: null,
+      reactionKind: 'love',
+      actorsCount: 3,
+    })
+  })
+})
+
+describe('memoryLikedPayloadSchema and mergeLikeToPayload', () => {
+  it('applies defaults for legacy payloads and merges unique actors', () => {
+    const legacy = memoryLikedPayloadSchema.parse({
+      actorUserId: ACTOR_ID,
+      memoryId: MEMORY_ID,
+      mediaId: null,
+    })
+    expect(legacy).toEqual({
+      actorUserId: ACTOR_ID,
+      memoryId: MEMORY_ID,
+      mediaId: null,
+      reactionKind: 'like',
+      actorUserIds: [],
+      actorsCount: 1,
+    })
+
+    const thirdActorId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const mergedFirst = mergeLikeToPayload(legacy, thirdActorId, 'wow')
+    expect(mergedFirst).toEqual({
+      actorUserId: thirdActorId,
+      memoryId: MEMORY_ID,
+      mediaId: null,
+      reactionKind: 'wow',
+      actorUserIds: [ACTOR_ID, thirdActorId],
+      actorsCount: 2,
+    })
+
+    const mergedDuplicate = mergeLikeToPayload(mergedFirst, ACTOR_ID, 'haha')
+    expect(mergedDuplicate).toEqual({
+      actorUserId: ACTOR_ID,
+      memoryId: MEMORY_ID,
+      mediaId: null,
+      reactionKind: 'haha',
+      actorUserIds: [ACTOR_ID, thirdActorId],
+      actorsCount: 2,
+    })
+
+    const built = buildNotificationPayload({
+      type: 'memory_liked',
+      userId: USER_ID,
+      actorUserId: ACTOR_ID,
+      memoryId: MEMORY_ID,
+      mediaId: null,
+      reactionKind: 'love',
+    })
+    expect(built).toEqual({
+      actorUserId: ACTOR_ID,
+      memoryId: MEMORY_ID,
+      mediaId: null,
+      reactionKind: 'love',
+      actorUserIds: [ACTOR_ID],
+      actorsCount: 1,
+    })
+  })
+})
+
+describe('PrismaNotificationsRepository', () => {
+  it('computes counts.sent from pending outgoing link requests and visible email invitations', async () => {
+    const linkRequestCalls: unknown[] = []
+    const emailInvitationCalls: unknown[] = []
+    const prisma = {
+      user: { findUnique: () => Promise.resolve({ displayName: 'Ana Ruiz' }) },
+      notification: {
+        count: () => Promise.resolve(4),
+        findMany: () => Promise.resolve([]),
+      },
+      personLinkRequest: {
+        findMany: () => Promise.resolve([]),
+        count: (args: unknown) => {
+          linkRequestCalls.push(args)
+          return Promise.resolve(2)
+        },
+      },
+      emailInvitation: {
+        count: (args: unknown) => {
+          emailInvitationCalls.push(args)
+          return Promise.resolve(3)
+        },
+      },
+    } as unknown as PrismaClient
+
+    const repo = new PrismaNotificationsRepository(prisma)
+    const before = Date.now()
+    const result = await repo.listByUser(USER_ID, { filter: 'all', limit: 20 })
+
+    expect(result.counts).toEqual({ unread: 4, pendingRequests: 0, sent: 5 })
+    expect(linkRequestCalls).toEqual([{ where: { fromUserId: USER_ID, status: 'pending' } }])
+    expect(emailInvitationCalls).toHaveLength(1)
+    const emailWhere = (
+      emailInvitationCalls[0] as {
+        where: {
+          fromUserId: string
+          dismissedAt: null
+          createdAt: { gte: Date }
+          OR: unknown[]
+        }
+      }
+    ).where
+    expect(emailWhere.fromUserId).toBe(USER_ID)
+    expect(emailWhere.dismissedAt).toBeNull()
+    expect(emailWhere.OR).toEqual([{ personId: null }, { person: { linkedUserId: null } }])
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000
+    const diff = before - emailWhere.createdAt.gte.getTime()
+    expect(diff).toBeGreaterThanOrEqual(thirtyDaysMs - 1000)
+    expect(diff).toBeLessThanOrEqual(thirtyDaysMs + 1000)
+  })
+
+  it('groups unread memory_liked notifications and keeps read anti-spam dedupe', async () => {
+    const secondActorId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const thirdActorId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const since = new Date('2026-12-21T00:00:00.000Z')
+
+    interface StoredRow {
+      id: string
+      readAt: Date | null
+      payload: unknown
+      createdAt: Date
+    }
+
+    const createRepo = (rows: StoredRow[]) => {
+      const created: unknown[] = []
+      const updated: { where: unknown; data: { payload: unknown; createdAt: Date } }[] = []
+      const tx = {
+        $executeRaw: () => Promise.resolve(0),
+        notification: {
+          findMany: () => Promise.resolve(rows),
+          update: (args: { where: unknown; data: { payload: unknown; createdAt: Date } }) => {
+            updated.push(args)
+            return Promise.resolve({})
+          },
+          create: (args: { data: unknown }) => {
+            created.push(args.data)
+            return Promise.resolve({})
+          },
+        },
+      }
+      const prisma = {
+        $transaction: (fn: (client: typeof tx) => Promise<void>) => fn(tx),
+      } as unknown as PrismaClient
+      return { repo: new PrismaNotificationsRepository(prisma), created, updated }
+    }
+
+    const freshCase = createRepo([])
+    await freshCase.repo.createMemoryLikeIfNotRecent(
+      {
+        type: 'memory_liked',
+        userId: USER_ID,
+        actorUserId: ACTOR_ID,
+        memoryId: MEMORY_ID,
+        mediaId: null,
+        reactionKind: 'love',
+      },
+      since,
+    )
+    expect(freshCase.created).toEqual([
+      {
+        userId: USER_ID,
+        type: 'memory_liked',
+        payload: {
+          actorUserId: ACTOR_ID,
+          memoryId: MEMORY_ID,
+          mediaId: null,
+          reactionKind: 'love',
+          actorUserIds: [ACTOR_ID],
+          actorsCount: 1,
+        },
+      },
+    ])
+
+    const groupCase = createRepo([
+      {
+        id: NOTIF_ID,
+        readAt: null,
+        createdAt: new Date('2026-12-22T01:00:00.000Z'),
+        payload: {
+          actorUserId: ACTOR_ID,
+          memoryId: MEMORY_ID,
+          mediaId: null,
+          reactionKind: 'like',
+          actorUserIds: [ACTOR_ID],
+          actorsCount: 1,
+        },
+      },
+    ])
+    const beforeGroup = Date.now()
+    await groupCase.repo.createMemoryLikeIfNotRecent(
+      {
+        type: 'memory_liked',
+        userId: USER_ID,
+        actorUserId: secondActorId,
+        memoryId: MEMORY_ID,
+        mediaId: null,
+        reactionKind: 'wow',
+      },
+      since,
+    )
+    expect(groupCase.created).toHaveLength(0)
+    expect(groupCase.updated).toHaveLength(1)
+    expect(groupCase.updated[0]?.where).toEqual({ id: NOTIF_ID })
+    expect(groupCase.updated[0]?.data.payload).toEqual({
+      actorUserId: secondActorId,
+      memoryId: MEMORY_ID,
+      mediaId: null,
+      reactionKind: 'wow',
+      actorUserIds: [ACTOR_ID, secondActorId],
+      actorsCount: 2,
+    })
+    expect(groupCase.updated[0]?.data.createdAt.getTime()).toBeGreaterThanOrEqual(beforeGroup)
+
+    const readRows: StoredRow[] = [
+      {
+        id: NOTIF_ID,
+        readAt: new Date('2026-12-22T02:00:00.000Z'),
+        createdAt: new Date('2026-12-22T01:00:00.000Z'),
+        payload: {
+          actorUserId: ACTOR_ID,
+          memoryId: MEMORY_ID,
+          mediaId: null,
+          reactionKind: 'like',
+          actorUserIds: [ACTOR_ID],
+          actorsCount: 1,
+        },
+      },
+    ]
+    const sameActorReadCase = createRepo(readRows)
+    await sameActorReadCase.repo.createMemoryLikeIfNotRecent(
+      {
+        type: 'memory_liked',
+        userId: USER_ID,
+        actorUserId: ACTOR_ID,
+        memoryId: MEMORY_ID,
+        mediaId: null,
+        reactionKind: 'haha',
+      },
+      since,
+    )
+    expect(sameActorReadCase.created).toHaveLength(0)
+    expect(sameActorReadCase.updated).toHaveLength(0)
+
+    const otherActorReadCase = createRepo(readRows)
+    await otherActorReadCase.repo.createMemoryLikeIfNotRecent(
+      {
+        type: 'memory_liked',
+        userId: USER_ID,
+        actorUserId: thirdActorId,
+        memoryId: MEMORY_ID,
+        mediaId: null,
+        reactionKind: 'sad',
+      },
+      since,
+    )
+    expect(otherActorReadCase.created).toHaveLength(1)
+    expect(otherActorReadCase.created[0]).toEqual({
+      userId: USER_ID,
+      type: 'memory_liked',
+      payload: {
+        actorUserId: thirdActorId,
+        memoryId: MEMORY_ID,
+        mediaId: null,
+        reactionKind: 'sad',
+        actorUserIds: [thirdActorId],
+        actorsCount: 1,
+      },
     })
   })
 })

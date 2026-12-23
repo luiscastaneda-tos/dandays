@@ -9,6 +9,7 @@ import { accountFilterToApiParam } from '@/features/persons/schemas'
 import type {
   PersonItem,
   PersonMemoriesData,
+  PersonRelationsListData,
   PersonsFilters,
   PersonsGraphData,
   PersonsListData,
@@ -200,6 +201,33 @@ export async function loadUpcomingBirthdays(date: string): Promise<UpcomingBirth
   const res = await attempt(() =>
     client.api.GET('/api/v1/persons/birthdays', {
       params: { query: { date, limit: UPCOMING_BIRTHDAYS_LIMIT } },
+    }),
+  )
+  if (res === null || res.data === undefined) {
+    if (res !== null) {
+      redirectOnAuthError(res.response.status, res.error)
+    }
+    return { status: 'error' }
+  }
+  return { status: 'ok', data: res.data }
+}
+
+export type PersonRelationsLoadResult =
+  { status: 'ok'; data: PersonRelationsListData } | { status: 'error' }
+
+export async function getPersonRelations(personId: string): Promise<PersonRelationsLoadResult> {
+  if (!UUID_PATTERN.test(personId)) {
+    return { status: 'ok', data: { items: [], count: 0 } }
+  }
+
+  const client = await createApiClient()
+  if (client.status === 'unauthenticated') {
+    redirect(routes.authSignOut)
+  }
+
+  const res = await attempt(() =>
+    client.api.GET('/api/v1/persons/{personId}/relations', {
+      params: { path: { personId } },
     }),
   )
   if (res === null || res.data === undefined) {

@@ -2,6 +2,9 @@ import type {
   CreateMemoryOutcome,
   MemoriesSortMode,
   MemoryEmotion,
+  MemoryPrivacyGrantInput,
+  MemoryUploadMode,
+  MemoryViewMode,
   MemoryYearCount,
   PersonMemoriesFilter,
   RemoveMemoryOutcome,
@@ -25,11 +28,19 @@ export interface ListMemoriesByAccountParams {
   readonly year?: number | undefined
   readonly includeFolderPath: boolean
   readonly includeOwnerAccess: boolean
+  readonly viewerUserId?: string | undefined
 }
 
 export interface StoredListMemoriesResult {
   readonly items: readonly StoredMemoryCard[]
   readonly nextCursor: string | null
+}
+
+export interface CreateMemoryPrivacyParams {
+  readonly viewMode: MemoryViewMode
+  readonly uploadMode: MemoryUploadMode
+  readonly grants: readonly MemoryPrivacyGrantInput[]
+  readonly isPublic: boolean
 }
 
 export interface CreateMemoryParams {
@@ -42,6 +53,7 @@ export interface CreateMemoryParams {
   readonly place: string | null
   readonly emotions: readonly MemoryEmotion[]
   readonly mentionPersonIds: readonly string[]
+  readonly privacy?: CreateMemoryPrivacyParams | undefined
 }
 
 export interface MemoriesRepository {

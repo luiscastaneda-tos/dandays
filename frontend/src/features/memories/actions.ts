@@ -30,6 +30,7 @@ import type {
   MediaUploadBatchResponse,
   MemoriesListData,
   MemoryDetail,
+  MemoryPrivacyInput,
   MemoryPublicLink,
   MemorySort,
   OnThisDayData,
@@ -291,6 +292,7 @@ export async function createMemoryAction(input: {
   place: string
   emotions: EmotionSlug[]
   mentionPersonIds: string[]
+  privacy?: MemoryPrivacyInput
 }): Promise<ActionResult<MemoryDetail>> {
   const parsed = createMemoryInputSchema.safeParse(input)
   if (!parsed.success) {
@@ -308,6 +310,7 @@ export async function createMemoryAction(input: {
         place: parsed.data.place,
         emotions: parsed.data.emotions,
         mentionPersonIds: parsed.data.mentionPersonIds,
+        ...(parsed.data.privacy !== undefined ? { privacy: parsed.data.privacy } : {}),
       },
     }),
   )

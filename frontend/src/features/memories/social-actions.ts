@@ -15,6 +15,7 @@ import type {
   LikesListData,
   MemoriesListData,
   MemoryAccessData,
+  MemoryPrivacyInput,
   ReactionKind,
   SearchResponseData,
   SearchScope,
@@ -25,7 +26,7 @@ import type {
 
 export async function listCommentsAction(
   memoryId: string,
-  input?: { mediaId?: string; cursor?: string },
+  input?: { mediaId?: string; cursor?: string; limit?: number },
 ): Promise<ActionResult<CommentsListData>> {
   const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
@@ -35,7 +36,7 @@ export async function listCommentsAction(
         query: {
           ...(input?.mediaId !== undefined ? { mediaId: input.mediaId } : {}),
           ...(input?.cursor !== undefined ? { cursor: input.cursor } : {}),
-          limit: 20,
+          limit: input?.limit ?? 20,
         },
       },
     }),
@@ -152,7 +153,7 @@ export async function setMediaReactionAction(
 
 export async function listLikesAction(
   memoryId: string,
-  input?: { mediaId?: string; cursor?: string },
+  input?: { mediaId?: string; kind?: ReactionKind; cursor?: string },
 ): Promise<ActionResult<LikesListData>> {
   const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
@@ -161,6 +162,7 @@ export async function listLikesAction(
         path: { memoryId },
         query: {
           ...(input?.mediaId !== undefined ? { mediaId: input.mediaId } : {}),
+          ...(input?.kind !== undefined ? { kind: input.kind } : {}),
           ...(input?.cursor !== undefined ? { cursor: input.cursor } : {}),
           limit: 20,
         },
@@ -240,15 +242,13 @@ export async function getMemoryAccessAction(
 export async function updateMemoryAccessAction(
   memoryId: string,
   folderId: string,
-  grants: (
-    { personId: string; level: 'comment' | 'contribute' } | { tagId: string; level: 'comment' }
-  )[],
+  input: MemoryPrivacyInput,
 ): Promise<ActionResult<MemoryAccessData>> {
   const api = await requireAuthenticatedApi()
   const result = await attempt(() =>
     api.PUT('/api/v1/memories/{memoryId}/access', {
       params: { path: { memoryId } },
-      body: { grants },
+      body: input,
     }),
   )
   if (result === null || result.data === undefined) {
@@ -262,6 +262,22 @@ export async function updateMemoryAccessAction(
   revalidatePath(routes.memoryDetail(memoryId))
   revalidatePath(routes.memoryPhotos(memoryId))
   return success(result.data)
+}
+
+export async function getLinkedContactsCountAction(): Promise<ActionResult<number>> {
+  const api = await requireAuthenticatedApi()
+  const result = await attempt(() =>
+    api.GET('/api/v1/persons', {
+      params: { query: { limit: 1 } },
+    }),
+  )
+  if (result === null || result.data === undefined) {
+    if (result !== null) {
+      redirectOnAuthError(result.response.status, result.error)
+    }
+    return failure(appCopy.errors.unexpected)
+  }
+  return success(result.data.summary.linked)
 }
 
 export async function searchShareTargetsAction(

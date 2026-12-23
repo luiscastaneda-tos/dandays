@@ -6,7 +6,7 @@ import { appCopy } from '@/lib/app-copy'
 import { PersonProfileView } from '@/features/persons/components/PersonProfileView'
 import { PersonsErrorState } from '@/features/persons/components/PersonsGridStates'
 import { personsCopy } from '@/features/persons/copy'
-import { loadPersonDetailData } from '@/features/persons/queries'
+import { getPersonRelations, loadPersonDetailData } from '@/features/persons/queries'
 
 export const metadata: Metadata = {
   title: personsCopy.meta.detailTitle,
@@ -14,7 +14,10 @@ export const metadata: Metadata = {
 
 async function PersonDetailContent({ params }: { params: Promise<{ personId: string }> }) {
   const { personId } = await params
-  const loaded = await loadPersonDetailData(personId)
+  const [loaded, relationsLoaded] = await Promise.all([
+    loadPersonDetailData(personId),
+    getPersonRelations(personId),
+  ])
 
   switch (loaded.status) {
     case 'not_found':
@@ -27,6 +30,8 @@ async function PersonDetailContent({ params }: { params: Promise<{ personId: str
           initialPerson={loaded.person}
           initialTags={loaded.tags}
           initialMemories={loaded.memories}
+          initialRelations={relationsLoaded.status === 'ok' ? relationsLoaded.data.items : []}
+          initialRelationsError={relationsLoaded.status === 'error'}
         />
       )
   }

@@ -49,9 +49,26 @@ export type FolderAccessData =
   paths['/api/v1/folders/{folderId}/access']['get']['responses'][200]['content']['application/json']
 export type MemoryAccessData =
   paths['/api/v1/memories/{memoryId}/access']['get']['responses'][200]['content']['application/json']
+export type MemoryViewMode = MemoryAccessData['viewMode']
+export type MemoryUploadMode = MemoryAccessData['uploadMode']
+export type MemoryAccessGrantInput = { personId: string } | { tagId: string }
+export type MemoryPrivacyInput = {
+  viewMode: MemoryViewMode
+  uploadMode: MemoryUploadMode
+  viewGrants: MemoryAccessGrantInput[]
+  uploadGrants: MemoryAccessGrantInput[]
+  public: boolean
+}
 export type DirectGrantItem = FolderAccessData['direct'][number]
 export type InheritedGrantItem = FolderAccessData['inherited'][number]
 export type GrantTargetItem = DirectGrantItem['target']
+export type MemoryPrivacyDraft = {
+  viewMode: MemoryViewMode
+  uploadMode: MemoryUploadMode
+  viewGrants: GrantTargetItem[]
+  uploadGrants: GrantTargetItem[]
+  public: boolean
+}
 
 export type SharedGroupsData =
   paths['/api/v1/shared']['get']['responses'][200]['content']['application/json']

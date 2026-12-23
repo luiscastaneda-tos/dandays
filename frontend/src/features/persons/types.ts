@@ -52,3 +52,11 @@ export type PersonsGraphData =
 export type PersonsGraphNode = PersonsGraphData['nodes'][number]
 
 export type PersonsGraphEdge = PersonsGraphData['edges'][number]
+
+export type PersonRelationsListData =
+  paths['/api/v1/persons/{personId}/relations']['get']['responses'][200]['content']['application/json']
+
+export type PersonRelationItem = PersonRelationsListData['items'][number]
+
+export type CreatePersonRelationOutcome =
+  { status: 'created'; relation: PersonRelationItem } | { status: 'exists'; relationId: string }

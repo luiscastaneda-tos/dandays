@@ -24,9 +24,10 @@ type UsePublicLinkOptions = {
   open: boolean
   memoryId: string
   canShare: boolean
+  onMutated?: () => void
 }
 
-export function usePublicLink({ open, memoryId, canShare }: UsePublicLinkOptions) {
+export function usePublicLink({ open, memoryId, canShare, onMutated }: UsePublicLinkOptions) {
   const toast = useToast()
   const [state, dispatch] = useReducer(publicLinkReducer, INITIAL_PUBLIC_LINK_STATE)
   const { publicLink } = memoriesCopy.share
@@ -108,6 +109,7 @@ export function usePublicLink({ open, memoryId, canShare }: UsePublicLinkOptions
       if (kind === 'disable' || res.data === null) {
         dispatch({ type: 'disable_success' })
         toast.success(publicLink.disabledToast)
+        onMutated?.()
         return
       }
       dispatch({
@@ -115,9 +117,11 @@ export function usePublicLink({ open, memoryId, canShare }: UsePublicLinkOptions
         link: res.data,
       })
       toast.success(kind === 'enable' ? publicLink.enabledToast : publicLink.rotatedToast)
+      onMutated?.()
     },
     [
       memoryId,
+      onMutated,
       publicLink.disabledToast,
       publicLink.enabledToast,
       publicLink.rotatedToast,

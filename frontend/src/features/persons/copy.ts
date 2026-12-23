@@ -320,4 +320,77 @@ export const personsCopy = {
     avatarSize: 'La foto pesa más de 5 MB. Elige una más ligera.',
     avatarInvalid: 'No pudimos usar esa foto. Prueba con otra.',
   },
+  relations: {
+    title: (name: string) => `Relaciones de ${name}`,
+    viewList: 'Lista',
+    viewGraph: 'Red',
+    viewModeLabel: 'Vista de relaciones',
+    privacyNote: 'Solo tú lo ves. No se avisa a nadie.',
+    addButton: 'Agregar relación',
+    hasAccountDot: '· tiene Dandays',
+    inverseLine: (personName: string, inverseLabel: string) =>
+      `${personName} aparece como «${inverseLabel.toLowerCase()}»`,
+    menuTriggerLabel: (otherName: string) => `Acciones para la relación con ${otherName}`,
+    editAction: 'Editar relación',
+    removeAction: 'Quitar relación',
+    emptyTitle: (name: string) => `Aún no hay relaciones de ${name}`,
+    emptyText: 'Anota quién es quién: su papá, sus hermanos, su mascota… Solo tú lo verás.',
+    noOthersTitle: (name: string) => `${name} es la única persona de tu lista`,
+    noOthersText: (name: string) => `Agrega más personas para poder relacionarlas con ${name}.`,
+    addPersonButton: 'Agregar persona',
+    loadErrorTitle: 'No pudimos cargar las relaciones',
+    loadErrorText: 'Revisa tu conexión e inténtalo de nuevo.',
+    retry: 'Reintentar',
+    graphAriaLabel: (name: string) => `Red de relaciones de ${name}`,
+    graphNodeAriaLabel: (otherName: string, label: string, personName: string) =>
+      `${otherName}, ${label.toLowerCase()} de ${personName}`,
+    graphMoreAriaLabel: (remaining: number) =>
+      `Ver ${String(remaining)} relaciones más en la lista`,
+    graphHint: 'Toca a alguien para ir a su perfil.',
+    modalAddTitle: (name: string) => `Agregar relación a ${name}`,
+    modalEditTitle: 'Editar relación',
+    modalStep1Question: (name: string) => `¿A quién relacionas con ${name}?`,
+    modalSearchPlaceholder: 'Busca en tus personas',
+    modalSearchLabel: 'Buscar persona',
+    modalClearSearch: 'Limpiar búsqueda',
+    modalNoSearchResults: 'No encontramos personas con ese nombre.',
+    modalAlreadyRelated: (label: string, personName: string) =>
+      `Ya es «${label.toLowerCase()}» de ${personName}`,
+    modalEditExisting: 'Editar',
+    modalStep1Footnote:
+      'Las personas con las que ya tiene relación se ven atenuadas y se abren para editar.',
+    modalLoadingPersons: 'Cargando tus personas…',
+    modalPersonsLoadError: 'No pudimos cargar tus personas. Intenta de nuevo.',
+    modalStep2WhoLabel: '¿Quién?',
+    modalStep2ChangePerson: 'Cambiar',
+    modalStep2KindQuestion: (otherName: string, personName: string) =>
+      `¿Qué es ${otherName} de ${personName}?`,
+    modalPreviewSelectHint: 'Elige una relación para ver cómo se verá en ambos perfiles.',
+    modalPreviewSentence: (otherName: string, label: string, personName: string) =>
+      `${otherName} es ${label.toLowerCase()} de ${personName}`,
+    modalPreviewInversePrefix: (otherName: string, personName: string) =>
+      `En el perfil de ${otherName}, ${personName} aparecerá como`,
+    modalConflictBanner: (personName: string, otherName: string) =>
+      `${personName} y ${otherName} ya tienen una relación. Edítala en lugar de agregar otra.`,
+    modalConflictEditAction: 'Editar relación existente',
+    modalSave: 'Guardar',
+    modalCancel: 'Cancelar',
+    modalClose: 'Cerrar ventana',
+    confirmDeleteTitle: (personName: string, otherName: string) =>
+      `¿Quitar la relación entre ${personName} y ${otherName}?`,
+    confirmDeleteText:
+      'Dejará de verse en el perfil de los dos. Las personas y sus recuerdos no cambian.',
+    confirmDeleteAction: 'Quitar relación',
+    toastSaved: (otherName: string, label: string, personName: string) =>
+      `Listo: ${otherName} es ${label.toLowerCase()} de ${personName}`,
+    toastUpdated: 'Relación actualizada.',
+    toastDeleted: 'Relación quitada.',
+    saveFailed: 'No pudimos guardar la relación. Intenta de nuevo.',
+    deleteFailed: 'No pudimos quitar la relación. Intenta de nuevo.',
+    loadFailed: 'No pudimos cargar las relaciones.',
+    alreadyExistsFallback: 'Ya existe una relación entre estas dos personas.',
+    mobileTabMemories: (count: number) => `Recuerdos · ${String(count)}`,
+    mobileTabDetails: 'Datos',
+    mobileTabRelations: (count: number) => `Relaciones · ${String(count)}`,
+  },
 } as const

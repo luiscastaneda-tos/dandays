@@ -36,7 +36,7 @@ describe('shareAccessReducer', () => {
     expect(loaded.dirty).toBe(false)
   })
 
-  it('adds candidates without duplicates, updates person level, and removes targets', () => {
+  it('adds candidates without duplicates and removes targets', () => {
     let state = shareAccessReducer(INITIAL_SHARE_ACCESS_STATE, {
       type: 'load_success',
       inheritsAccess: true,
@@ -50,14 +50,6 @@ describe('shareAccessReducer', () => {
     state = shareAccessReducer(state, { type: 'add_candidate', candidate: tagCandidate })
     expect(state.direct).toHaveLength(2)
     expect(state.dirty).toBe(true)
-
-    state = shareAccessReducer(state, {
-      type: 'set_level',
-      personId: personCandidate.id,
-      level: 'contribute',
-    })
-    expect(state.direct[0]?.level).toBe('contribute')
-    expect(state.direct[1]?.level).toBe('comment')
 
     state = shareAccessReducer(state, {
       type: 'remove_direct',

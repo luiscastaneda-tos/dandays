@@ -27,7 +27,7 @@ const SAMPLE_LIST: NotificationsListData = {
     },
   ],
   nextCursor: null,
-  counts: { unread: 1, pendingRequests: 1 },
+  counts: { unread: 1, pendingRequests: 1, sent: 2 },
 }
 
 describe('notificationsPageReducer', () => {
@@ -55,6 +55,16 @@ describe('notificationsPageReducer', () => {
     expect(next.items[0]?.target.kind === 'link_request' && next.items[0].target.status).toBe(
       'declined',
     )
-    expect(next.counts).toEqual({ unread: 0, pendingRequests: 0 })
+    expect(next.counts).toEqual({ unread: 0, pendingRequests: 0, sent: 2 })
+  })
+
+  it('decrements sent count without going below zero', () => {
+    const initial = createInitialNotificationsState(SAMPLE_LIST)
+    const once = notificationsPageReducer(initial, { type: 'decrement_sent' })
+    expect(once.counts.sent).toBe(1)
+
+    const twice = notificationsPageReducer(once, { type: 'decrement_sent' })
+    const thrice = notificationsPageReducer(twice, { type: 'decrement_sent' })
+    expect(thrice.counts.sent).toBe(0)
   })
 })

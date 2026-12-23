@@ -91,4 +91,26 @@ describe('memoryComposerReducer', () => {
     expect(chosen.folderId).toBe('folder-2')
     expect(chosen.openPanel).toBeNull()
   })
+
+  it('tracks draft privacy state and modal open flag', () => {
+    let state = createInitialComposerState({ folderId: 'folder-1' })
+    expect(state.privacy.viewMode).toBe('inherit')
+    expect(state.privacyModalOpen).toBe(false)
+
+    state = memoryComposerReducer(state, { type: 'open_privacy_modal' })
+    expect(state.privacyModalOpen).toBe(true)
+
+    state = memoryComposerReducer(state, {
+      type: 'set_privacy',
+      privacy: {
+        viewMode: 'only_me',
+        uploadMode: 'only_me',
+        viewGrants: [],
+        uploadGrants: [],
+        public: false,
+      },
+    })
+    expect(state.privacyModalOpen).toBe(false)
+    expect(state.privacy.viewMode).toBe('only_me')
+  })
 })

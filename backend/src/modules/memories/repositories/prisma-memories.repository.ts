@@ -1,12 +1,16 @@
+import { randomBytes } from 'node:crypto'
 import type { Prisma, PrismaClient } from '../../../generated/prisma/client'
 import {
   expandInheritingFolders,
   extractGrantPeople,
   GRANT_PEOPLE_SELECT,
   indexFolderGrantPeople,
+  LINKED_CONTACT_SELECT,
   summarizeOwnMemoryAccess,
+  toLinkedContactSummaries,
   walkInheritedFolderPeople,
   type FolderInheritanceNode,
+  type LinkedContactSummary,
 } from '../../../infra/prisma-access-summary'
 import { sanitizeMemoryEmotions } from '../../../shared/memories/emotions'
 import {
@@ -22,6 +26,8 @@ import type {
 } from '../memories.repository'
 import type {
   CreateMemoryOutcome,
+  MemoryUploadMode,
+  MemoryViewMode,
   MemoryYearCount,
   PersonMemoriesFilter,
   RemoveMemoryOutcome,
@@ -41,6 +47,35 @@ import type {
   UpdateMemoryOutcome,
 } from '../memories.types'
 import type { DatedMemoryCandidate } from '../on-this-day'
+
+function canGuestViewMemory(params: {
+  readonly memoryId: string
+  readonly folderId: string
+  readonly viewMode: MemoryViewMode
+  readonly uploadMode: MemoryUploadMode
+  readonly accessibleFolderIds: ReadonlySet<string>
+  readonly directAnyIds: ReadonlySet<string>
+  readonly directContributeIds: ReadonlySet<string>
+}): boolean {
+  const canUpload =
+    params.uploadMode === 'contacts' ||
+    (params.uploadMode === 'selected' && params.directContributeIds.has(params.memoryId))
+  if (canUpload) {
+    return true
+  }
+  switch (params.viewMode) {
+    case 'contacts':
+      return true
+    case 'selected':
+      return params.directAnyIds.has(params.memoryId)
+    case 'inherit':
+      return (
+        params.accessibleFolderIds.has(params.folderId) || params.directAnyIds.has(params.memoryId)
+      )
+    case 'only_me':
+      return false
+  }
+}
 
 function resolveMemoryCover(
   coverStorageKey: string | null,
@@ -325,11 +360,9 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         tagId: true,
         folderId: true,
         memoryId: true,
+        level: true,
       },
     })
-    if (allGrants.length === 0) {
-      return []
-    }
 
     const personByAccount = new Map(
       linkedPersons.map((person) => [
@@ -338,6 +371,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       ]),
     )
     const directMemoryIdsByAccount = new Map<string, Set<string>>()
+    const directContributeIdsByAccount = new Map<string, Set<string>>()
     const grantedFolderIdsByAccount = new Map<string, Set<string>>()
     for (const grant of allGrants) {
       const person = personByAccount.get(grant.accountId)
@@ -353,6 +387,11 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         const set = directMemoryIdsByAccount.get(grant.accountId) ?? new Set<string>()
         set.add(grant.memoryId)
         directMemoryIdsByAccount.set(grant.accountId, set)
+        if (grant.level === 'contribute') {
+          const contribSet = directContributeIdsByAccount.get(grant.accountId) ?? new Set<string>()
+          contribSet.add(grant.memoryId)
+          directContributeIdsByAccount.set(grant.accountId, contribSet)
+        }
       }
       if (grant.folderId !== null) {
         const set = grantedFolderIdsByAccount.get(grant.accountId) ?? new Set<string>()
@@ -375,6 +414,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       }
     }
 
+    const accessibleFolderIdsByAccount = new Map<string, Set<string>>()
     const accountFilters: Prisma.MemoryWhereInput[] = []
     for (const person of linkedPersons) {
       const directMemoryIds = directMemoryIdsByAccount.get(person.accountId) ?? new Set<string>()
@@ -383,27 +423,47 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         grantedFolderIds,
         foldersByAccount.get(person.accountId) ?? [],
       )
-      const orClauses: Prisma.MemoryWhereInput[] = []
+      accessibleFolderIdsByAccount.set(person.accountId, accessibleFolderIds)
+      const orClauses: Prisma.MemoryWhereInput[] = [
+        { viewMode: 'contacts' },
+        { uploadMode: 'contacts' },
+      ]
       if (directMemoryIds.size > 0) {
         orClauses.push({ id: { in: [...directMemoryIds] } })
       }
       if (accessibleFolderIds.size > 0) {
-        orClauses.push({ folderId: { in: [...accessibleFolderIds] } })
+        orClauses.push({ folderId: { in: [...accessibleFolderIds] }, viewMode: 'inherit' })
       }
-      if (orClauses.length > 0) {
-        accountFilters.push({ accountId: person.accountId, OR: orClauses })
-      }
+      accountFilters.push({ accountId: person.accountId, OR: orClauses })
     }
     if (accountFilters.length === 0) {
       return []
     }
-    return this.prisma.memory.findMany({
+    const rows = await this.prisma.memory.findMany({
       where: {
         happenedAt: { not: null },
         OR: accountFilters,
       },
-      select: { id: true, happenedAt: true },
+      select: {
+        id: true,
+        accountId: true,
+        folderId: true,
+        viewMode: true,
+        uploadMode: true,
+        happenedAt: true,
+      },
     })
+    return rows.filter((row) =>
+      canGuestViewMemory({
+        memoryId: row.id,
+        folderId: row.folderId,
+        viewMode: row.viewMode,
+        uploadMode: row.uploadMode,
+        accessibleFolderIds: accessibleFolderIdsByAccount.get(row.accountId) ?? new Set(),
+        directAnyIds: directMemoryIdsByAccount.get(row.accountId) ?? new Set(),
+        directContributeIds: directContributeIdsByAccount.get(row.accountId) ?? new Set(),
+      }),
+    )
   }
 
   findCardsWithOwner(
@@ -440,16 +500,17 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           ...(tagIds.length > 0 ? [{ tagId: { in: tagIds } }] : []),
         ],
       },
-      select: { folderId: true, memoryId: true },
+      select: { folderId: true, memoryId: true, level: true },
     })
-    if (grants.length === 0) {
-      return empty
-    }
     const directMemoryIds = new Set<string>()
+    const directContributeIds = new Set<string>()
     const grantedFolderIds = new Set<string>()
     for (const grant of grants) {
       if (grant.memoryId !== null) {
         directMemoryIds.add(grant.memoryId)
+        if (grant.level === 'contribute') {
+          directContributeIds.add(grant.memoryId)
+        }
       }
       if (grant.folderId !== null) {
         grantedFolderIds.add(grant.folderId)
@@ -465,21 +526,41 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           })
     const accessibleFolderIds = expandInheritingFolders(grantedFolderIds, allFolders)
 
-    const orFilters: Prisma.MemoryWhereInput[] = []
+    const orFilters: Prisma.MemoryWhereInput[] = [
+      { viewMode: 'contacts' },
+      { uploadMode: 'contacts' },
+    ]
     if (directMemoryIds.size > 0) {
       orFilters.push({ id: { in: [...directMemoryIds] } })
     }
     if (accessibleFolderIds.size > 0) {
-      orFilters.push({ folderId: { in: [...accessibleFolderIds] } })
-    }
-    if (orFilters.length === 0) {
-      return empty
+      orFilters.push({ folderId: { in: [...accessibleFolderIds] }, viewMode: 'inherit' })
     }
     const rows = await this.prisma.memory.findMany({
       where: { accountId: ownerAccountId, OR: orFilters },
-      select: { id: true, happenedAt: true, createdAt: true },
+      select: {
+        id: true,
+        folderId: true,
+        viewMode: true,
+        uploadMode: true,
+        happenedAt: true,
+        createdAt: true,
+      },
     })
-    return { rows, accessibleFolderIds }
+    return {
+      rows: rows.filter((row) =>
+        canGuestViewMemory({
+          memoryId: row.id,
+          folderId: row.folderId,
+          viewMode: row.viewMode,
+          uploadMode: row.uploadMode,
+          accessibleFolderIds,
+          directAnyIds: directMemoryIds,
+          directContributeIds,
+        }),
+      ),
+      accessibleFolderIds,
+    }
   }
 
   private async hydratePersonMemories(
@@ -589,17 +670,65 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
   }
 
   async listByAccount(params: ListMemoriesByAccountParams): Promise<StoredListMemoriesResult> {
-    const where: Prisma.MemoryWhereInput = { accountId: params.accountId }
-    if (params.folderIds !== undefined) {
-      where.folderId = { in: [...params.folderIds] }
-    }
+    const andFilters: Prisma.MemoryWhereInput[] = []
     if (params.year !== undefined) {
       const start = new Date(Date.UTC(params.year, 0, 1))
       const end = new Date(Date.UTC(params.year + 1, 0, 1))
-      where.OR = [
-        { happenedAt: { gte: start, lt: end } },
-        { happenedAt: null, createdAt: { gte: start, lt: end } },
-      ]
+      andFilters.push({
+        OR: [
+          { happenedAt: { gte: start, lt: end } },
+          { happenedAt: null, createdAt: { gte: start, lt: end } },
+        ],
+      })
+    }
+    if (params.viewerUserId !== undefined) {
+      const viewerPerson = await this.prisma.person.findFirst({
+        where: { accountId: params.accountId, linkedUserId: params.viewerUserId },
+        select: { id: true, tags: { select: { tagId: true } } },
+      })
+      const directAnyIds = new Set<string>()
+      const directContributeIds = new Set<string>()
+      if (viewerPerson !== null) {
+        const tagIds = viewerPerson.tags.map((entry) => entry.tagId)
+        const grants = await this.prisma.accessGrant.findMany({
+          where: {
+            accountId: params.accountId,
+            memoryId: { not: null },
+            OR: [
+              { personId: viewerPerson.id },
+              ...(tagIds.length > 0 ? [{ tagId: { in: tagIds } }] : []),
+            ],
+          },
+          select: { memoryId: true, level: true },
+        })
+        for (const grant of grants) {
+          if (grant.memoryId !== null) {
+            directAnyIds.add(grant.memoryId)
+            if (grant.level === 'contribute') {
+              directContributeIds.add(grant.memoryId)
+            }
+          }
+        }
+      }
+      andFilters.push({
+        OR: [
+          { viewMode: 'inherit' },
+          ...(viewerPerson !== null
+            ? [{ viewMode: 'contacts' as const }, { uploadMode: 'contacts' as const }]
+            : []),
+          ...(directAnyIds.size > 0
+            ? [{ viewMode: 'selected' as const, id: { in: [...directAnyIds] } }]
+            : []),
+          ...(directContributeIds.size > 0
+            ? [{ uploadMode: 'selected' as const, id: { in: [...directContributeIds] } }]
+            : []),
+        ],
+      })
+    }
+    const where: Prisma.MemoryWhereInput = {
+      accountId: params.accountId,
+      ...(params.folderIds === undefined ? {} : { folderId: { in: [...params.folderIds] } }),
+      ...(andFilters.length === 0 ? {} : { AND: andFilters }),
     }
     const orderBy: Prisma.MemoryOrderByWithRelationInput[] =
       params.sort === 'happened'
@@ -617,6 +746,8 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         description: true,
         happenedAt: true,
         place: true,
+        viewMode: true,
+        uploadMode: true,
         coverMediaId: true,
         coverStorageKey: true,
         createdAt: true,
@@ -659,10 +790,17 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       ownerGrants === null
         ? new Map<string, StoredMemoryCardAccess>()
         : this.buildCardAccessMap(
-            pageRows.map((row) => ({ id: row.id, folderId: row.folderId })),
+            pageRows.map((row) => ({
+              id: row.id,
+              folderId: row.folderId,
+              viewMode: row.viewMode,
+              uploadMode: row.uploadMode,
+              isPublic: ownerGrants.publicMemoryIds.has(row.id),
+            })),
             folderById,
             ownerGrants.folderGrants,
             ownerGrants.memoryGrants,
+            ownerGrants.linkedContacts,
           )
 
     const items: StoredMemoryCard[] = pageRows.map((row) => {
@@ -710,11 +848,18 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         happenedAt: true,
         place: true,
         emotions: true,
+        viewMode: true,
+        uploadMode: true,
         coverMediaId: true,
         coverStorageKey: true,
         createdAt: true,
         updatedAt: true,
         folder: { select: { id: true, name: true } },
+        publicLinks: {
+          where: { revokedAt: null },
+          take: 1,
+          select: { id: true },
+        },
         account: {
           select: {
             members: {
@@ -821,7 +966,14 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
       },
     )
     const access = includeOwnerData
-      ? await this.computeDetailAccess(row.accountId, row.id, row.folder.id)
+      ? await this.computeDetailAccess(
+          row.accountId,
+          row.id,
+          row.folder.id,
+          row.viewMode,
+          row.uploadMode,
+          row.publicLinks.length > 0,
+        )
       : null
 
     const reactionCounts = createEmptyReactionCounts()
@@ -896,6 +1048,26 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           return { status: 'invalid_mentions' }
         }
       }
+      const privacy = params.privacy
+      if (privacy !== undefined && privacy.grants.length > 0) {
+        const personIds = [
+          ...new Set(privacy.grants.flatMap((g) => (g.personId !== undefined ? [g.personId] : []))),
+        ]
+        const tagIds = [
+          ...new Set(privacy.grants.flatMap((g) => (g.tagId !== undefined ? [g.tagId] : []))),
+        ]
+        const [validPersons, validTags] = await Promise.all([
+          personIds.length === 0
+            ? Promise.resolve(0)
+            : tx.person.count({ where: { accountId: params.accountId, id: { in: personIds } } }),
+          tagIds.length === 0
+            ? Promise.resolve(0)
+            : tx.tag.count({ where: { accountId: params.accountId, id: { in: tagIds } } }),
+        ])
+        if (validPersons !== personIds.length || validTags !== tagIds.length) {
+          return { status: 'invalid_privacy_targets' }
+        }
+      }
       const created = await tx.memory.create({
         data: {
           accountId: params.accountId,
@@ -906,6 +1078,9 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           happenedAt: parseDateOnly(params.happenedAt),
           place: params.place,
           emotions: [...params.emotions],
+          ...(privacy === undefined
+            ? {}
+            : { viewMode: privacy.viewMode, uploadMode: privacy.uploadMode }),
           ...(params.mentionPersonIds.length === 0
             ? {}
             : {
@@ -916,7 +1091,82 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
         },
         select: { id: true },
       })
-      return { status: 'created', memoryId: created.id }
+      const newlySharedUserIds: string[] = []
+      const newlyCollabUserIds: string[] = []
+      if (privacy !== undefined) {
+        if (privacy.grants.length > 0) {
+          await tx.accessGrant.createMany({
+            data: privacy.grants.map((grant) => ({
+              accountId: params.accountId,
+              memoryId: created.id,
+              personId: grant.personId ?? null,
+              tagId: grant.tagId ?? null,
+              level: grant.level,
+              grantedByUserId: params.createdByUserId,
+            })),
+          })
+          const createdGrants = await tx.accessGrant.findMany({
+            where: { accountId: params.accountId, memoryId: created.id },
+            select: {
+              level: true,
+              person: { select: { linkedUserId: true } },
+              tag: {
+                select: { persons: { select: { person: { select: { linkedUserId: true } } } } },
+              },
+            },
+          })
+          const userLevels = new Map<string, 'comment' | 'contribute'>()
+          const upgrade = (userId: string, level: 'comment' | 'contribute') => {
+            if (userId === params.createdByUserId) {
+              return
+            }
+            const current = userLevels.get(userId)
+            if (current === undefined || (current === 'comment' && level === 'contribute')) {
+              userLevels.set(userId, level)
+            }
+          }
+          for (const grant of createdGrants) {
+            const canContribute = privacy.uploadMode === 'selected' && grant.level === 'contribute'
+            const canComment = privacy.viewMode === 'selected' || privacy.viewMode === 'inherit'
+            if (!canContribute && !canComment) {
+              continue
+            }
+            const effectiveLevel = canContribute ? 'contribute' : 'comment'
+            if (grant.person?.linkedUserId !== null && grant.person?.linkedUserId !== undefined) {
+              upgrade(grant.person.linkedUserId, effectiveLevel)
+            } else if (grant.tag !== null) {
+              for (const entry of grant.tag.persons) {
+                if (entry.person.linkedUserId !== null) {
+                  upgrade(entry.person.linkedUserId, effectiveLevel)
+                }
+              }
+            }
+          }
+          for (const [userId, level] of userLevels.entries()) {
+            if (level === 'contribute') {
+              newlyCollabUserIds.push(userId)
+            } else {
+              newlySharedUserIds.push(userId)
+            }
+          }
+        }
+        if (privacy.isPublic) {
+          await tx.memoryPublicLink.create({
+            data: {
+              memoryId: created.id,
+              createdByUserId: params.createdByUserId,
+              accessMode: 'view_only',
+              token: randomBytes(16).toString('base64url'),
+            },
+          })
+        }
+      }
+      return {
+        status: 'created',
+        memoryId: created.id,
+        newlySharedUserIds,
+        newlyCollabUserIds,
+      }
     })
   }
 
@@ -1116,7 +1366,7 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
   }
 
   private async fetchCardAccessGrants(accountId: string, memoryIds: readonly string[]) {
-    const [folderGrants, memoryGrants] = await Promise.all([
+    const [folderGrants, memoryGrants, publicLinks, linkedPersons] = await Promise.all([
       this.prisma.accessGrant.findMany({
         where: { accountId, folderId: { not: null } },
         select: {
@@ -1132,12 +1382,31 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           ...GRANT_PEOPLE_SELECT,
         },
       }),
+      this.prisma.memoryPublicLink.findMany({
+        where: { memoryId: { in: [...memoryIds] }, revokedAt: null },
+        select: { memoryId: true },
+      }),
+      this.prisma.person.findMany({
+        where: { accountId, linkedUserId: { not: null } },
+        select: LINKED_CONTACT_SELECT,
+      }),
     ])
-    return { folderGrants, memoryGrants }
+    return {
+      folderGrants,
+      memoryGrants,
+      publicMemoryIds: new Set(publicLinks.map((link) => link.memoryId)),
+      linkedContacts: toLinkedContactSummaries(linkedPersons),
+    }
   }
 
   private buildCardAccessMap(
-    memories: readonly { id: string; folderId: string }[],
+    memories: readonly {
+      id: string
+      folderId: string
+      viewMode: MemoryViewMode
+      uploadMode: MemoryUploadMode
+      isPublic: boolean
+    }[],
     folderById: ReadonlyMap<string, FolderMeta>,
     folderGrants: Awaited<
       ReturnType<PrismaMemoriesRepository['fetchCardAccessGrants']>
@@ -1145,17 +1414,27 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
     memoryGrants: Awaited<
       ReturnType<PrismaMemoriesRepository['fetchCardAccessGrants']>
     >['memoryGrants'],
+    linkedContacts: readonly LinkedContactSummary[],
   ): ReadonlyMap<string, StoredMemoryCardAccess> {
     const folderPeople = indexFolderGrantPeople(folderGrants)
-    return summarizeOwnMemoryAccess(memories, folderById, folderPeople, memoryGrants)
+    return summarizeOwnMemoryAccess(
+      memories,
+      folderById,
+      folderPeople,
+      memoryGrants,
+      linkedContacts,
+    )
   }
 
   private async computeDetailAccess(
     accountId: string,
     memoryId: string,
     folderId: string,
+    viewMode: MemoryViewMode,
+    uploadMode: MemoryUploadMode,
+    isPublic: boolean,
   ): Promise<StoredMemoryDetailAccess> {
-    const [allFolders, folderGrants, memoryGrants] = await Promise.all([
+    const [allFolders, folderGrants, memoryGrants, linkedPersons] = await Promise.all([
       this.prisma.folder.findMany({
         where: { accountId },
         select: { id: true, name: true, parentId: true, inheritsAccess: true },
@@ -1174,25 +1453,45 @@ export class PrismaMemoriesRepository implements MemoriesRepository {
           ...GRANT_PEOPLE_SELECT,
         },
       }),
+      viewMode === 'contacts' || uploadMode === 'contacts'
+        ? this.prisma.person.findMany({
+            where: { accountId, linkedUserId: { not: null } },
+            select: LINKED_CONTACT_SELECT,
+          })
+        : Promise.resolve([]),
     ])
     const folderById = new Map(allFolders.map((folder) => [folder.id, folder]))
     const folderPeople = indexFolderGrantPeople(folderGrants)
-    const inherited = walkInheritedFolderPeople(folderId, folderById, folderPeople)
+    const inherited =
+      viewMode === 'inherit'
+        ? walkInheritedFolderPeople(folderId, folderById, folderPeople)
+        : { people: new Map<string, StoredPreviewPerson>(), firstMatchingFolder: null }
     const directComment = new Set<string>()
     const directContribute = new Set<string>()
     const combined = new Map<string, StoredPreviewPerson>(inherited.people)
+    if (viewMode === 'contacts' || uploadMode === 'contacts') {
+      for (const contact of toLinkedContactSummaries(linkedPersons)) {
+        combined.set(contact.id, contact.preview)
+      }
+    }
     for (const grant of memoryGrants) {
+      const grantsUpload = uploadMode === 'selected' && grant.level === 'contribute'
+      const grantsView = viewMode === 'selected' || viewMode === 'inherit'
       for (const entry of extractGrantPeople(grant)) {
-        combined.set(entry.id, entry.preview)
-        if (grant.level === 'contribute') {
+        if (grantsUpload) {
+          combined.set(entry.id, entry.preview)
           directContribute.add(entry.id)
-        } else {
+        } else if (grantsView) {
+          combined.set(entry.id, entry.preview)
           directComment.add(entry.id)
         }
       }
     }
     const allPeople = [...combined.values()]
     return {
+      viewMode,
+      uploadMode,
+      isPublic,
       inherited:
         inherited.firstMatchingFolder === null
           ? null

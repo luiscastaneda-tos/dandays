@@ -12,6 +12,7 @@ import {
   markAllNotificationsReadAction,
 } from '@/features/notifications/actions'
 import { NotificationRow } from '@/features/notifications/components/NotificationRow'
+import { SentInvitationsPanel } from '@/features/notifications/components/SentInvitationsPanel'
 import { notificationsCopy } from '@/features/notifications/copy'
 import {
   createInitialNotificationsState,
@@ -23,6 +24,7 @@ import {
   type NotificationItem,
   type NotificationsListData,
   type NotificationUrlFilter,
+  type SentInvitationsData,
 } from '@/features/notifications/types'
 import { useNotifications } from '@/providers/NotificationsProvider'
 import { useToast } from '@/providers/ToastProvider'
@@ -30,6 +32,7 @@ import { useToast } from '@/providers/ToastProvider'
 type NotificationsPageViewProps = {
   filter: NotificationUrlFilter
   initialData: NotificationsListData | null
+  initialSentData?: SentInvitationsData | null
 }
 
 const GROUP_ORDER: readonly RecencyGroup[] = ['today', 'this_week', 'earlier']
@@ -53,7 +56,11 @@ function groupByDate(items: readonly NotificationItem[]): {
   })
 }
 
-export function NotificationsPageView({ filter, initialData }: NotificationsPageViewProps) {
+export function NotificationsPageView({
+  filter,
+  initialData,
+  initialSentData,
+}: NotificationsPageViewProps) {
   const router = useRouter()
   const toast = useToast()
   const { revision, setUnreadCount } = useNotifications()
@@ -74,6 +81,18 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
   }, [initialUnread, setUnreadCount])
 
   const reloadList = useCallback(async () => {
+    if (filter === 'enviadas') {
+      try {
+        const result = await listNotificationsAction({ filter: 'all', limit: 1 })
+        if (result.ok) {
+          dispatch({ type: 'sync', data: result.data })
+          setUnreadCount(result.data.counts.unread)
+        }
+      } catch {
+        return
+      }
+      return
+    }
     dispatch({ type: 'reload_start' })
     try {
       const result = await listNotificationsAction({ filter: urlFilterToApiParam(filter) })
@@ -131,7 +150,7 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
   }
 
   async function handleLoadMore() {
-    if (state.nextCursor === null || state.loadingMore) {
+    if (filter === 'enviadas' || state.nextCursor === null || state.loadingMore) {
       return
     }
     dispatch({ type: 'load_more_start' })
@@ -171,6 +190,7 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
     { value: 'todos', label: filters.all },
     { value: 'sin-leer', label: filters.unread(state.counts.unread) },
     { value: 'solicitudes', label: filters.requests(state.counts.pendingRequests) },
+    { value: 'enviadas', label: filters.sent(state.counts.sent) },
   ]
 
   return (
@@ -179,14 +199,18 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
         <h1 className="m-0 font-serif text-[32px] leading-[1.1] font-medium tracking-[-0.02em] text-ink md:text-[38px]">
           {header.title}
         </h1>
-        {state.counts.unread > 0 ? (
+        {filter !== 'enviadas' && state.counts.unread > 0 ? (
           <Button variant="secondary" size="sm" onClick={() => void handleMarkAllRead()}>
             {header.markAllRead}
           </Button>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={header.title}>
+      <div
+        className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+        role="tablist"
+        aria-label={header.title}
+      >
         {filterChips.map((chip) => {
           const active = filter === chip.value
           return (
@@ -196,7 +220,7 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
               selected={active}
               aria-selected={active}
               onClick={() => changeFilter(chip.value)}
-              className="px-4 text-sm"
+              className="shrink-0 px-4 text-sm"
             >
               {chip.label}
             </Chip>
@@ -204,7 +228,12 @@ export function NotificationsPageView({ filter, initialData }: NotificationsPage
         })}
       </div>
 
-      {state.reloading && state.items.length === 0 ? (
+      {filter === 'enviadas' ? (
+        <SentInvitationsPanel
+          initialData={initialSentData}
+          onSentItemRemoved={() => dispatch({ type: 'decrement_sent' })}
+        />
+      ) : state.reloading && state.items.length === 0 ? (
         <div className="flex flex-col gap-3" role="status" aria-label={states.loading}>
           {[0, 1, 2].map((index) => (
             <div key={index} className="h-20 animate-pulse rounded-2xl bg-surface" />

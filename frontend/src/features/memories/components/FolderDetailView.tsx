@@ -434,7 +434,6 @@ export function FolderDetailView({
         <ShareAccessModal
           key={`share-folder-${dialog.target.id}`}
           open
-          resourceType="folder"
           folderId={dialog.target.id}
           resourceTitle={dialog.target.name}
           onClose={() => setDialog(null)}

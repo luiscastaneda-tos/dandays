@@ -2080,6 +2080,452 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/persons/{personId}/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List private relations for a person
+         * @description Returns all relations involving the person in the active account, inverted to their perspective and ordered by relation group and name.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    personId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Relations for the requested person. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                relationId: string;
+                                other: {
+                                    /** Format: uuid */
+                                    personId: string;
+                                    /** @example Armando */
+                                    nickname: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    hasAccount: boolean;
+                                };
+                                /**
+                                 * @description Relation kind from the active person perspective.
+                                 * @example parent
+                                 * @enum {string}
+                                 */
+                                kind: "parent" | "child" | "sibling" | "grandparent" | "grandchild" | "uncle_aunt" | "nephew_niece" | "cousin" | "partner" | "spouse" | "in_law_parent" | "in_law_child" | "in_law_sibling" | "godparent" | "godchild" | "boss" | "subordinate" | "coworker" | "teacher" | "student" | "coach" | "trainee" | "friend" | "acquaintance" | "pet" | "pet_owner";
+                                /**
+                                 * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                                 * @example n
+                                 * @enum {string}
+                                 */
+                                form: "f" | "m" | "n";
+                                /**
+                                 * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                                 * @example n
+                                 * @enum {string}
+                                 */
+                                inverseForm: "f" | "m" | "n";
+                            }[];
+                            count: number;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a private relation between two persons
+         * @description Creates a private relation between two distinct persons owned by the active account. Sends no notifications.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    personId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        relatedPersonId: string;
+                        /**
+                         * @description Relation kind from the active person perspective.
+                         * @example parent
+                         * @enum {string}
+                         */
+                        kind: "parent" | "child" | "sibling" | "grandparent" | "grandchild" | "uncle_aunt" | "nephew_niece" | "cousin" | "partner" | "spouse" | "in_law_parent" | "in_law_child" | "in_law_sibling" | "godparent" | "godchild" | "boss" | "subordinate" | "coworker" | "teacher" | "student" | "coach" | "trainee" | "friend" | "acquaintance" | "pet" | "pet_owner";
+                        /**
+                         * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                         * @default n
+                         * @example n
+                         * @enum {string}
+                         */
+                        form?: "f" | "m" | "n";
+                        /**
+                         * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                         * @default n
+                         * @example n
+                         * @enum {string}
+                         */
+                        inverseForm?: "f" | "m" | "n";
+                    };
+                };
+            };
+            responses: {
+                /** @description The created relation from the requested person perspective. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            relationId: string;
+                            other: {
+                                /** Format: uuid */
+                                personId: string;
+                                /** @example Armando */
+                                nickname: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                                hasAccount: boolean;
+                            };
+                            /**
+                             * @description Relation kind from the active person perspective.
+                             * @example parent
+                             * @enum {string}
+                             */
+                            kind: "parent" | "child" | "sibling" | "grandparent" | "grandchild" | "uncle_aunt" | "nephew_niece" | "cousin" | "partner" | "spouse" | "in_law_parent" | "in_law_child" | "in_law_sibling" | "godparent" | "godchild" | "boss" | "subordinate" | "coworker" | "teacher" | "student" | "coach" | "trainee" | "friend" | "acquaintance" | "pet" | "pet_owner";
+                            /**
+                             * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                             * @example n
+                             * @enum {string}
+                             */
+                            form: "f" | "m" | "n";
+                            /**
+                             * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                             * @example n
+                             * @enum {string}
+                             */
+                            inverseForm: "f" | "m" | "n";
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PERSON_RELATION_EXISTS. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/persons/{personId}/relations/{relationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a private relation
+         * @description Removes the relation without modifying either person or their memories.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    personId: string;
+                    relationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The relation was deleted. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Update a private relation between two persons
+         * @description Updates kind and/or grammatical forms interpreted from the requested person perspective.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    personId: string;
+                    relationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Relation kind from the active person perspective.
+                         * @example parent
+                         * @enum {string}
+                         */
+                        kind?: "parent" | "child" | "sibling" | "grandparent" | "grandchild" | "uncle_aunt" | "nephew_niece" | "cousin" | "partner" | "spouse" | "in_law_parent" | "in_law_child" | "in_law_sibling" | "godparent" | "godchild" | "boss" | "subordinate" | "coworker" | "teacher" | "student" | "coach" | "trainee" | "friend" | "acquaintance" | "pet" | "pet_owner";
+                        /**
+                         * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                         * @example n
+                         * @enum {string}
+                         */
+                        form?: "f" | "m" | "n";
+                        /**
+                         * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                         * @example n
+                         * @enum {string}
+                         */
+                        inverseForm?: "f" | "m" | "n";
+                    };
+                };
+            };
+            responses: {
+                /** @description The updated relation from the requested person perspective. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            relationId: string;
+                            other: {
+                                /** Format: uuid */
+                                personId: string;
+                                /** @example Armando */
+                                nickname: string;
+                                /** Format: uri */
+                                avatarUrl: string | null;
+                                hasAccount: boolean;
+                            };
+                            /**
+                             * @description Relation kind from the active person perspective.
+                             * @example parent
+                             * @enum {string}
+                             */
+                            kind: "parent" | "child" | "sibling" | "grandparent" | "grandchild" | "uncle_aunt" | "nephew_niece" | "cousin" | "partner" | "spouse" | "in_law_parent" | "in_law_child" | "in_law_sibling" | "godparent" | "godchild" | "boss" | "subordinate" | "coworker" | "teacher" | "student" | "coach" | "trainee" | "friend" | "acquaintance" | "pet" | "pet_owner";
+                            /**
+                             * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                             * @example n
+                             * @enum {string}
+                             */
+                            form: "f" | "m" | "n";
+                            /**
+                             * @description Grammatical label form: f (feminine), m (masculine), or n (neutral).
+                             * @example n
+                             * @enum {string}
+                             */
+                            inverseForm: "f" | "m" | "n";
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/persons/link-requests": {
         parameters: {
             query?: never;
@@ -2904,6 +3350,9 @@ export interface paths {
                                     mediaId: string | null;
                                     /** @enum {string|null} */
                                     mediaKind: "photo" | "video" | "audio" | null;
+                                    /** @enum {string|null} */
+                                    reactionKind?: "like" | "love" | "haha" | "sad" | "wow" | null;
+                                    actorsCount?: number;
                                 } | {
                                     /** @enum {string} */
                                     kind: "family_invitation";
@@ -2933,6 +3382,7 @@ export interface paths {
                             counts: {
                                 unread: number;
                                 pendingRequests: number;
+                                sent: number;
                             };
                         };
                     };
@@ -3179,6 +3629,11 @@ export interface paths {
                          * @example ana@correo.com
                          */
                         email: string;
+                        /**
+                         * Format: uuid
+                         * @description Optional person in this account associated with the email invitation.
+                         */
+                        personId?: string;
                     };
                 };
             };
@@ -3213,7 +3668,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -3261,6 +3716,306 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pending link requests and active email invitations sent by this account */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Pending link requests and paginated email invitations. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            linkRequests: {
+                                /** Format: uuid */
+                                id: string;
+                                person: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    nickname: string | null;
+                                };
+                                toUser: {
+                                    /** Format: uuid */
+                                    userId: string;
+                                    /** @example Lupita Ruiz */
+                                    displayName: string;
+                                    /** @example lupitar */
+                                    username: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                };
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                            emailInvitations: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @example t•••@correo.com */
+                                emailHint: string | null;
+                                person: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    nickname: string | null;
+                                } | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                canResendAt: string | null;
+                                needsEmailToResend: boolean;
+                            }[];
+                            /** Format: uuid */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-invitations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend a previously sent email invitation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Email address to confirm when resending.
+                         * @example ana@correo.com
+                         */
+                        email?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Invitation reprocessed neutrally without revealing account existence. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            sent: true;
+                        };
+                    };
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR, INVALID_JSON, UNSUPPORTED_ENCODING. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: PAYLOAD_TOO_LARGE. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: EMAIL_INVITATION_LIMIT_REACHED. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: EMAIL_DELIVERY_FAILED. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Dismiss an email invitation from the sent list */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Email invitation dismissed. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error. Possible codes: VALIDATION_ERROR. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: UNAUTHORIZED. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: ONBOARDING_REQUIRED, NOT_FOUND. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Error. Possible codes: INTERNAL_ERROR. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4243,6 +4998,27 @@ export interface paths {
                         place?: string | null;
                         emotions?: ("alegria" | "entusiasmo" | "euforia" | "gratitud" | "alivio" | "serenidad" | "orgullo" | "plenitud" | "ternura" | "optimismo" | "tristeza" | "melancolia" | "nostalgia" | "desilusion" | "pena" | "duelo" | "soledad" | "desanimo" | "abatimiento" | "resignacion" | "miedo" | "panico" | "ansiedad" | "angustia" | "nerviosismo" | "inseguridad" | "vulnerabilidad" | "desconfianza" | "terror" | "inquietud" | "enojo" | "frustracion" | "irritacion" | "rencor" | "resentimiento" | "indignacion" | "furia" | "desprecio" | "asco" | "envidia" | "verguenza" | "culpa" | "remordimiento" | "celos" | "empatia" | "compasion" | "admiracion" | "asombro" | "confusion" | "apatia")[];
                         mentionPersonIds?: string[];
+                        privacy?: {
+                            /** @enum {string} */
+                            viewMode: "only_me" | "inherit" | "contacts" | "selected";
+                            /** @enum {string} */
+                            uploadMode: "only_me" | "inherit" | "contacts" | "selected";
+                            viewGrants: ({
+                                /** Format: uuid */
+                                personId: string;
+                            } | {
+                                /** Format: uuid */
+                                tagId: string;
+                            })[];
+                            uploadGrants: ({
+                                /** Format: uuid */
+                                personId: string;
+                            } | {
+                                /** Format: uuid */
+                                tagId: string;
+                            })[];
+                            public: boolean;
+                        };
                     };
                 };
             };
@@ -4332,6 +5108,11 @@ export interface paths {
                             }[];
                             storageBytes: number | null;
                             access: {
+                                /** @enum {string} */
+                                viewMode: "only_me" | "inherit" | "contacts" | "selected";
+                                /** @enum {string} */
+                                uploadMode: "only_me" | "inherit" | "contacts" | "selected";
+                                isPublic: boolean;
                                 inherited: {
                                     fromFolder: {
                                         /** Format: uuid */
@@ -5003,6 +5784,11 @@ export interface paths {
                             }[];
                             storageBytes: number | null;
                             access: {
+                                /** @enum {string} */
+                                viewMode: "only_me" | "inherit" | "contacts" | "selected";
+                                /** @enum {string} */
+                                uploadMode: "only_me" | "inherit" | "contacts" | "selected";
+                                isPublic: boolean;
                                 inherited: {
                                     fromFolder: {
                                         /** Format: uuid */
@@ -5260,6 +6046,11 @@ export interface paths {
                             }[];
                             storageBytes: number | null;
                             access: {
+                                /** @enum {string} */
+                                viewMode: "only_me" | "inherit" | "contacts" | "selected";
+                                /** @enum {string} */
+                                uploadMode: "only_me" | "inherit" | "contacts" | "selected";
+                                isPublic: boolean;
                                 inherited: {
                                     fromFolder: {
                                         /** Format: uuid */
@@ -6763,6 +7554,7 @@ export interface paths {
             parameters: {
                 query?: {
                     mediaId?: string;
+                    kind?: "like" | "love" | "haha" | "sad" | "wow";
                     cursor?: string;
                     limit?: number;
                 };
@@ -7154,39 +7946,43 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            parent: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                            };
-                            direct: {
-                                target: {
-                                    /** @enum {string} */
-                                    type: "person";
+                            /** @enum {string} */
+                            viewMode: "only_me" | "inherit" | "contacts" | "selected";
+                            /** @enum {string} */
+                            uploadMode: "only_me" | "inherit" | "contacts" | "selected";
+                            public: {
+                                active: boolean;
+                                link: {
                                     /** Format: uuid */
                                     id: string;
-                                    displayName: string;
+                                    token: string;
                                     /** Format: uri */
-                                    avatarUrl: string | null;
-                                    linked: boolean;
-                                } | {
+                                    url: string;
                                     /** @enum {string} */
-                                    type: "tag";
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    personCount: number;
-                                    linkedCount: number;
-                                };
-                                /** @enum {string} */
-                                level: "comment" | "contribute";
-                            }[];
+                                    accessMode: "view_only" | "contribute";
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                } | null;
+                            };
                             inherited: {
                                 fromFolder: {
                                     /** Format: uuid */
                                     id: string;
                                     name: string;
                                 };
+                                count: number;
+                                preview: {
+                                    /** @enum {string} */
+                                    type: "person";
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    linked: boolean;
+                                }[];
+                            };
+                            viewGrants: {
                                 target: {
                                     /** @enum {string} */
                                     type: "person";
@@ -7205,9 +8001,32 @@ export interface paths {
                                     personCount: number;
                                     linkedCount: number;
                                 };
-                                /** @enum {string} */
-                                level: "comment";
                             }[];
+                            uploadGrants: {
+                                target: {
+                                    /** @enum {string} */
+                                    type: "person";
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    linked: boolean;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "tag";
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    personCount: number;
+                                    linkedCount: number;
+                                };
+                            }[];
+                            contactsCount: number;
+                            effective: {
+                                viewers: number;
+                                uploaders: number;
+                            };
                         };
                     };
                 };
@@ -7271,17 +8090,25 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        grants: ({
+                        /** @enum {string} */
+                        viewMode: "only_me" | "inherit" | "contacts" | "selected";
+                        /** @enum {string} */
+                        uploadMode: "only_me" | "inherit" | "contacts" | "selected";
+                        viewGrants: ({
                             /** Format: uuid */
                             personId: string;
-                            /** @enum {string} */
-                            level: "comment" | "contribute";
                         } | {
                             /** Format: uuid */
                             tagId: string;
-                            /** @enum {string} */
-                            level: "comment";
                         })[];
+                        uploadGrants: ({
+                            /** Format: uuid */
+                            personId: string;
+                        } | {
+                            /** Format: uuid */
+                            tagId: string;
+                        })[];
+                        public: boolean;
                     };
                 };
             };
@@ -7293,39 +8120,43 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            parent: {
-                                /** Format: uuid */
-                                id: string;
-                                name: string;
-                            };
-                            direct: {
-                                target: {
-                                    /** @enum {string} */
-                                    type: "person";
+                            /** @enum {string} */
+                            viewMode: "only_me" | "inherit" | "contacts" | "selected";
+                            /** @enum {string} */
+                            uploadMode: "only_me" | "inherit" | "contacts" | "selected";
+                            public: {
+                                active: boolean;
+                                link: {
                                     /** Format: uuid */
                                     id: string;
-                                    displayName: string;
+                                    token: string;
                                     /** Format: uri */
-                                    avatarUrl: string | null;
-                                    linked: boolean;
-                                } | {
+                                    url: string;
                                     /** @enum {string} */
-                                    type: "tag";
-                                    /** Format: uuid */
-                                    id: string;
-                                    name: string;
-                                    personCount: number;
-                                    linkedCount: number;
-                                };
-                                /** @enum {string} */
-                                level: "comment" | "contribute";
-                            }[];
+                                    accessMode: "view_only" | "contribute";
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                } | null;
+                            };
                             inherited: {
                                 fromFolder: {
                                     /** Format: uuid */
                                     id: string;
                                     name: string;
                                 };
+                                count: number;
+                                preview: {
+                                    /** @enum {string} */
+                                    type: "person";
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    linked: boolean;
+                                }[];
+                            };
+                            viewGrants: {
                                 target: {
                                     /** @enum {string} */
                                     type: "person";
@@ -7344,9 +8175,32 @@ export interface paths {
                                     personCount: number;
                                     linkedCount: number;
                                 };
-                                /** @enum {string} */
-                                level: "comment";
                             }[];
+                            uploadGrants: {
+                                target: {
+                                    /** @enum {string} */
+                                    type: "person";
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                    /** Format: uri */
+                                    avatarUrl: string | null;
+                                    linked: boolean;
+                                } | {
+                                    /** @enum {string} */
+                                    type: "tag";
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    personCount: number;
+                                    linkedCount: number;
+                                };
+                            }[];
+                            contactsCount: number;
+                            effective: {
+                                viewers: number;
+                                uploaders: number;
+                            };
                         };
                     };
                 };
@@ -10163,7 +11017,7 @@ export interface components {
         ErrorResponse: {
             error: {
                 /** @enum {string} */
-                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUESTS_PAUSED" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "NOT_SUBSCRIPTION_OWNER" | "ALREADY_IN_PLAN" | "ALREADY_IN_ANOTHER_FAMILY" | "PERSON_NOT_LINKED" | "FAMILY_INVITATION_PENDING" | "FAMILY_INVITATION_NOT_PENDING" | "HAS_PAID_PLAN" | "CANNOT_REMOVE_OWNER" | "BILLING_UNAVAILABLE" | "PAYMENT_FAILED" | "PUBLIC_LINK_MODE_UNAVAILABLE" | "RATE_LIMITED" | "INTERNAL_ERROR";
+                code: "BAD_REQUEST" | "VALIDATION_ERROR" | "INVALID_JSON" | "UNSUPPORTED_ENCODING" | "UNAUTHORIZED" | "FORBIDDEN" | "PLAN_LIMIT_REACHED" | "FEATURE_NOT_IN_PLAN" | "NOT_FOUND" | "ONBOARDING_REQUIRED" | "ROUTE_NOT_FOUND" | "CONFLICT" | "USERNAME_TAKEN" | "ALREADY_ONBOARDED" | "TAG_ALREADY_EXISTS" | "CANNOT_LINK_SELF" | "PERSON_ALREADY_LINKED" | "USER_ALREADY_IN_PERSONS" | "LINK_REQUEST_PENDING" | "INCOMING_LINK_REQUEST_EXISTS" | "LINK_REQUEST_NOT_PENDING" | "LINK_REQUESTS_PAUSED" | "LINK_REQUEST_LIMIT_REACHED" | "EMAIL_INVITATION_LIMIT_REACHED" | "FOLDER_NOT_EMPTY" | "INVALID_FOLDER_MOVE" | "FOLDER_TOO_DEEP" | "INVALID_COVER" | "TOO_MANY_FILES" | "MEDIA_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "MEDIA_NOT_UPLOADED" | "PAYLOAD_TOO_LARGE" | "EMAIL_DELIVERY_FAILED" | "NOT_SUBSCRIPTION_OWNER" | "ALREADY_IN_PLAN" | "ALREADY_IN_ANOTHER_FAMILY" | "PERSON_NOT_LINKED" | "FAMILY_INVITATION_PENDING" | "FAMILY_INVITATION_NOT_PENDING" | "HAS_PAID_PLAN" | "CANNOT_REMOVE_OWNER" | "BILLING_UNAVAILABLE" | "PAYMENT_FAILED" | "PUBLIC_LINK_MODE_UNAVAILABLE" | "RATE_LIMITED" | "PERSON_RELATION_EXISTS" | "INTERNAL_ERROR";
                 /** @description What happened and what the user can do about it. */
                 message: string;
                 /** @description Extra data for some codes, such as the invalid fields. */

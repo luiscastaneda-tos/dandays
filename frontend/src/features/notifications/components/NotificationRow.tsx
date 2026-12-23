@@ -60,13 +60,14 @@ function buildBodyText(item: NotificationItem): string {
     case 'memory_media':
       return items.mediaAddedWithTitle(describeAddedMedia(item.target), item.target.memoryTitle)
     case 'memory_activity': {
-      const mediaLabel =
-        item.target.mediaKind === null ? null : items.activityMediaLabel[item.target.mediaKind]
+      const { memoryTitle, mediaKind, reactionKind, actorsCount } = item.target
       switch (item.type) {
-        case 'memory_commented':
+        case 'memory_commented': {
+          const mediaLabel = mediaKind === null ? null : items.activityMediaLabel[mediaKind]
           return mediaLabel === null
-            ? items.commentedMemory(item.target.memoryTitle)
-            : items.commentedMedia(mediaLabel, item.target.memoryTitle)
+            ? items.commentedMemory(memoryTitle)
+            : items.commentedMedia(mediaLabel, memoryTitle)
+        }
         case 'memory_liked':
         case 'invitation_received':
         case 'invitation_accepted':
@@ -81,10 +82,29 @@ function buildBodyText(item: NotificationItem): string {
         case 'subscription_payment_failed':
         case 'subscription_started':
         case 'subscription_cancel_scheduled':
-        case 'subscription_ended':
-          return mediaLabel === null
-            ? items.likedMemory(item.target.memoryTitle)
-            : items.likedMedia(mediaLabel, item.target.memoryTitle)
+        case 'subscription_ended': {
+          const count = actorsCount ?? 1
+          if ((reactionKind === null || reactionKind === undefined) && count <= 1) {
+            const mediaLabel = mediaKind === null ? null : items.activityMediaLabel[mediaKind]
+            return mediaLabel === null
+              ? items.likedMemory(memoryTitle)
+              : items.likedMedia(mediaLabel, memoryTitle)
+          }
+          const emoji =
+            reactionKind === null || reactionKind === undefined
+              ? items.reactionEmojis.like
+              : items.reactionEmojis[reactionKind]
+          const reactedMediaLabel = mediaKind === null ? null : items.reactionMediaLabel[mediaKind]
+          if (count > 1) {
+            const others = count - 1
+            return reactedMediaLabel === null
+              ? items.reactedGroupedMemory(others, emoji, memoryTitle)
+              : items.reactedGroupedMedia(others, emoji, reactedMediaLabel, memoryTitle)
+          }
+          return reactedMediaLabel === null
+            ? items.reactedSingleMemory(emoji, memoryTitle)
+            : items.reactedSingleMedia(emoji, reactedMediaLabel, memoryTitle)
+        }
       }
     }
     case 'family_invitation':

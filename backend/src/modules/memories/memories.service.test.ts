@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AccessResolver } from '../../shared/access/access-resolver'
+import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
 import { createEmptyReactionCounts } from '../../shared/reactions/reaction-kinds'
 import { COVER_MAX_BYTES, isOwnedCoverStorageKey } from '../../shared/storage/cover-rules'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
@@ -205,6 +206,9 @@ describe('MemoriesService', () => {
       contributions: [],
       storageBytes: 4096,
       access: {
+        viewMode: 'selected',
+        uploadMode: 'selected',
+        isPublic: false,
         inherited: null,
         direct: { comment: 0, contribute: 1 },
         peopleCount: 1,
@@ -485,5 +489,160 @@ describe('MemoriesService', () => {
 
     expect(result).toEqual({ match: 'none', emptyReason: 'no_memories', items: [] })
     expect(repo.findCardsWithOwner).not.toHaveBeenCalled()
+  })
+
+  it('validates and forwards privacy block on create and publishes notifications', async () => {
+    const repo = createRepoMock()
+    const access = createAccessMock()
+    const publish = vi.fn<NotificationsPublisher['publish']>().mockResolvedValue()
+    const service = new MemoriesService(
+      repo,
+      access,
+      createFakeStorage('memories').storage,
+      createFakeStorage('avatars').storage,
+      undefined,
+      undefined,
+      undefined,
+      { publish },
+    )
+
+    await expect(
+      service.create(USER_ID, ACCOUNT_ID, {
+        folderId: FOLDER_ID,
+        title: 'Inválido',
+        description: null,
+        happenedAt: null,
+        place: null,
+        emotions: [],
+        mentionPersonIds: [],
+        privacy: {
+          viewMode: 'only_me',
+          uploadMode: 'contacts',
+          viewGrants: [],
+          uploadGrants: [],
+          public: false,
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    expect(repo.create).not.toHaveBeenCalled()
+
+    const personA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const tagB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const guestUserId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const collabUserId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    access.resolveMemory.mockResolvedValue({
+      role: 'owner',
+      accountId: ACCOUNT_ID,
+      highestAccessibleFolderId: FOLDER_ID,
+    })
+    access.getFolderChainRootToLeaf.mockResolvedValue([
+      { id: FOLDER_ID, name: 'Familia', parentId: null, inheritsAccess: true },
+    ])
+    repo.create.mockResolvedValueOnce({
+      status: 'created',
+      memoryId: MEMORY_ID,
+      newlySharedUserIds: [guestUserId],
+      newlyCollabUserIds: [collabUserId],
+    })
+    repo.findDetailById.mockResolvedValueOnce({
+      id: MEMORY_ID,
+      accountId: ACCOUNT_ID,
+      title: 'Privado',
+      description: null,
+      happenedAt: null,
+      place: null,
+      emotions: [],
+      folder: { id: FOLDER_ID, name: 'Familia' },
+      owner: { userId: USER_ID, displayName: 'Ana Ruiz', username: 'ana.ruiz', avatarPath: null },
+      cover: null,
+      mentions: [],
+      counts: { photos: 0, videos: 0, audios: 0, comments: 0, likes: 0 },
+      likes: {
+        likedByMe: false,
+        myReaction: null,
+        reactionCounts: createEmptyReactionCounts(),
+        preview: [],
+      },
+      contributions: [],
+      storageBytes: 0,
+      access: {
+        viewMode: 'selected',
+        uploadMode: 'selected',
+        isPublic: true,
+        inherited: null,
+        direct: { comment: 0, contribute: 2 },
+        peopleCount: 2,
+        preview: [],
+      },
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    })
+
+    const detail = await service.create(USER_ID, ACCOUNT_ID, {
+      folderId: FOLDER_ID,
+      title: 'Privado',
+      description: null,
+      happenedAt: null,
+      place: null,
+      emotions: [],
+      mentionPersonIds: [],
+      privacy: {
+        viewMode: 'selected',
+        uploadMode: 'selected',
+        viewGrants: [{ personId: personA }],
+        uploadGrants: [{ personId: personA }, { tagId: tagB }],
+        public: true,
+      },
+    })
+
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        privacy: {
+          viewMode: 'selected',
+          uploadMode: 'selected',
+          grants: [
+            { personId: personA, level: 'contribute' },
+            { tagId: tagB, level: 'contribute' },
+          ],
+          isPublic: true,
+        },
+      }),
+    )
+    expect(publish).toHaveBeenCalledTimes(2)
+    expect(detail.access).toEqual({
+      viewMode: 'selected',
+      uploadMode: 'selected',
+      isPublic: true,
+      inherited: null,
+      direct: { comment: 0, contribute: 2 },
+      peopleCount: 2,
+      preview: [],
+    })
+  })
+
+  it('passes viewerUserId when non-owner lists memories in a shared folder', async () => {
+    const repo = createRepoMock()
+    const access = createAccessMock()
+    access.resolveFolder.mockResolvedValue({
+      role: 'comment',
+      accountId: 'other-account',
+      highestAccessibleFolderId: FOLDER_ID,
+    })
+    repo.listByAccount.mockResolvedValue({ items: [], nextCursor: null })
+    const service = new MemoriesService(
+      repo,
+      access,
+      createFakeStorage('memories').storage,
+      createFakeStorage('avatars').storage,
+    )
+
+    await service.listInFolder(USER_ID, FOLDER_ID, { sort: 'recent', limit: 20 })
+
+    expect(repo.listByAccount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        viewerUserId: USER_ID,
+        includeOwnerAccess: false,
+      }),
+    )
   })
 })

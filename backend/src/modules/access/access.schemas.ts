@@ -44,10 +44,48 @@ export const folderAccessResponseSchema = z.object({
   inherited: z.array(inheritedGrantSchema),
 })
 
+const memoryViewModeSchema = z.enum(['only_me', 'inherit', 'contacts', 'selected'])
+const memoryUploadModeSchema = z.enum(['only_me', 'inherit', 'contacts', 'selected'])
+
+const memoryPublicLinkSchema = z.object({
+  id: z.uuid(),
+  token: z.string(),
+  url: z.url(),
+  accessMode: z.enum(['view_only', 'contribute']),
+  createdAt: z.iso.datetime(),
+})
+
+const inheritedPreviewPersonSchema = z.object({
+  type: z.literal('person'),
+  id: z.uuid(),
+  displayName: z.string(),
+  avatarUrl: z.url().nullable(),
+  linked: z.boolean(),
+})
+
+const memoryGrantItemSchema = z.object({
+  target: grantTargetSchema,
+})
+
 export const memoryAccessResponseSchema = z.object({
-  parent: z.object({ id: z.uuid(), name: z.string() }),
-  direct: z.array(directGrantSchema),
-  inherited: z.array(inheritedGrantSchema),
+  viewMode: memoryViewModeSchema,
+  uploadMode: memoryUploadModeSchema,
+  public: z.object({
+    active: z.boolean(),
+    link: memoryPublicLinkSchema.nullable(),
+  }),
+  inherited: z.object({
+    fromFolder: z.object({ id: z.uuid(), name: z.string() }),
+    count: z.number().int().nonnegative(),
+    preview: z.array(inheritedPreviewPersonSchema),
+  }),
+  viewGrants: z.array(memoryGrantItemSchema),
+  uploadGrants: z.array(memoryGrantItemSchema),
+  contactsCount: z.number().int().nonnegative(),
+  effective: z.object({
+    viewers: z.number().int().nonnegative(),
+    uploaders: z.number().int().nonnegative(),
+  }),
 })
 
 const folderGrantInputSchema = z.union([
@@ -60,21 +98,10 @@ export const updateFolderAccessBodySchema = z.object({
   grants: z.array(folderGrantInputSchema).max(MAX_GRANTS_PER_RESOURCE),
 })
 
-const memoryGrantInputSchema = z.union([
-  z
-    .object({
-      personId: z.uuid(),
-      level: z.enum(['comment', 'contribute']),
-    })
-    .strict(),
-  z
-    .object({
-      tagId: z.uuid(),
-      level: z.literal('comment'),
-    })
-    .strict(),
-])
-
 export const updateMemoryAccessBodySchema = z.object({
-  grants: z.array(memoryGrantInputSchema).max(MAX_GRANTS_PER_RESOURCE),
+  viewMode: memoryViewModeSchema,
+  uploadMode: memoryUploadModeSchema,
+  viewGrants: z.array(folderGrantInputSchema).max(MAX_GRANTS_PER_RESOURCE),
+  uploadGrants: z.array(folderGrantInputSchema).max(MAX_GRANTS_PER_RESOURCE),
+  public: z.boolean(),
 })

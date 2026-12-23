@@ -180,6 +180,7 @@ export function PersonsView({
         <InviteByEmailModal
           key={`invite-${activeModal.person.id}`}
           open
+          personId={activeModal.person.id}
           personName={activeModal.person.displayName}
           onClose={() => setActiveModal(null)}
         />

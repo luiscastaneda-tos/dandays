@@ -167,25 +167,49 @@ export class PrismaSharedRepository implements SharedRepository {
     const personIds = validPersons.map((entry) => entry.person.id)
     const allTagIds = [...new Set(validPersons.flatMap((entry) => [...entry.tagIds]))]
 
-    const allGrants = await this.prisma.accessGrant.findMany({
-      where: {
-        accountId: { in: accountIds },
-        OR: [
-          { personId: { in: personIds } },
-          ...(allTagIds.length > 0 ? [{ tagId: { in: allTagIds } }] : []),
-        ],
-      },
-      select: {
-        accountId: true,
-        personId: true,
-        tagId: true,
-        folderId: true,
-        memoryId: true,
-        level: true,
-        createdAt: true,
-        memory: { select: { id: true, folderId: true, createdAt: true } },
-      },
-    })
+    const [allGrants, contactsMemories] = await Promise.all([
+      this.prisma.accessGrant.findMany({
+        where: {
+          accountId: { in: accountIds },
+          OR: [
+            { personId: { in: personIds } },
+            ...(allTagIds.length > 0 ? [{ tagId: { in: allTagIds } }] : []),
+          ],
+        },
+        select: {
+          accountId: true,
+          personId: true,
+          tagId: true,
+          folderId: true,
+          memoryId: true,
+          level: true,
+          createdAt: true,
+          memory: {
+            select: {
+              id: true,
+              folderId: true,
+              viewMode: true,
+              uploadMode: true,
+              createdAt: true,
+            },
+          },
+        },
+      }),
+      this.prisma.memory.findMany({
+        where: {
+          accountId: { in: accountIds },
+          OR: [{ viewMode: 'contacts' }, { uploadMode: 'contacts' }],
+        },
+        select: {
+          id: true,
+          accountId: true,
+          folderId: true,
+          viewMode: true,
+          uploadMode: true,
+          createdAt: true,
+        },
+      }),
+    ])
 
     const grantsByAccount = new Map<string, (typeof allGrants)[number][]>()
     for (const grant of allGrants) {
@@ -194,13 +218,23 @@ export class PrismaSharedRepository implements SharedRepository {
       grantsByAccount.set(grant.accountId, bucket)
     }
 
+    const contactsMemoriesByAccount = new Map<string, (typeof contactsMemories)[number][]>()
+    for (const mem of contactsMemories) {
+      const bucket = contactsMemoriesByAccount.get(mem.accountId) ?? []
+      bucket.push(mem)
+      contactsMemoriesByAccount.set(mem.accountId, bucket)
+    }
+
     const activeEntries = validPersons.flatMap((entry) => {
       const accountGrants = (grantsByAccount.get(entry.person.accountId) ?? []).filter(
         (grant) =>
           grant.personId === entry.person.id ||
           (grant.tagId !== null && entry.tagIds.has(grant.tagId)),
       )
-      return accountGrants.length === 0 ? [] : [{ ...entry, grants: accountGrants }]
+      const accountContactsMemories = contactsMemoriesByAccount.get(entry.person.accountId) ?? []
+      return accountGrants.length === 0 && accountContactsMemories.length === 0
+        ? []
+        : [{ ...entry, grants: accountGrants, contactsMemories: accountContactsMemories }]
     })
     if (activeEntries.length === 0) {
       return []
@@ -226,7 +260,7 @@ export class PrismaSharedRepository implements SharedRepository {
     }
 
     const results: ComputedAccountShare[] = []
-    for (const { person, ownerUser, grants } of activeEntries) {
+    for (const { person, ownerUser, grants, contactsMemories: accountContacts } of activeEntries) {
       const grantedFolderIds = new Set<string>()
       const folderSortMs = new Map<string, number>()
       const directMemoryMap = new Map<
@@ -237,10 +271,10 @@ export class PrismaSharedRepository implements SharedRepository {
 
       for (const grant of grants) {
         const ms = grant.createdAt.getTime()
-        if (ms > lastActivityMs) {
-          lastActivityMs = ms
-        }
         if (grant.folderId !== null) {
+          if (ms > lastActivityMs) {
+            lastActivityMs = ms
+          }
           grantedFolderIds.add(grant.folderId)
           const existingMs = folderSortMs.get(grant.folderId) ?? 0
           if (ms > existingMs) {
@@ -248,6 +282,18 @@ export class PrismaSharedRepository implements SharedRepository {
           }
         }
         if (grant.memoryId !== null && grant.memory !== null) {
+          const canUpload =
+            grant.memory.uploadMode === 'contacts' ||
+            (grant.memory.uploadMode === 'selected' && grant.level === 'contribute')
+          const canView =
+            canUpload ||
+            grant.memory.viewMode === 'inherit' ||
+            grant.memory.viewMode === 'contacts' ||
+            grant.memory.viewMode === 'selected'
+          if (!canView) {
+            continue
+          }
+          const effectiveLevel: 'comment' | 'contribute' = canUpload ? 'contribute' : 'comment'
           const existing = directMemoryMap.get(grant.memoryId)
           const memMs = Math.max(ms, grant.memory.createdAt.getTime())
           if (memMs > lastActivityMs) {
@@ -256,19 +302,43 @@ export class PrismaSharedRepository implements SharedRepository {
           if (existing === undefined) {
             directMemoryMap.set(grant.memoryId, {
               folderId: grant.memory.folderId,
-              level: grant.level,
+              level: effectiveLevel,
               sortMs: memMs,
             })
           } else {
             directMemoryMap.set(grant.memoryId, {
               folderId: existing.folderId,
               level:
-                existing.level === 'contribute' || grant.level === 'contribute'
+                existing.level === 'contribute' || effectiveLevel === 'contribute'
                   ? 'contribute'
                   : 'comment',
               sortMs: Math.max(existing.sortMs, memMs),
             })
           }
+        }
+      }
+
+      for (const mem of accountContacts) {
+        const memMs = mem.createdAt.getTime()
+        if (memMs > lastActivityMs) {
+          lastActivityMs = memMs
+        }
+        const level: 'comment' | 'contribute' =
+          mem.uploadMode === 'contacts' ? 'contribute' : 'comment'
+        const existing = directMemoryMap.get(mem.id)
+        if (existing === undefined) {
+          directMemoryMap.set(mem.id, {
+            folderId: mem.folderId,
+            level,
+            sortMs: memMs,
+          })
+        } else {
+          directMemoryMap.set(mem.id, {
+            folderId: existing.folderId,
+            level:
+              existing.level === 'contribute' || level === 'contribute' ? 'contribute' : 'comment',
+            sortMs: Math.max(existing.sortMs, memMs),
+          })
         }
       }
 

@@ -14,11 +14,38 @@ export const MEMORY_TITLE_MAX_LENGTH = 120
 export const MEMORY_DESCRIPTION_MAX_LENGTH = 5000
 export const MEMORY_PLACE_MAX_LENGTH = 200
 export const MEMORY_MENTIONS_MAX_COUNT = 50
+export const MEMORY_PRIVACY_MAX_GRANTS = 100
 export const MEMORIES_DEFAULT_LIMIT = 20
 export const MEMORIES_MAX_LIMIT = 50
 
 export type MemoriesSortMode = 'recent' | 'happened'
 export type MemoryAccessMode = 'private' | 'shared' | 'inherited' | 'collab'
+export type MemoryViewMode = 'only_me' | 'inherit' | 'contacts' | 'selected'
+export type MemoryUploadMode = 'only_me' | 'inherit' | 'contacts' | 'selected'
+
+export type MemoryPrivacyTargetInput =
+  | { readonly personId: string; readonly tagId?: undefined }
+  | { readonly tagId: string; readonly personId?: undefined }
+
+export type MemoryPrivacyGrantInput =
+  | {
+      readonly personId: string
+      readonly tagId?: undefined
+      readonly level: 'comment' | 'contribute'
+    }
+  | {
+      readonly tagId: string
+      readonly personId?: undefined
+      readonly level: 'comment' | 'contribute'
+    }
+
+export interface CreateMemoryPrivacyInput {
+  readonly viewMode: MemoryViewMode
+  readonly uploadMode: MemoryUploadMode
+  readonly viewGrants: readonly MemoryPrivacyTargetInput[]
+  readonly uploadGrants: readonly MemoryPrivacyTargetInput[]
+  readonly public: boolean
+}
 
 export interface StoredMemoryCover {
   readonly mediaId: string | null
@@ -211,6 +238,9 @@ export interface MemoryContribution {
 }
 
 export interface StoredMemoryDetailAccess {
+  readonly viewMode: MemoryViewMode
+  readonly uploadMode: MemoryUploadMode
+  readonly isPublic: boolean
   readonly inherited: {
     readonly fromFolder: { readonly id: string; readonly name: string }
     readonly peopleCount: number
@@ -224,6 +254,9 @@ export interface StoredMemoryDetailAccess {
 }
 
 export interface MemoryDetailAccess {
+  readonly viewMode: MemoryViewMode
+  readonly uploadMode: MemoryUploadMode
+  readonly isPublic: boolean
   readonly inherited: {
     readonly fromFolder: { readonly id: string; readonly name: string }
     readonly peopleCount: number
@@ -311,6 +344,7 @@ export interface CreateMemoryInput {
   readonly place: string | null
   readonly emotions: readonly MemoryEmotion[]
   readonly mentionPersonIds: readonly string[]
+  readonly privacy?: CreateMemoryPrivacyInput | undefined
 }
 
 export interface UpdateMemoryInput {
@@ -339,9 +373,15 @@ export interface SetMemoryCoverInput {
 }
 
 export type CreateMemoryOutcome =
-  | { readonly status: 'created'; readonly memoryId: string }
+  | {
+      readonly status: 'created'
+      readonly memoryId: string
+      readonly newlySharedUserIds?: readonly string[]
+      readonly newlyCollabUserIds?: readonly string[]
+    }
   | { readonly status: 'folder_not_found' }
   | { readonly status: 'invalid_mentions' }
+  | { readonly status: 'invalid_privacy_targets' }
 
 export type UpdateMemoryOutcome =
   | { readonly status: 'updated' }

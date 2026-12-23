@@ -9,12 +9,19 @@ import { LinkRequestModalProvider } from '@/providers/LinkRequestModalProvider'
 import { NotificationsProvider, useNotifications } from '@/providers/NotificationsProvider'
 import { ToastProvider } from '@/providers/ToastProvider'
 
-const { routerMock, markNotificationReadActionMock } = vi.hoisted(() => ({
+const {
+  routerMock,
+  markNotificationReadActionMock,
+  getSentInvitationsActionMock,
+  dismissEmailInvitationActionMock,
+} = vi.hoisted(() => ({
   routerMock: {
     push: vi.fn(),
     refresh: vi.fn(),
   },
   markNotificationReadActionMock: vi.fn(),
+  getSentInvitationsActionMock: vi.fn(),
+  dismissEmailInvitationActionMock: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -28,6 +35,10 @@ vi.mock('@/features/notifications/actions', () => ({
   declineLinkRequestFromNotificationAction: vi.fn(),
   acceptFamilyInvitationFromNotificationAction: vi.fn(),
   declineFamilyInvitationFromNotificationAction: vi.fn(),
+  getSentInvitationsAction: getSentInvitationsActionMock,
+  cancelSentLinkRequestAction: vi.fn(),
+  resendEmailInvitationAction: vi.fn(),
+  dismissEmailInvitationAction: dismissEmailInvitationActionMock,
 }))
 
 import { NotificationsPageView } from '@/features/notifications/components/NotificationsPageView'
@@ -58,7 +69,7 @@ const sampleData: NotificationsListData = {
     },
   ],
   nextCursor: null,
-  counts: { unread: 1, pendingRequests: 0 },
+  counts: { unread: 1, pendingRequests: 0, sent: 2 },
 }
 
 beforeEach(() => {
@@ -66,6 +77,8 @@ beforeEach(() => {
   routerMock.refresh.mockReset()
   markNotificationReadActionMock.mockReset()
   markNotificationReadActionMock.mockResolvedValue(success(null))
+  getSentInvitationsActionMock.mockReset()
+  dismissEmailInvitationActionMock.mockReset()
 })
 
 describe('NotificationsPageView', () => {
@@ -90,5 +103,52 @@ describe('NotificationsPageView', () => {
     expect(markNotificationReadActionMock).toHaveBeenCalledWith('notif-1')
     expect(screen.getByTestId('unread-probe')).toHaveTextContent('0')
     expect(screen.queryByRole('button', { name: notificationsCopy.header.markAllRead })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Enviadas · 2' })).toBeInTheDocument()
+  })
+
+  it('renders SentInvitationsPanel without mark-all-read on enviadas tab and updates sent count', async () => {
+    const user = userEvent.setup()
+    dismissEmailInvitationActionMock.mockResolvedValue(success(null))
+
+    render(
+      <ToastProvider dismissLabel={appCopy.toastDismiss} regionLabel={appCopy.toastRegion}>
+        <NotificationsProvider fetchUnreadCount={() => Promise.resolve(1)}>
+          <LinkRequestModalProvider>
+            <NotificationsPageView
+              filter="enviadas"
+              initialData={sampleData}
+              initialSentData={{
+                linkRequests: [],
+                emailInvitations: [
+                  {
+                    id: 'ei-1',
+                    emailHint: 't•••@correo.com',
+                    person: { id: 'p-1', nickname: 'Tere' },
+                    createdAt: new Date().toISOString(),
+                    canResendAt: null,
+                    needsEmailToResend: false,
+                  },
+                ],
+                nextCursor: null,
+              }}
+            />
+          </LinkRequestModalProvider>
+        </NotificationsProvider>
+      </ToastProvider>,
+    )
+
+    expect(screen.queryByRole('button', { name: notificationsCopy.header.markAllRead })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Enviadas · 2' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByText('t•••@correo.com')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: notificationsCopy.sent.cancelAction }))
+    await user.click(
+      screen.getByRole('button', { name: notificationsCopy.sent.dismissEmailConfirm }),
+    )
+
+    expect(await screen.findByRole('tab', { name: 'Enviadas · 1' })).toBeInTheDocument()
   })
 })

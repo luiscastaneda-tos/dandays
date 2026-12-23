@@ -218,7 +218,12 @@ export default defineConfig([
   },
   {
     files: ['src/features/**/*.{ts,tsx}', 'src/app/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}', '**/PersonsNetworkCanvas.tsx', '**/CoverArt.tsx'],
+    ignores: [
+      '**/*.test.{ts,tsx}',
+      '**/PersonsNetworkCanvas.tsx',
+      '**/PersonRelationsGraph.tsx',
+      '**/CoverArt.tsx',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',

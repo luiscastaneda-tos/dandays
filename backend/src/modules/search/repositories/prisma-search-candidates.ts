@@ -197,12 +197,10 @@ export async function loadSharedSearchCandidates(
         tagId: true,
         folderId: true,
         memoryId: true,
+        level: true,
       },
     }),
   ])
-  if (allGrants.length === 0) {
-    return { folders: [], memories: [] }
-  }
 
   const labelByUserId = new Map<string, string | null>()
   for (const row of myLabels) {
@@ -218,23 +216,24 @@ export async function loadSharedSearchCandidates(
     grantsByAccount.set(grant.accountId, bucket)
   }
 
-  const activeAccounts = validPersons.flatMap((entry) => {
+  const activeAccounts = validPersons.map((entry) => {
     const matchingGrants = (grantsByAccount.get(entry.person.accountId) ?? []).filter(
       (grant) =>
         grant.personId === entry.person.id ||
         (grant.tagId !== null && entry.tagIds.has(grant.tagId)),
     )
-    if (matchingGrants.length === 0) {
-      return []
-    }
     const grantedFolderIds = new Set<string>()
     const directMemoryIds = new Set<string>()
+    const directContributeIds = new Set<string>()
     for (const grant of matchingGrants) {
       if (grant.folderId !== null) {
         grantedFolderIds.add(grant.folderId)
       }
       if (grant.memoryId !== null) {
         directMemoryIds.add(grant.memoryId)
+        if (grant.level === 'contribute') {
+          directContributeIds.add(grant.memoryId)
+        }
       }
     }
     const owner: StoredSearchOwner = {
@@ -244,11 +243,14 @@ export async function loadSharedSearchCandidates(
       avatarPath: entry.ownerUser.avatarPath,
       myLabel: labelByUserId.get(entry.ownerUser.id) ?? null,
     }
-    return [{ accountId: entry.person.accountId, owner, grantedFolderIds, directMemoryIds }]
+    return {
+      accountId: entry.person.accountId,
+      owner,
+      grantedFolderIds,
+      directMemoryIds,
+      directContributeIds,
+    }
   })
-  if (activeAccounts.length === 0) {
-    return { folders: [], memories: [] }
-  }
 
   const accountsWithFolderGrants = activeAccounts
     .filter((entry) => entry.grantedFolderIds.size > 0)
@@ -272,11 +274,15 @@ export async function loadSharedSearchCandidates(
   const ownerByAccount = new Map<string, StoredSearchOwner>()
   const folderMapByAccount = new Map<string, Map<string, FolderNode>>()
   const accessibleFoldersByAccount = new Map<string, Set<string>>()
+  const directAnyByAccount = new Map<string, Set<string>>()
+  const directContributeByAccount = new Map<string, Set<string>>()
   const folderCandidates: FolderCandidate[] = []
   const memoryFilters: Prisma.MemoryWhereInput[] = []
 
   for (const account of activeAccounts) {
     ownerByAccount.set(account.accountId, account.owner)
+    directAnyByAccount.set(account.accountId, account.directMemoryIds)
+    directContributeByAccount.set(account.accountId, account.directContributeIds)
     const nodes = foldersByAccount.get(account.accountId) ?? []
     const nodeById = new Map(nodes.map((node) => [node.id, node]))
     folderMapByAccount.set(account.accountId, nodeById)
@@ -317,16 +323,17 @@ export async function loadSharedSearchCandidates(
       })
     }
 
-    const orClauses: Prisma.MemoryWhereInput[] = []
+    const orClauses: Prisma.MemoryWhereInput[] = [
+      { viewMode: 'contacts' },
+      { uploadMode: 'contacts' },
+    ]
     if (account.directMemoryIds.size > 0) {
       orClauses.push({ id: { in: [...account.directMemoryIds] } })
     }
     if (accessibleFolderIds.size > 0) {
-      orClauses.push({ folderId: { in: [...accessibleFolderIds] } })
+      orClauses.push({ folderId: { in: [...accessibleFolderIds] }, viewMode: 'inherit' })
     }
-    if (orClauses.length > 0) {
-      memoryFilters.push({ accountId: account.accountId, OR: orClauses })
-    }
+    memoryFilters.push({ accountId: account.accountId, OR: orClauses })
   }
 
   const memoryRows =
@@ -342,6 +349,8 @@ export async function loadSharedSearchCandidates(
             description: true,
             place: true,
             happenedAt: true,
+            viewMode: true,
+            uploadMode: true,
             createdAt: true,
           },
         })
@@ -351,8 +360,20 @@ export async function loadSharedSearchCandidates(
     if (owner === undefined) {
       return []
     }
-    const nodeById = folderMapByAccount.get(row.accountId) ?? new Map<string, FolderNode>()
     const accessible = accessibleFoldersByAccount.get(row.accountId) ?? new Set<string>()
+    const directAny = directAnyByAccount.get(row.accountId) ?? new Set<string>()
+    const directContrib = directContributeByAccount.get(row.accountId) ?? new Set<string>()
+    const canUpload =
+      row.uploadMode === 'contacts' || (row.uploadMode === 'selected' && directContrib.has(row.id))
+    const canView =
+      canUpload ||
+      row.viewMode === 'contacts' ||
+      (row.viewMode === 'selected' && directAny.has(row.id)) ||
+      (row.viewMode === 'inherit' && (accessible.has(row.folderId) || directAny.has(row.id)))
+    if (!canView) {
+      return []
+    }
+    const nodeById = folderMapByAccount.get(row.accountId) ?? new Map<string, FolderNode>()
     return [
       {
         id: row.id,

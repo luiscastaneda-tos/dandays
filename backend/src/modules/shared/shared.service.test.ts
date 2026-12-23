@@ -108,4 +108,51 @@ describe('SharedService', () => {
     expect(error).toBeInstanceOf(AppError)
     expect((error as AppError).code).toBe('NOT_FOUND')
   })
+
+  it('hydrates memory items shared via contacts with contribute or comment levels', async () => {
+    const repo = new FakeSharedRepository()
+    repo.byOwnerResult = {
+      owner: {
+        userId: OWNER_ID,
+        displayName: 'Diego Martínez',
+        username: 'diegomtz',
+        avatarPath: null,
+        myLabel: 'Hermano',
+      },
+      folderCount: 0,
+      memoryCount: 1,
+      items: [
+        {
+          id: 'm:1',
+          type: 'memory',
+          memory: {
+            id: '66666666-6666-4666-8666-666666666666',
+            title: 'Recuerdo de contactos',
+            description: 'Foto familiar',
+            happenedAt: null,
+            place: null,
+            folder: { id: '44444444-4444-4444-8444-444444444444', path: null },
+            cover: { mediaId: null, storageKey: 'accounts/o/covers/c.jpg', isAuto: false },
+            counts: { photos: 1, videos: 0, audios: 0, comments: 0, likes: 0 },
+            createdAt: '2026-12-10T00:00:00.000Z',
+          },
+          myLevel: 'contribute',
+        },
+      ],
+      nextCursor: null,
+    }
+    const service = new SharedService(repo, new FakeStorage(), new FakeStorage())
+
+    const result = await service.listByOwner(VIEWER_ID, ACCOUNT_ID, OWNER_ID, { limit: 20 })
+
+    expect(result.items[0]).toMatchObject({
+      type: 'memory',
+      myLevel: 'contribute',
+      memory: {
+        title: 'Recuerdo de contactos',
+        happenedAtIsEstimated: true,
+        cover: { url: 'https://s.test/accounts/o/covers/c.jpg' },
+      },
+    })
+  })
 })

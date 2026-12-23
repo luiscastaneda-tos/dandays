@@ -247,6 +247,11 @@ export const ERROR_CATALOG = {
     status: 429,
     message: () => 'Too many requests. Wait a moment and try again.',
   }),
+  PERSON_RELATION_EXISTS: defineError({
+    status: 409,
+    message: () => 'A relation between these two people already exists.',
+    details: (params: { relationId: string }) => params,
+  }),
   INTERNAL_ERROR: defineError({
     status: 500,
     message: () =>

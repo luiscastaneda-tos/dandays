@@ -266,6 +266,9 @@ export class MemoriesPresenter {
       access:
         isOwner && stored.access !== null
           ? {
+              viewMode: stored.access.viewMode,
+              uploadMode: stored.access.uploadMode,
+              isPublic: stored.access.isPublic,
               inherited: stored.access.inherited,
               direct: stored.access.direct,
               peopleCount: stored.access.peopleCount,

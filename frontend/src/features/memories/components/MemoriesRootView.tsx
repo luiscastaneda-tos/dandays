@@ -223,7 +223,6 @@ export function MemoriesRootView({
         <ShareAccessModal
           key={`share-${dialog.folder.id}`}
           open
-          resourceType="folder"
           folderId={dialog.folder.id}
           resourceTitle={dialog.folder.name}
           onClose={() => setDialog(null)}

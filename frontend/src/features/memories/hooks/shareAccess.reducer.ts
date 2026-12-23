@@ -26,7 +26,6 @@ export type ShareAccessAction =
   | { type: 'set_inherits'; value: boolean }
   | { type: 'add_candidate'; candidate: ShareCandidate }
   | { type: 'remove_direct'; targetType: 'person' | 'tag'; targetId: string }
-  | { type: 'set_level'; personId: string; level: 'comment' | 'contribute' }
   | { type: 'toggle_inherited' }
   | { type: 'save_start' }
   | { type: 'save_error'; message: string }
@@ -92,17 +91,6 @@ export function shareAccessReducer(
         ...state,
         direct: state.direct.filter(
           (item) => !(item.target.type === action.targetType && item.target.id === action.targetId),
-        ),
-        dirty: true,
-        error: null,
-      }
-    case 'set_level':
-      return {
-        ...state,
-        direct: state.direct.map((item) =>
-          item.target.type === 'person' && item.target.id === action.personId
-            ? { ...item, level: action.level }
-            : item,
         ),
         dirty: true,
         error: null,

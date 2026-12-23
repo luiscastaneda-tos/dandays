@@ -104,7 +104,7 @@ Monorepo de un solo repo git: `backend/` es Express + TypeScript + Prisma y `fro
 
 ## 6. Siguiente tarea
 
-0. **Aplicar la migración `17_emotions_reactions_independent_covers`** (`npx prisma migrate deploy` en `backend/`) y probar a mano los Bloques 1 y 2 de la reunión con Alex (menciones compactas, rama obligatoria sin preselección, `PersonFormModal` `short`, botón rápido de vincular en `/personas`, 50 emociones múltiples, reacciones múltiples, comentario en el primer archivo al subir y portada independiente).
+0. **Aplicar las migraciones `18_sent_email_invitations`, `19_memory_privacy_modes` y `20_person_relationships`** (`npx prisma migrate deploy` en `backend/`, además de `17` si aún no la aplicaste) y probar el Bloque 3 completo en local (galería rápida + «Enviadas» en `/avisos`, Privacidad vs Compartir + «Todos mis contactos» + privacidad al crear, y Relaciones privadas en `/personas/[personId]`).
 1. **Verificar cancelación y avisos de Stripe:** tras aplicar la migración `15`, probar el flujo de Stripe de punta a punta (checkout → `subscription_started`, cancelar en Portal → `subscription_cancel_scheduled` + píldora «Se cancela», fin de periodo / cancelación definitiva → `subscription_ended`, cobro fallido → `subscription_payment_failed`). Tarjetas de prueba: éxito `4242 4242 4242 4242`, rechazo `4000 0000 0000 0002`, fondos `4000 0000 0000 9995`, 3D Secure `4000 0027 6000 3184`.
 2. **Cerrar rutas restantes de `/cuenta/*` y legal:** Ayuda, Términos, Aviso de privacidad (incluyendo aviso previo de IA) y enlaces pendientes de la landing.
 3. **Asistente de IA (voz + texto):** planificación arquitectónica dedicada (evaluar Railway vs Vercel serverless, límites por plan, voz en frontend vs backend).
@@ -203,6 +203,19 @@ Cambios pedidos por el jefe tras revisar la app. Todo verificado por el agente d
   - **Reacciones múltiples (`like`, `love`, `haha`, `sad`, `wow`):** enum `reaction_kind` ampliado con índice único por usuario `(memory_id, user_id)` / `(media_id, user_id)`, `PUT /memories/:id/like` y `PUT /media/:id/like` aceptan `{ kind? }`, barra de 5 emojis en `MemoryLikesBar` y emoji por persona en `LikesListModal`.
   - **Comentario opcional al subir archivos:** campo opcional en `MediaUploadPanel` que publica el comentario ligado al primer archivo confirmado del lote.
   - **Portada independiente («Subir otra imagen»):** `cover_storage_key` excluyente con `cover_media_id` en `folders` y `memories`, endpoints `POST /folders/:id/cover/upload-url` y `POST /memories/:id/cover/upload-url`, `PUT .../cover` aceptando `{ storageKey }` con limpieza del anterior en Storage, y botón «Subir otra imagen» en `FolderCoverModal` y `MemoryCoverModal`.
+
+### Bloque 3 · Reunión con Alex (migraciones 18, 19 y 20, sin aplicar)
+
+- **3A · Galería rápida, reacciones agrupadas y «Enviadas» en `/avisos` (`18_sent_email_invitations`):**
+  - `email_invitations` agrega `person_id` (FK compuesta `ON DELETE SET NULL (person_id)`), `to_email_hint` (correo enmascarado) y `dismissed_at`. Nuevos endpoints `GET /sent`, `POST /email-invitations/:id/resend` y `DELETE /email-invitations/:id`; `GET /notifications` agrega `counts.sent` y agrupa avisos no leídos recientes de `memory_liked` con `reactionKind` + `actorsCount`.
+  - Frontend: pestaña «Enviadas» en `/avisos` (`SentInvitationsPanel`), pestañas por emoji en modal «Reacciones» (`?kind=`), y acciones rápidas inline en miniaturas de galería (`GalleryTileQuickActions` + `GalleryQuickCommentSheet`, debajo de cada foto en celular sin taparla).
+- **3B · Privacidad vs Compartir en recuerdos + «Todos mis contactos» (`19_memory_privacy_modes`):**
+  - `memories.view_mode` y `memories.upload_mode` (`only_me`, `inherit`, `contacts`, `selected`) + `access_grants_contribute_check` actualizado para permitir etiquetas con `contribute` en recuerdos.
+  - `AccessResolver`, `shared`, `search` y `on-this-day` evalúan `contacts` dinámicamente (visible en Inicio «Compartido contigo» y `/recuerdos/compartidos` sin spamear notificaciones).
+  - Frontend: modales separados `MemoryPrivacyModal` (quién ve y quién sube, con consistencia `upload -> view`, usado también en modo borrador desde «Nuevo recuerdo») y `MemoryShareLinkModal` (solo enlace y QR).
+- **3C · Relaciones privadas entre personas (`20_person_relationships`):**
+  - Tabla `person_relations` con `kind VARCHAR(40)` validado por catálogo ampliable en código (26 tipos en 4 grupos: Familia, Trabajo y escuela, Amistades y Mascotas), `related_form`/`person_form`, índice único por par `LEAST/GREATEST` y RLS sin políticas.
+  - Módulo `person-relations` (`GET/POST/PATCH/DELETE /persons/:personId/relations`, inversión automática, `409 PERSON_RELATION_EXISTS`, 0 avisos) y tarjeta `PersonRelationsCard` (Lista + mini-red SVG `PersonRelationsGraph` + pestañas móviles `Recuerdos · Datos · Relaciones`, conservando intactos todos los controles de vincular/invitar).
 
 ### Planificación acordada · Asistente con IA (voz + texto, pendiente de implementar)
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { NotificationEvent } from '../../shared/notifications/notifications-publisher'
+import { REACTION_KINDS, type ReactionKindValue } from '../../shared/reactions/reaction-kinds'
 
 export const invitationReceivedPayloadSchema = z.object({
   actorUserId: z.uuid(),
@@ -43,6 +44,9 @@ export const memoryLikedPayloadSchema = z.object({
   actorUserId: z.uuid(),
   memoryId: z.uuid(),
   mediaId: z.uuid().nullable().default(null),
+  reactionKind: z.enum(REACTION_KINDS).default('like'),
+  actorUserIds: z.array(z.uuid()).default([]),
+  actorsCount: z.number().int().min(1).default(1),
 })
 
 export const familyInvitationReceivedPayloadSchema = z.object({
@@ -81,6 +85,22 @@ export function addMediaToPayload(
     photos: payload.photos + (mediaKind === 'photo' ? 1 : 0),
     videos: payload.videos + (mediaKind === 'video' ? 1 : 0),
     audios: payload.audios + (mediaKind === 'audio' ? 1 : 0),
+  })
+}
+
+export function mergeLikeToPayload(
+  payload: MemoryLikedPayload,
+  actorUserId: string,
+  reactionKind?: ReactionKindValue,
+): MemoryLikedPayload {
+  const actorUserIds = [...new Set([...payload.actorUserIds, payload.actorUserId, actorUserId])]
+  return memoryLikedPayloadSchema.parse({
+    actorUserId,
+    memoryId: payload.memoryId,
+    mediaId: payload.mediaId,
+    reactionKind: reactionKind ?? 'like',
+    actorUserIds,
+    actorsCount: actorUserIds.length,
   })
 }
 
@@ -143,6 +163,9 @@ export function buildNotificationPayload(
         actorUserId: event.actorUserId,
         memoryId: event.memoryId,
         mediaId: event.mediaId,
+        reactionKind: event.reactionKind ?? 'like',
+        actorUserIds: [event.actorUserId],
+        actorsCount: 1,
       })
     case 'family_invitation_received':
       return familyInvitationReceivedPayloadSchema.parse({

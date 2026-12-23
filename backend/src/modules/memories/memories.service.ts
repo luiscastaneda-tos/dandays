@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import { AppError } from '../../shared/errors/app-error'
 import { sanitizeMemoryEmotions } from '../../shared/memories/emotions'
+import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
 import {
   EMPTY_VIEWER_IDENTITY_RESOLVER,
   type ViewerIdentityResolver,
@@ -16,24 +17,27 @@ import {
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { MEDIA_READ_URL_TTL_SECONDS } from '../../shared/storage/media-rules'
 import { MemoriesPresenter, sliceMemoryBreadcrumbs } from './memories.presenter'
-import type { MemoriesRepository } from './memories.repository'
-import type {
-  CreateMemoryCoverUploadUrlInput,
-  CreateMemoryInput,
-  ListMemoriesQuery,
-  ListMemoriesResult,
-  MemoriesSortMode,
-  MemoryCover,
-  MemoryCoverUploadUrlResult,
-  MemoryDetail,
-  MemoryMention,
-  MemoryYearCount,
-  OnThisDayQuery,
-  OnThisDayResult,
-  PersonMemoriesFilter,
-  PersonMemoriesResult,
-  SetMemoryCoverInput,
-  UpdateMemoryInput,
+import type { CreateMemoryPrivacyParams, MemoriesRepository } from './memories.repository'
+import {
+  MEMORY_PRIVACY_MAX_GRANTS,
+  type CreateMemoryCoverUploadUrlInput,
+  type CreateMemoryInput,
+  type ListMemoriesQuery,
+  type ListMemoriesResult,
+  type MemoriesSortMode,
+  type MemoryCover,
+  type MemoryCoverUploadUrlResult,
+  type MemoryDetail,
+  type MemoryMention,
+  type MemoryPrivacyGrantInput,
+  type MemoryPrivacyTargetInput,
+  type MemoryYearCount,
+  type OnThisDayQuery,
+  type OnThisDayResult,
+  type PersonMemoriesFilter,
+  type PersonMemoriesResult,
+  type SetMemoryCoverInput,
+  type UpdateMemoryInput,
 } from './memories.types'
 import { selectOnThisDay } from './on-this-day'
 
@@ -42,6 +46,34 @@ const COVER_UPLOAD_URL_TTL_SECONDS = 7200
 function isFutureDateOnly(dateOnly: string, now: Date): boolean {
   const todayUtc = now.toISOString().slice(0, 10)
   return dateOnly > todayUtc
+}
+
+function deduplicatePrivacyGrants(
+  viewGrants: readonly MemoryPrivacyTargetInput[],
+  uploadGrants: readonly MemoryPrivacyTargetInput[],
+): MemoryPrivacyGrantInput[] {
+  const byKey = new Map<string, MemoryPrivacyGrantInput>()
+  for (const grant of viewGrants) {
+    const key = grant.personId !== undefined ? `p:${grant.personId}` : `t:${grant.tagId}`
+    if (!byKey.has(key)) {
+      byKey.set(
+        key,
+        grant.personId !== undefined
+          ? { personId: grant.personId, level: 'comment' }
+          : { tagId: grant.tagId, level: 'comment' },
+      )
+    }
+  }
+  for (const grant of uploadGrants) {
+    const key = grant.personId !== undefined ? `p:${grant.personId}` : `t:${grant.tagId}`
+    byKey.set(
+      key,
+      grant.personId !== undefined
+        ? { personId: grant.personId, level: 'contribute' }
+        : { tagId: grant.tagId, level: 'contribute' },
+    )
+  }
+  return [...byKey.values()]
 }
 
 export class MemoriesService {
@@ -55,6 +87,7 @@ export class MemoriesService {
     private readonly now: () => Date = () => new Date(),
     identityResolver: ViewerIdentityResolver = EMPTY_VIEWER_IDENTITY_RESOLVER,
     private readonly random: () => number = Math.random,
+    private readonly notifications?: NotificationsPublisher,
   ) {
     this.presenter = new MemoriesPresenter(memoriesStorage, avatarsStorage, identityResolver)
   }
@@ -214,6 +247,7 @@ export class MemoriesService {
       folderIds: [folderId],
       includeFolderPath: false,
       includeOwnerAccess: access.role === 'owner',
+      ...(access.role === 'owner' ? {} : { viewerUserId: userId }),
     })
     return {
       items: await this.presenter.presentCards(stored.items),
@@ -246,6 +280,38 @@ export class MemoriesService {
         fields: [{ field: 'body.happenedAt', message: 'The date cannot be in the future.' }],
       })
     }
+    let privacy: CreateMemoryPrivacyParams | undefined
+    if (input.privacy !== undefined) {
+      if (input.privacy.uploadMode === 'contacts' && input.privacy.viewMode !== 'contacts') {
+        throw new AppError('VALIDATION_ERROR', {
+          fields: [
+            {
+              field: 'body.privacy.viewMode',
+              message: 'When all contacts can upload, viewMode must be contacts.',
+            },
+          ],
+        })
+      }
+      if (
+        input.privacy.viewGrants.length + input.privacy.uploadGrants.length >
+        MEMORY_PRIVACY_MAX_GRANTS
+      ) {
+        throw new AppError('VALIDATION_ERROR', {
+          fields: [
+            {
+              field: 'body.privacy',
+              message: `Use at most ${String(MEMORY_PRIVACY_MAX_GRANTS)} grants in total.`,
+            },
+          ],
+        })
+      }
+      privacy = {
+        viewMode: input.privacy.viewMode,
+        uploadMode: input.privacy.uploadMode,
+        grants: deduplicatePrivacyGrants(input.privacy.viewGrants, input.privacy.uploadGrants),
+        isPublic: input.privacy.public,
+      }
+    }
     const outcome = await this.repository.create({
       accountId,
       createdByUserId: callerUserId,
@@ -256,10 +322,34 @@ export class MemoriesService {
       place: input.place,
       emotions: sanitizeMemoryEmotions(input.emotions),
       mentionPersonIds: [...new Set(input.mentionPersonIds)],
+      ...(privacy === undefined ? {} : { privacy }),
     })
     switch (outcome.status) {
-      case 'created':
+      case 'created': {
+        if (this.notifications !== undefined) {
+          const sharedIds = outcome.newlySharedUserIds ?? []
+          const collabIds = outcome.newlyCollabUserIds ?? []
+          await Promise.all([
+            ...sharedIds.map((targetUserId) =>
+              this.notifications?.publish({
+                type: 'memory_shared',
+                userId: targetUserId,
+                actorUserId: callerUserId,
+                memoryId: outcome.memoryId,
+              }),
+            ),
+            ...collabIds.map((targetUserId) =>
+              this.notifications?.publish({
+                type: 'memory_collaboration_invited',
+                userId: targetUserId,
+                actorUserId: callerUserId,
+                memoryId: outcome.memoryId,
+              }),
+            ),
+          ])
+        }
         return this.getById(callerUserId, outcome.memoryId, accountId)
+      }
       case 'folder_not_found':
         throw new AppError('NOT_FOUND', { resource: 'folder' })
       case 'invalid_mentions':
@@ -268,6 +358,15 @@ export class MemoriesService {
             {
               field: 'body.mentionPersonIds',
               message: 'One or more mentioned persons do not belong to your account.',
+            },
+          ],
+        })
+      case 'invalid_privacy_targets':
+        throw new AppError('VALIDATION_ERROR', {
+          fields: [
+            {
+              field: 'body.privacy',
+              message: 'Every person or tag must belong to your account.',
             },
           ],
         })

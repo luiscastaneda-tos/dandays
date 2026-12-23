@@ -1,7 +1,8 @@
 import type { FieldErrors } from '@/lib/action-result'
 import { MEMORY_EMOTIONS_MAX_COUNT, type EmotionSlug } from '@/lib/emotions'
+import { DEFAULT_MEMORY_PRIVACY_DRAFT } from '@/features/memories/hooks/memoryPrivacy.reducer'
 import type { MediaKind } from '@/features/memories/media-validation'
-import type { MemoryDetail, PersonChoice } from '@/features/memories/types'
+import type { MemoryDetail, MemoryPrivacyDraft, PersonChoice } from '@/features/memories/types'
 
 export type ComposerPanel = 'folder' | 'date' | 'place' | 'persons' | 'emotion' | null
 
@@ -22,6 +23,8 @@ export type MemoryComposerState = {
   emotions: EmotionSlug[]
   mentions: PersonChoice[]
   files: SelectedComposerFile[]
+  privacy: MemoryPrivacyDraft
+  privacyModalOpen: boolean
   openPanel: ComposerPanel
   submitting: boolean
   fieldErrors: FieldErrors
@@ -41,6 +44,9 @@ export type MemoryComposerAction =
   | { type: 'clear_mentions' }
   | { type: 'add_files'; items: SelectedComposerFile[] }
   | { type: 'remove_file'; id: string }
+  | { type: 'open_privacy_modal' }
+  | { type: 'close_privacy_modal' }
+  | { type: 'set_privacy'; privacy: MemoryPrivacyDraft }
   | { type: 'toggle_panel'; panel: Exclude<ComposerPanel, null> }
   | { type: 'close_panel' }
   | { type: 'submit_start' }
@@ -65,6 +71,8 @@ export function createInitialComposerState(init: {
         avatarUrl: mention.avatarUrl,
       })),
       files: [],
+      privacy: DEFAULT_MEMORY_PRIVACY_DRAFT,
+      privacyModalOpen: false,
       openPanel: null,
       submitting: false,
       fieldErrors: {},
@@ -82,6 +90,8 @@ export function createInitialComposerState(init: {
     emotions: [],
     mentions: [],
     files: [],
+    privacy: DEFAULT_MEMORY_PRIVACY_DRAFT,
+    privacyModalOpen: false,
     openPanel: folderId === '' ? 'folder' : null,
     submitting: false,
     fieldErrors: {},
@@ -161,6 +171,12 @@ export function memoryComposerReducer(
       return { ...state, files: [...state.files, ...action.items] }
     case 'remove_file':
       return { ...state, files: state.files.filter((item) => item.id !== action.id) }
+    case 'open_privacy_modal':
+      return { ...state, privacyModalOpen: true }
+    case 'close_privacy_modal':
+      return { ...state, privacyModalOpen: false }
+    case 'set_privacy':
+      return { ...state, privacy: action.privacy, privacyModalOpen: false }
     case 'toggle_panel':
       return { ...state, openPanel: state.openPanel === action.panel ? null : action.panel }
     case 'close_panel':

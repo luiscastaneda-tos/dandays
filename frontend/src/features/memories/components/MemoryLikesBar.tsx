@@ -13,6 +13,7 @@ import { useDismissibleLayer } from '@/hooks/useDismissibleLayer'
 import { initialsOf } from '@/lib/initials'
 import { memoriesCopy } from '@/features/memories/copy'
 import { memoryLikesReducer } from '@/features/memories/hooks/memoryLikes.reducer'
+import { EMPTY_REACTION_COUNTS, REACTION_KINDS } from '@/features/memories/reactions'
 import {
   listLikesAction,
   setMediaReactionAction,
@@ -20,16 +21,6 @@ import {
 } from '@/features/memories/social-actions'
 import type { LikeStateData, ReactionCounts, ReactionKind } from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
-
-const REACTION_KINDS: readonly ReactionKind[] = ['like', 'love', 'haha', 'sad', 'wow']
-
-const EMPTY_REACTION_COUNTS: ReactionCounts = {
-  like: 0,
-  love: 0,
-  haha: 0,
-  sad: 0,
-  wow: 0,
-}
 
 type MemoryLikesBarProps = {
   memoryId: string
@@ -57,6 +48,7 @@ export function MemoryLikesBar({
   const toast = useToast()
   const { comments, folderDialogs, likes, toasts } = memoriesCopy
   const pickerRef = useRef<HTMLDivElement | null>(null)
+  const likesRequestRef = useRef(0)
   const [state, dispatch] = useReducer(memoryLikesReducer, {
     myReaction: initialMyReaction !== undefined ? initialMyReaction : initialLiked ? 'like' : null,
     count: initialCount,
@@ -64,6 +56,7 @@ export function MemoryLikesBar({
     pickerOpen: false,
     toggling: false,
     modalOpen: false,
+    activeKind: null,
     loadingList: false,
     loadingMore: false,
     people: [],
@@ -108,8 +101,33 @@ export function MemoryLikesBar({
   }
 
   async function handleOpenWhoLiked() {
+    const requestId = ++likesRequestRef.current
     dispatch({ type: 'open_modal' })
     const res = await listLikesAction(memoryId, { mediaId })
+    if (likesRequestRef.current !== requestId) {
+      return
+    }
+    if (!res.ok) {
+      dispatch({ type: 'list_error' })
+      toast.error(res.error.message)
+      return
+    }
+    dispatch({ type: 'list_success', items: res.data.items, nextCursor: res.data.nextCursor })
+  }
+
+  async function handleSelectTab(kind: ReactionKind | null) {
+    if (state.activeKind === kind && !state.loadingList) {
+      return
+    }
+    const requestId = ++likesRequestRef.current
+    dispatch({ type: 'select_tab', kind })
+    const res = await listLikesAction(memoryId, {
+      mediaId,
+      ...(kind !== null ? { kind } : {}),
+    })
+    if (likesRequestRef.current !== requestId) {
+      return
+    }
     if (!res.ok) {
       dispatch({ type: 'list_error' })
       toast.error(res.error.message)
@@ -122,8 +140,16 @@ export function MemoryLikesBar({
     if (state.nextCursor === null || state.loadingMore) {
       return
     }
+    const requestId = ++likesRequestRef.current
     dispatch({ type: 'list_more_start' })
-    const res = await listLikesAction(memoryId, { mediaId, cursor: state.nextCursor })
+    const res = await listLikesAction(memoryId, {
+      mediaId,
+      ...(state.activeKind !== null ? { kind: state.activeKind } : {}),
+      cursor: state.nextCursor,
+    })
+    if (likesRequestRef.current !== requestId) {
+      return
+    }
     if (!res.ok) {
       dispatch({ type: 'list_error' })
       toast.error(res.error.message)
@@ -251,6 +277,43 @@ export function MemoryLikesBar({
         onClose={() => dispatch({ type: 'close_modal' })}
         size="sm"
       >
+        {state.count > 0 || activeBreakdowns.length > 0 ? (
+          <div
+            role="tablist"
+            aria-label={likes.tabsAriaLabel}
+            className="mb-3 flex flex-wrap gap-1.5 border-b border-divider-soft pb-3"
+          >
+            <Chip
+              role="tab"
+              size="sm"
+              selected={state.activeKind === null}
+              aria-selected={state.activeKind === null}
+              onClick={() => void handleSelectTab(null)}
+            >
+              {likes.allTab(state.count)}
+            </Chip>
+            {activeBreakdowns.map((kind) => {
+              const meta = likes.reactions[kind]
+              const kindCount = state.reactionCounts[kind]
+              const isSelected = state.activeKind === kind
+              return (
+                <Chip
+                  key={kind}
+                  role="tab"
+                  size="sm"
+                  selected={isSelected}
+                  aria-selected={isSelected}
+                  aria-label={likes.reactionTabAriaLabel(meta.label, kindCount)}
+                  onClick={() => void handleSelectTab(kind)}
+                >
+                  <span aria-hidden="true">{meta.emoji}</span>
+                  <span>{kindCount}</span>
+                </Chip>
+              )
+            })}
+          </div>
+        ) : null}
+
         {state.loadingList ? (
           <div className="flex flex-col gap-2.5 py-2">
             {[0, 1, 2].map((index) => (

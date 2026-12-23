@@ -51,6 +51,7 @@ const KNOWN_API_ERROR_CODES: Record<KnownApiErrorCode, true> = {
   PAYMENT_FAILED: true,
   PUBLIC_LINK_MODE_UNAVAILABLE: true,
   RATE_LIMITED: true,
+  PERSON_RELATION_EXISTS: true,
   INTERNAL_ERROR: true,
 }
 

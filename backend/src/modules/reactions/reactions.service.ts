@@ -32,6 +32,7 @@ export interface SetLikeRepositoryResult extends LikeStateResult {
 
 export interface ListLikesQuery {
   readonly mediaId?: string | undefined
+  readonly kind?: ReactionKindValue | undefined
   readonly cursor?: string | undefined
   readonly limit: number
 }
@@ -91,6 +92,7 @@ export class ReactionsService {
         memoryId,
         mediaId: null,
         mediaUploaderUserId: null,
+        reactionKind: kind,
       })
     }
     return {
@@ -122,6 +124,7 @@ export class ReactionsService {
         memoryId: target.memoryId,
         mediaId,
         mediaUploaderUserId: target.uploadedByUserId,
+        reactionKind: kind,
       })
     }
     return {
@@ -192,6 +195,7 @@ export class ReactionsService {
     readonly memoryId: string
     readonly mediaId: string | null
     readonly mediaUploaderUserId: string | null
+    readonly reactionKind: ReactionKindValue
   }): Promise<void> {
     try {
       const memberIds = await this.repository.listAccountMemberIds(params.accountId)
@@ -218,6 +222,7 @@ export class ReactionsService {
             actorUserId: params.actorUserId,
             memoryId: params.memoryId,
             mediaId: params.mediaId,
+            reactionKind: params.reactionKind,
           }),
         ),
       )

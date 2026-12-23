@@ -8,6 +8,7 @@ import {
   MEMORY_EMOTIONS_MAX_COUNT,
   MEMORY_MENTIONS_MAX_COUNT,
   MEMORY_PLACE_MAX_LENGTH,
+  MEMORY_PRIVACY_MAX_GRANTS,
   MEMORY_TITLE_MAX_LENGTH,
 } from './memories.types'
 
@@ -79,6 +80,22 @@ export const listFolderMemoriesQuerySchema = z.object({
   cursor: z.uuid().optional(),
 })
 
+const memoryViewModeSchema = z.enum(['only_me', 'inherit', 'contacts', 'selected'])
+const memoryUploadModeSchema = z.enum(['only_me', 'inherit', 'contacts', 'selected'])
+
+const privacyGrantInputSchema = z.union([
+  z.object({ personId: z.uuid() }).strict(),
+  z.object({ tagId: z.uuid() }).strict(),
+])
+
+const createMemoryPrivacySchema = z.object({
+  viewMode: memoryViewModeSchema,
+  uploadMode: memoryUploadModeSchema,
+  viewGrants: z.array(privacyGrantInputSchema).max(MEMORY_PRIVACY_MAX_GRANTS),
+  uploadGrants: z.array(privacyGrantInputSchema).max(MEMORY_PRIVACY_MAX_GRANTS),
+  public: z.boolean(),
+})
+
 export const createMemoryBodySchema = z.object({
   folderId: z.uuid(),
   title: memoryTitleSchema,
@@ -87,6 +104,7 @@ export const createMemoryBodySchema = z.object({
   place: optionalText(MEMORY_PLACE_MAX_LENGTH),
   emotions: emotionsSchema.optional(),
   mentionPersonIds: z.array(z.uuid()).max(MEMORY_MENTIONS_MAX_COUNT).optional(),
+  privacy: createMemoryPrivacySchema.optional(),
 })
 
 export const updateMemoryBodySchema = z
@@ -280,6 +298,9 @@ export const memoryDetailSchema = z.object({
   storageBytes: z.number().int().nonnegative().nullable(),
   access: z
     .object({
+      viewMode: memoryViewModeSchema,
+      uploadMode: memoryUploadModeSchema,
+      isPublic: z.boolean(),
       inherited: z
         .object({
           fromFolder: z.object({ id: z.uuid(), name: z.string() }),

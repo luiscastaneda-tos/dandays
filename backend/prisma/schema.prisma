@@ -100,6 +100,32 @@ enum MemoryPublicLinkAccessMode {
   @@map("memory_public_link_access_mode")
 }
 
+enum MemoryViewMode {
+  only_me
+  inherit
+  contacts
+  selected
+
+  @@map("memory_view_mode")
+}
+
+enum MemoryUploadMode {
+  only_me
+  inherit
+  contacts
+  selected
+
+  @@map("memory_upload_mode")
+}
+
+enum PersonRelationForm {
+  f
+  m
+  n
+
+  @@map("person_relation_form")
+}
+
 enum NotificationType {
   invitation_received
   invitation_accepted
@@ -176,6 +202,7 @@ model Account {
   sentLinkRequests     PersonLinkRequest[]
   sentEmailInvitations EmailInvitation[]
   accessGrants         AccessGrant[]
+  personRelations      PersonRelation[]
 
   @@map("accounts")
 }
@@ -372,20 +399,22 @@ model Folder {
 }
 
 model Memory {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId       String    @map("account_id") @db.Uuid
-  folderId        String    @map("folder_id") @db.Uuid
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId       String           @map("account_id") @db.Uuid
+  folderId        String           @map("folder_id") @db.Uuid
   title           String
-  description     String?   @db.Text
-  happenedAt      DateTime? @map("happened_at") @db.Date
-  place           String?   @db.VarChar(200)
-  emotions        String[]  @default([])
-  extra           Json?     @db.JsonB
-  coverMediaId    String?   @map("cover_media_id") @db.Uuid
-  coverStorageKey String?   @map("cover_storage_key")
-  createdByUserId String    @map("created_by_user_id") @db.Uuid
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  description     String?          @db.Text
+  happenedAt      DateTime?        @map("happened_at") @db.Date
+  place           String?          @db.VarChar(200)
+  emotions        String[]         @default([])
+  viewMode        MemoryViewMode   @default(inherit) @map("view_mode")
+  uploadMode      MemoryUploadMode @default(only_me) @map("upload_mode")
+  extra           Json?            @db.JsonB
+  coverMediaId    String?          @map("cover_media_id") @db.Uuid
+  coverStorageKey String?          @map("cover_storage_key")
+  createdByUserId String           @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   account      Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
   folder       Folder             @relation(fields: [folderId, accountId], references: [id, accountId], onDelete: NoAction)
@@ -461,12 +490,15 @@ model Person {
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  account      Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  linkedUser   User?               @relation("PersonLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
-  tags         PersonTag[]
-  mentions     Mention[]
-  accessGrants AccessGrant[]
-  linkRequests PersonLinkRequest[]
+  account          Account             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  linkedUser       User?               @relation("PersonLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  tags             PersonTag[]
+  mentions         Mention[]
+  accessGrants     AccessGrant[]
+  linkRequests     PersonLinkRequest[]
+  emailInvitations EmailInvitation[]
+  relationsFrom    PersonRelation[]    @relation("PersonRelationFrom")
+  relationsTo      PersonRelation[]    @relation("PersonRelationTo")
 
   @@unique([id, accountId])
   @@index([accountId])
@@ -606,16 +638,21 @@ model PersonLinkRequest {
 }
 
 model EmailInvitation {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  fromUserId    String   @map("from_user_id") @db.Uuid
-  fromAccountId String   @map("from_account_id") @db.Uuid
-  toEmailHash   String   @map("to_email_hash")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fromUserId    String    @map("from_user_id") @db.Uuid
+  fromAccountId String    @map("from_account_id") @db.Uuid
+  personId      String?   @map("person_id") @db.Uuid
+  toEmailHash   String    @map("to_email_hash")
+  toEmailHint   String?   @map("to_email_hint") @db.VarChar(80)
+  dismissedAt   DateTime? @map("dismissed_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   fromUser    User    @relation("EmailInvitationFromUser", fields: [fromUserId], references: [id], onDelete: Cascade)
   fromAccount Account @relation(fields: [fromAccountId], references: [id], onDelete: Cascade)
+  person      Person? @relation(fields: [personId, fromAccountId], references: [id, accountId], onDelete: NoAction)
 
   @@index([fromAccountId, createdAt(sort: Desc)])
+  @@index([fromAccountId, dismissedAt, createdAt(sort: Desc)])
   @@index([fromAccountId, toEmailHash, createdAt(sort: Desc)])
   @@index([toEmailHash, createdAt(sort: Desc)])
   @@map("email_invitations")
@@ -641,4 +678,24 @@ model StripeEvent {
   processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
 
   @@map("stripe_events")
+}
+
+model PersonRelation {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId       String             @map("account_id") @db.Uuid
+  personId        String             @map("person_id") @db.Uuid
+  relatedPersonId String             @map("related_person_id") @db.Uuid
+  kind            String             @db.VarChar(40)
+  relatedForm     PersonRelationForm @default(n) @map("related_form")
+  personForm      PersonRelationForm @default(n) @map("person_form")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account       Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  person        Person  @relation("PersonRelationFrom", fields: [personId, accountId], references: [id, accountId], onDelete: Cascade)
+  relatedPerson Person  @relation("PersonRelationTo", fields: [relatedPersonId, accountId], references: [id, accountId], onDelete: Cascade)
+
+  @@index([accountId, personId])
+  @@index([accountId, relatedPersonId])
+  @@map("person_relations")
 }

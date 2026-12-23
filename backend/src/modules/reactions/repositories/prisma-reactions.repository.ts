@@ -115,6 +115,7 @@ export class PrismaReactionsRepository implements ReactionsRepository {
       where: {
         memoryId,
         mediaId: query.mediaId ?? null,
+        ...(query.kind === undefined ? {} : { kind: query.kind }),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       ...(query.cursor === undefined ? {} : { cursor: { id: query.cursor }, skip: 1 }),

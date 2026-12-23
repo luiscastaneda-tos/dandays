@@ -1,6 +1,7 @@
 import type { PrismaClient } from '../../generated/prisma/client'
 import type { AccessResolver } from '../../shared/access/access-resolver'
 import type { RouteDefinition } from '../../shared/http/contract/define-route'
+import type { NotificationsPublisher } from '../../shared/notifications/notifications-publisher'
 import type { ViewerIdentityResolver } from '../../shared/persons/viewer-identity-resolver'
 import type { FileStorage } from '../../shared/storage/file-storage'
 import { MemoriesController } from './memories.controller'
@@ -14,6 +15,7 @@ export interface MemoriesModuleDeps {
   readonly memoriesStorage: FileStorage
   readonly avatarsStorage: FileStorage
   readonly identityResolver: ViewerIdentityResolver
+  readonly notifications?: NotificationsPublisher | undefined
 }
 
 export interface MemoriesModule {
@@ -30,6 +32,8 @@ export function createMemoriesModule(deps: MemoriesModuleDeps): MemoriesModule {
     deps.avatarsStorage,
     undefined,
     deps.identityResolver,
+    undefined,
+    deps.notifications,
   )
   const controller = new MemoriesController(service)
   return { routes: createMemoriesRoutes(controller), service }

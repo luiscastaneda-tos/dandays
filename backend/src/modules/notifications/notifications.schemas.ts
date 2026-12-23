@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { REACTION_KINDS } from '../../shared/reactions/reaction-kinds'
 import { NOTIFICATIONS_DEFAULT_LIMIT, NOTIFICATIONS_MAX_LIMIT } from './notifications.service'
 
 export const notificationParamsSchema = z.object({
@@ -59,6 +60,8 @@ const notificationTargetSchema = z.discriminatedUnion('kind', [
     memoryTitle: z.string().meta({ example: 'Viaje a Oaxaca' }),
     mediaId: z.uuid().nullable(),
     mediaKind: z.enum(['photo', 'video', 'audio']).nullable(),
+    reactionKind: z.enum(REACTION_KINDS).nullable().optional(),
+    actorsCount: z.number().int().min(1).optional(),
   }),
   z.object({
     kind: z.literal('family_invitation'),
@@ -112,6 +115,7 @@ export const notificationsListSchema = z
     counts: z.object({
       unread: z.number().int().nonnegative(),
       pendingRequests: z.number().int().nonnegative(),
+      sent: z.number().int().nonnegative(),
     }),
   })
   .meta({ description: 'Paginated notifications inbox for the signed-in user.' })

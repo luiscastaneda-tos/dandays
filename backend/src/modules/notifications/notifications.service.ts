@@ -13,6 +13,7 @@ import {
 } from '../../shared/persons/viewer-identity-resolver'
 import { AVATAR_READ_URL_TTL_SECONDS } from '../../shared/storage/avatar'
 import type { FileStorage } from '../../shared/storage/file-storage'
+import type { ReactionKindValue } from '../../shared/reactions/reaction-kinds'
 import type { NotificationsRepository } from './notifications.repository'
 
 export const NOTIFICATIONS_DEFAULT_LIMIT = 20
@@ -82,6 +83,8 @@ export type StoredNotificationTarget =
       readonly mediaId: string | null
       readonly mediaKind: NotificationMediaKind | null
       readonly available: boolean
+      readonly reactionKind?: ReactionKindValue | null
+      readonly actorsCount?: number
     }
   | {
       readonly kind: 'family_invitation'
@@ -136,6 +139,8 @@ export type NotificationTarget =
       readonly memoryTitle: string
       readonly mediaId: string | null
       readonly mediaKind: NotificationMediaKind | null
+      readonly reactionKind?: ReactionKindValue | null
+      readonly actorsCount?: number
     }
   | {
       readonly kind: 'family_invitation'
@@ -176,6 +181,7 @@ export interface NotificationItem {
 export interface NotificationCounts {
   readonly unread: number
   readonly pendingRequests: number
+  readonly sent: number
 }
 
 export interface ListNotificationsQuery {
@@ -429,6 +435,8 @@ export class NotificationsService implements NotificationsPublisher {
           memoryTitle: target.memoryTitle,
           mediaId: target.mediaId,
           mediaKind: target.mediaKind,
+          ...(target.reactionKind !== undefined ? { reactionKind: target.reactionKind } : {}),
+          ...(target.actorsCount !== undefined ? { actorsCount: target.actorsCount } : {}),
         }
       case 'family_invitation':
         return {

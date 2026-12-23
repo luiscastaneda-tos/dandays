@@ -1,6 +1,7 @@
 import type { MemoriesService } from './memories.service'
 import type {
   CreateMemoryCoverUploadUrlInput,
+  CreateMemoryPrivacyInput,
   ListMemoriesQuery,
   ListMemoriesResult,
   MemoriesSortMode,
@@ -26,6 +27,7 @@ export interface CreateMemoryBody {
   readonly place?: string | null | undefined
   readonly emotions?: readonly MemoryEmotion[] | undefined
   readonly mentionPersonIds?: readonly string[] | undefined
+  readonly privacy?: CreateMemoryPrivacyInput | undefined
 }
 
 export class MemoriesController {
@@ -84,6 +86,7 @@ export class MemoriesController {
       place: body.place ?? null,
       emotions: body.emotions ?? [],
       mentionPersonIds: body.mentionPersonIds ?? [],
+      privacy: body.privacy,
     })
 
   update = (

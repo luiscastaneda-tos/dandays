@@ -2,8 +2,10 @@ import type { PrismaClient } from '../../../generated/prisma/client'
 import {
   GRANT_PEOPLE_SELECT,
   indexFolderGrantPeople,
+  LINKED_CONTACT_SELECT,
   summarizeOwnFolderAccess,
   summarizeOwnMemoryAccess,
+  toLinkedContactSummaries,
   type StoredGrantPreviewPerson,
 } from '../../../infra/prisma-access-summary'
 import { findFolderAutoCovers } from '../../../infra/prisma-folder-covers'
@@ -144,13 +146,20 @@ async function hydrateSearchMemories(
   }
   const memoryIds = candidates.map((memory) => memory.id)
   const ownedMemoryIds = ownedMemories.map((memory) => memory.id)
-  const [rows, likeGroups, ownedMemoryGrants] = await Promise.all([
+  const [rows, likeGroups, ownedMemoryGrants, linkedPersons] = await Promise.all([
     prisma.memory.findMany({
       where: { id: { in: memoryIds } },
       select: {
         id: true,
+        viewMode: true,
+        uploadMode: true,
         coverMediaId: true,
         coverStorageKey: true,
+        publicLinks: {
+          where: { revokedAt: null },
+          take: 1,
+          select: { id: true },
+        },
         media: {
           where: { status: 'ready' },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -170,14 +179,34 @@ async function hydrateSearchMemories(
           select: { memoryId: true, level: true, ...GRANT_PEOPLE_SELECT },
         })
       : Promise.resolve([]),
+    ownedMemoryIds.length > 0
+      ? prisma.person.findMany({
+          where: { accountId: viewerAccountId, linkedUserId: { not: null } },
+          select: LINKED_CONTACT_SELECT,
+        })
+      : Promise.resolve([]),
   ])
 
+  const rowById = new Map(rows.map((row) => [row.id, row]))
   const ownerAccessMap: ReadonlyMap<string, StoredSearchMemoryAccess> =
     ownedMemories.length > 0
-      ? summarizeOwnMemoryAccess(ownedMemories, ownFolderById, folderPeople, ownedMemoryGrants)
+      ? summarizeOwnMemoryAccess(
+          ownedMemories.map((memory) => {
+            const row = rowById.get(memory.id)
+            return {
+              ...memory,
+              viewMode: row?.viewMode ?? 'inherit',
+              uploadMode: row?.uploadMode ?? 'only_me',
+              isPublic: (row?.publicLinks.length ?? 0) > 0,
+            }
+          }),
+          ownFolderById,
+          folderPeople,
+          ownedMemoryGrants,
+          toLinkedContactSummaries(linkedPersons),
+        )
       : new Map()
 
-  const rowById = new Map(rows.map((row) => [row.id, row]))
   const likesByMemory = new Map(likeGroups.map((group) => [group.memoryId, group._count._all]))
 
   return candidates.flatMap((candidate): StoredSearchMemoryItem[] => {

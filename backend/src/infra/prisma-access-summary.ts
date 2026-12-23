@@ -46,11 +46,27 @@ export const GRANT_PEOPLE_SELECT = {
   },
 } as const
 
-function toGrantPreviewPerson(person: GrantPersonRow): StoredGrantPreviewPerson {
+export function toGrantPreviewPerson(person: GrantPersonRow): StoredGrantPreviewPerson {
   return {
     displayName: person.nickname ?? person.linkedUser?.displayName ?? '',
     avatarPath: person.avatarPath ?? person.linkedUser?.avatarPath ?? null,
   }
+}
+
+export const LINKED_CONTACT_SELECT = GRANT_PERSON_SELECT
+
+export interface LinkedContactSummary {
+  readonly id: string
+  readonly preview: StoredGrantPreviewPerson
+}
+
+export function toLinkedContactSummaries(
+  rows: readonly GrantPersonRow[],
+): readonly LinkedContactSummary[] {
+  return rows.map((row) => ({
+    id: row.id,
+    preview: toGrantPreviewPerson(row),
+  }))
 }
 
 export function extractGrantPeople(
@@ -204,6 +220,8 @@ export function summarizeOwnFolderAccess<T extends FolderInheritanceNode>(
 }
 
 export type OwnMemoryAccessMode = 'private' | 'shared' | 'inherited' | 'collab'
+export type MemoryViewModeValue = 'only_me' | 'inherit' | 'contacts' | 'selected'
+export type MemoryUploadModeValue = 'only_me' | 'inherit' | 'contacts' | 'selected'
 
 export interface OwnMemoryAccessSummary {
   readonly mode: OwnMemoryAccessMode
@@ -212,13 +230,20 @@ export interface OwnMemoryAccessSummary {
 }
 
 export function summarizeOwnMemoryAccess<T extends FolderInheritanceNode>(
-  memories: readonly { readonly id: string; readonly folderId: string }[],
+  memories: readonly {
+    readonly id: string
+    readonly folderId: string
+    readonly viewMode?: MemoryViewModeValue
+    readonly uploadMode?: MemoryUploadModeValue
+    readonly isPublic?: boolean
+  }[],
   folderById: ReadonlyMap<string, T>,
   folderPeople: ReadonlyMap<string, ReadonlyMap<string, StoredGrantPreviewPerson>>,
   memoryGrants: readonly (GrantWithPeople & {
     readonly memoryId: string | null
     readonly level: 'comment' | 'contribute'
   })[],
+  linkedContacts: readonly LinkedContactSummary[] = [],
 ): Map<string, OwnMemoryAccessSummary> {
   const grantsByMemory = new Map<string, (typeof memoryGrants)[number][]>()
   for (const grant of memoryGrants) {
@@ -231,28 +256,54 @@ export function summarizeOwnMemoryAccess<T extends FolderInheritanceNode>(
   }
   const result = new Map<string, OwnMemoryAccessSummary>()
   for (const memory of memories) {
+    const viewMode = memory.viewMode ?? 'inherit'
+    const uploadMode = memory.uploadMode ?? 'only_me'
+    const isPublic = memory.isPublic ?? false
     const combined = new Map<string, StoredGrantPreviewPerson>()
     let hasCollab = false
     let hasDirect = false
-    for (const grant of grantsByMemory.get(memory.id) ?? []) {
-      hasDirect = true
-      if (grant.level === 'contribute') {
-        hasCollab = true
-      }
-      for (const entry of extractGrantPeople(grant)) {
-        combined.set(entry.id, entry.preview)
+    let hasInherited = false
+    if (uploadMode === 'contacts') {
+      hasCollab = true
+      for (const contact of linkedContacts) {
+        combined.set(contact.id, contact.preview)
       }
     }
-    const inherited = walkInheritedFolderPeople(memory.folderId, folderById, folderPeople)
-    const hasInherited = inherited.people.size > 0
-    for (const [personId, preview] of inherited.people) {
-      if (!combined.has(personId)) {
-        combined.set(personId, preview)
+    if (viewMode === 'contacts') {
+      hasDirect = true
+      for (const contact of linkedContacts) {
+        combined.set(contact.id, contact.preview)
+      }
+    }
+    for (const grant of grantsByMemory.get(memory.id) ?? []) {
+      const grantsUpload = uploadMode === 'selected' && grant.level === 'contribute'
+      const grantsView = viewMode === 'selected' || viewMode === 'inherit'
+      if (grantsUpload) {
+        hasCollab = true
+        for (const entry of extractGrantPeople(grant)) {
+          combined.set(entry.id, entry.preview)
+        }
+      } else if (grantsView) {
+        hasDirect = true
+        for (const entry of extractGrantPeople(grant)) {
+          combined.set(entry.id, entry.preview)
+        }
+      }
+    }
+    if (viewMode === 'inherit') {
+      const inherited = walkInheritedFolderPeople(memory.folderId, folderById, folderPeople)
+      if (inherited.people.size > 0) {
+        hasInherited = true
+        for (const [personId, preview] of inherited.people) {
+          if (!combined.has(personId)) {
+            combined.set(personId, preview)
+          }
+        }
       }
     }
     const mode: OwnMemoryAccessMode = hasCollab
       ? 'collab'
-      : hasDirect
+      : hasDirect || isPublic
         ? 'shared'
         : hasInherited
           ? 'inherited'

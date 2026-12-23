@@ -11,12 +11,13 @@ import { NotificationsProvider } from '@/providers/NotificationsProvider'
 import { ProfileProvider } from '@/providers/ProfileProvider'
 import { ToastProvider } from '@/providers/ToastProvider'
 
-const { routerMock, listPersonsPageActionMock } = vi.hoisted(() => ({
+const { routerMock, listPersonsPageActionMock, sendEmailInvitationActionMock } = vi.hoisted(() => ({
   routerMock: {
     replace: vi.fn(),
     refresh: vi.fn(),
   },
   listPersonsPageActionMock: vi.fn(),
+  sendEmailInvitationActionMock: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -40,7 +41,7 @@ vi.mock('@/features/persons/tag-actions', () => ({
 
 vi.mock('@/features/persons/link-actions', () => ({
   sendLinkRequestForPersonAction: vi.fn(),
-  sendEmailInvitationAction: vi.fn(),
+  sendEmailInvitationAction: sendEmailInvitationActionMock,
   cancelLinkRequestAction: vi.fn(),
   createPersonAndLinkAction: vi.fn(),
   getLinkRequestAction: vi.fn(),
@@ -160,6 +161,7 @@ beforeEach(() => {
   routerMock.replace.mockReset()
   routerMock.refresh.mockReset()
   listPersonsPageActionMock.mockReset()
+  sendEmailInvitationActionMock.mockReset()
 })
 
 describe('PersonsView', () => {
@@ -273,5 +275,16 @@ describe('PersonsView', () => {
 
     await user.click(screen.getByRole('button', { name: personsCopy.profile.inviteByEmail }))
     expect(screen.getByText(personsCopy.inviteEmailModal.title('Firulais'))).toBeInTheDocument()
+
+    sendEmailInvitationActionMock.mockResolvedValueOnce(success('firulais@example.com'))
+    await user.type(
+      screen.getByLabelText(personsCopy.inviteEmailModal.emailLabel),
+      'firulais@example.com',
+    )
+    await user.click(screen.getByRole('button', { name: personsCopy.inviteEmailModal.sendButton }))
+    expect(sendEmailInvitationActionMock).toHaveBeenCalledWith(
+      'firulais@example.com',
+      personFirulais.id,
+    )
   })
 })

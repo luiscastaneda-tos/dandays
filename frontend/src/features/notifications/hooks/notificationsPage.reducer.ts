@@ -26,6 +26,8 @@ export type NotificationsPageAction =
       status: 'accepted' | 'declined'
       readAt: string
     }
+  | { type: 'decrement_sent' }
+  | { type: 'set_sent_count'; count: number }
 
 export function createInitialNotificationsState(
   initial: NotificationsListData | null,
@@ -33,7 +35,7 @@ export function createInitialNotificationsState(
   return {
     items: initial?.items ?? [],
     nextCursor: initial?.nextCursor ?? null,
-    counts: initial?.counts ?? { unread: 0, pendingRequests: 0 },
+    counts: initial?.counts ?? { unread: 0, pendingRequests: 0, sent: 0 },
     loadingMore: false,
     reloading: false,
     hasError: initial === null,
@@ -123,6 +125,7 @@ export function notificationsPageReducer(
         ...state,
         items: updated,
         counts: {
+          ...state.counts,
           unread: Math.max(0, state.counts.unread - unreadDec),
           pendingRequests: Math.max(0, state.counts.pendingRequests - 1),
         },
@@ -155,5 +158,21 @@ export function notificationsPageReducer(
         },
       }
     }
+    case 'decrement_sent':
+      return {
+        ...state,
+        counts: {
+          ...state.counts,
+          sent: Math.max(0, state.counts.sent - 1),
+        },
+      }
+    case 'set_sent_count':
+      return {
+        ...state,
+        counts: {
+          ...state.counts,
+          sent: Math.max(0, action.count),
+        },
+      }
   }
 }

@@ -13,7 +13,7 @@ import {
 } from '../../shared/reactions/reaction-kinds'
 import type { FileStorage, SignedUpload } from '../../shared/storage/file-storage'
 import type { ReactionsRepository, ReadyMediaReactionTarget } from './reactions.repository'
-import { setReactionBodySchema } from './reactions.schemas'
+import { listLikesQuerySchema, setReactionBodySchema } from './reactions.schemas'
 import {
   ReactionsService,
   type ListLikesQuery,
@@ -81,6 +81,7 @@ class FakeReactionsRepository implements ReactionsRepository {
   }
   memberIds: readonly string[] = [OWNER_ID]
   reactions: StoredReactionRow[] = []
+  lastListLikesQuery: ListLikesQuery | null = null
   private sequence = 1
 
   findReadyMediaTarget(): Promise<ReadyMediaReactionTarget | null> {
@@ -105,9 +106,13 @@ class FakeReactionsRepository implements ReactionsRepository {
     return Promise.resolve(this.applyReaction(memoryId, mediaId, userId, kind))
   }
   listLikes(memoryId: string, query: ListLikesQuery): Promise<StoredListLikesResult> {
+    this.lastListLikesQuery = query
     const mediaId = query.mediaId ?? null
     const matching = this.reactions.filter(
-      (row) => row.memoryId === memoryId && row.mediaId === mediaId,
+      (row) =>
+        row.memoryId === memoryId &&
+        row.mediaId === mediaId &&
+        (query.kind === undefined || row.kind === query.kind),
     )
     const items =
       matching.length > 0
@@ -233,6 +238,19 @@ describe('ReactionsService', () => {
       },
     ])
 
+    const wowLikes = await service.listLikes(USER_ID, MEMORY_ID, { kind: 'wow', limit: 20 })
+    expect(repo.lastListLikesQuery).toEqual({ kind: 'wow', limit: 20 })
+    expect(wowLikes.items).toEqual([
+      {
+        userId: OTHER_USER_ID,
+        displayName: 'Luis Perez',
+        username: 'luis.perez',
+        avatarUrl: null,
+        kind: 'wow',
+        createdAt: '2026-12-15T10:00:00.000Z',
+      },
+    ])
+
     expect(await service.setMemoryReaction(USER_ID, MEMORY_ID, null)).toEqual({
       likeCount: 1,
       likedByMe: false,
@@ -317,6 +335,7 @@ describe('ReactionsService', () => {
         actorUserId: USER_ID,
         memoryId: MEMORY_ID,
         mediaId: null,
+        reactionKind: 'like',
       },
     ])
 
@@ -341,6 +360,7 @@ describe('ReactionsService', () => {
         actorUserId: USER_ID,
         memoryId: MEMORY_ID,
         mediaId: MEDIA_ID,
+        reactionKind: 'wow',
       },
     ])
   })
@@ -350,5 +370,14 @@ describe('ReactionsService', () => {
     expect(setReactionBodySchema.parse({})).toEqual({ kind: 'like' })
     expect(setReactionBodySchema.parse({ kind: 'love' })).toEqual({ kind: 'love' })
     expect(setReactionBodySchema.safeParse({ kind: 'angry' }).success).toBe(false)
+  })
+
+  it('accepts optional kind filter in listLikesQuerySchema', () => {
+    expect(listLikesQuerySchema.parse({})).toEqual({ limit: 20 })
+    expect(listLikesQuerySchema.parse({ kind: 'love', limit: '10' })).toEqual({
+      kind: 'love',
+      limit: 10,
+    })
+    expect(listLikesQuerySchema.safeParse({ kind: 'angry' }).success).toBe(false)
   })
 })

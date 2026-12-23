@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useReducer, useState } from 'react'
 import { Avatar } from '@/components/atoms/Avatar'
 import { avatarToneFor } from '@/components/atoms/avatar-tone'
 import { Button } from '@/components/atoms/Button'
@@ -12,6 +12,7 @@ import {
   CalendarIcon,
   ChevronRightIcon,
   FolderIcon,
+  GlobeIcon,
   LockIcon,
   MapPinIcon,
   PhotoIcon,
@@ -34,6 +35,8 @@ import {
 import { initialsOf } from '@/lib/initials'
 import { routes } from '@/lib/routes'
 import { deleteMemoryAction } from '@/features/memories/actions'
+import { GalleryQuickCommentSheet } from '@/features/memories/components/GalleryQuickCommentSheet'
+import { GalleryTileQuickActions } from '@/features/memories/components/GalleryTileQuickActions'
 import { MediaLightbox } from '@/features/memories/components/MediaLightbox'
 import { MediaTileContent } from '@/features/memories/components/MediaTileContent'
 import { MediaUploadModal } from '@/features/memories/components/MediaUploadModal'
@@ -41,12 +44,46 @@ import { MemoryCommentsSection } from '@/features/memories/components/MemoryComm
 import { MemoryComposerModal } from '@/features/memories/components/MemoryComposerModal'
 import { MemoryCoverModal } from '@/features/memories/components/MemoryCoverModal'
 import { MemoryLikesBar } from '@/features/memories/components/MemoryLikesBar'
-import { ShareAccessModal } from '@/features/memories/components/share/ShareAccessModal'
+import { MemoryPrivacyModal } from '@/features/memories/components/MemoryPrivacyModal'
+import { MemoryShareLinkModal } from '@/features/memories/components/MemoryShareLinkModal'
 import { memoriesCopy } from '@/features/memories/copy'
-import type { FolderOption, MediaItem, MemoryDetail } from '@/features/memories/types'
+import {
+  applyMemoryMediaOverrides,
+  buildMediaSeedKey,
+  createInitialMemoryDetailMediaState,
+  memoryDetailMediaReducer,
+} from '@/features/memories/hooks/memoryDetailMedia.reducer'
+import { buildOptimisticLikeState } from '@/features/memories/reactions'
+import { setMediaReactionAction } from '@/features/memories/social-actions'
+import type {
+  FolderOption,
+  MediaItem,
+  MemoryDetail,
+  MemoryDetailAccessSummary,
+  ReactionKind,
+} from '@/features/memories/types'
 import { useToast } from '@/providers/ToastProvider'
 
-type DetailDialog = null | 'edit' | 'upload' | 'cover' | 'delete' | 'share'
+type DetailDialog = null | 'edit' | 'upload' | 'cover' | 'delete' | 'privacy' | 'share'
+
+function formatDetailPrivacySummary(access: MemoryDetailAccessSummary): string {
+  const { memoryDetail } = memoriesCopy
+  if (access.isPublic) {
+    return memoryDetail.privacySummaryPublic
+  }
+  if (access.viewMode === 'only_me') {
+    return access.peopleCount > 0
+      ? memoryDetail.privacySummarySelected(access.peopleCount)
+      : memoryDetail.privacySummaryOnlyMe
+  }
+  if (access.viewMode === 'contacts') {
+    return memoryDetail.privacySummaryContacts
+  }
+  if (access.viewMode === 'selected') {
+    return memoryDetail.privacySummarySelected(access.peopleCount)
+  }
+  return memoryDetail.privacySummaryInherited(access.peopleCount)
+}
 
 type MemoryDetailViewProps = {
   memory: MemoryDetail
@@ -67,6 +104,20 @@ export function MemoryDetailView({
   const [dialog, setDialog] = useState<DetailDialog>(null)
   const [deleting, setDeleting] = useState(false)
   const [commentCountDelta, setCommentCountDelta] = useState(0)
+  const seedKey = buildMediaSeedKey(mediaItems)
+  const [mediaState, dispatchMedia] = useReducer(
+    memoryDetailMediaReducer,
+    seedKey,
+    createInitialMemoryDetailMediaState,
+  )
+  const syncedMedia = mediaState.seedKey === seedKey
+  const activeLikeOverrides = syncedMedia ? mediaState.likeOverrides : {}
+  const activeCommentDeltas = syncedMedia ? mediaState.commentDeltas : {}
+  const effectiveMediaItems = applyMemoryMediaOverrides(
+    mediaItems,
+    activeLikeOverrides,
+    activeCommentDeltas,
+  )
 
   const isOwner = memory.viewer.role === 'owner'
   const mentions = memory.mentions ?? []
@@ -87,10 +138,10 @@ export function MemoryDetailView({
     memory.cover !== null && memory.cover.mediaId === null ? memory.cover.url : null
   const orderedMedia =
     coverId === null
-      ? mediaItems
+      ? effectiveMediaItems
       : [
-          ...mediaItems.filter((item) => item.id === coverId),
-          ...mediaItems.filter((item) => item.id !== coverId),
+          ...effectiveMediaItems.filter((item) => item.id === coverId),
+          ...effectiveMediaItems.filter((item) => item.id !== coverId),
         ]
   const featuredItem = orderedMedia[0] ?? null
   const sideItems = orderedMedia.slice(1, 5)
@@ -99,7 +150,52 @@ export function MemoryDetailView({
     memory.counts.photos + memory.counts.videos + memory.counts.audios,
   )
   const overflowCount = Math.max(0, totalMediaCount - 5)
-  const photosOnly = mediaItems.filter((item) => item.kind === 'photo')
+  const photosOnly = effectiveMediaItems.filter((item) => item.kind === 'photo')
+  const activeSheetItem =
+    mediaState.quickSheet === null
+      ? null
+      : (effectiveMediaItems.find((item) => item.id === mediaState.quickSheet?.mediaId) ?? null)
+
+  async function handleTileReact(mediaId: string, nextReaction: ReactionKind | null) {
+    if (mediaState.reactingIds.includes(mediaId)) {
+      return
+    }
+    const target = effectiveMediaItems.find((item) => item.id === mediaId)
+    if (target === undefined) {
+      return
+    }
+    const previousOverride = activeLikeOverrides[mediaId]
+    const optimistic = buildOptimisticLikeState(
+      {
+        myReaction: target.myReaction,
+        likeCount: target.counts.likes,
+        reactionCounts: target.reactionCounts,
+      },
+      nextReaction,
+    )
+    dispatchMedia({
+      type: 'optimistic_react',
+      seedKey,
+      mediaId,
+      like: optimistic,
+    })
+    const res = await setMediaReactionAction(mediaId, memory.id, nextReaction)
+    if (!res.ok) {
+      dispatchMedia({
+        type: 'revert_react',
+        mediaId,
+        previous: previousOverride,
+      })
+      toast.error(toasts.likeFailed)
+      return
+    }
+    dispatchMedia({
+      type: 'commit_react',
+      seedKey,
+      mediaId,
+      like: res.data,
+    })
+  }
 
   const activeFolderCrumb = memory.breadcrumbs.at(-1)
   const folderName = activeFolderCrumb?.name ?? ''
@@ -160,15 +256,9 @@ export function MemoryDetailView({
   const emotionItems = memory.emotions
     .map((slug) => getEmotionItem(slug))
     .filter((item): item is EmotionCatalogItem => item !== null)
-  const privacySummary =
-    access === null
-      ? null
-      : access.peopleCount === 0
-        ? privacy.private
-        : privacy.viewersInline(
-            access.preview.map((person) => person.displayName),
-            access.peopleCount,
-          )
+  const privacySummary = access === null ? null : formatDetailPrivacySummary(access)
+  const isPrivateOnlyMe =
+    access !== null && !access.isPublic && access.viewMode === 'only_me' && access.peopleCount === 0
 
   return (
     <div className="flex flex-1 flex-col gap-5 pb-10">
@@ -181,20 +271,28 @@ export function MemoryDetailView({
               variant="secondary"
               size="sm"
               aria-label={memoryDetail.privacyButtonAria(privacySummary)}
-              onClick={() => setDialog('share')}
+              onClick={() => setDialog('privacy')}
             >
-              {access.peopleCount === 0 ? <LockIcon size={15} /> : <UsersIcon size={15} />}
-              <span>{memoryDetail.privacyButton}</span>
-              <span className="max-w-[160px] truncate font-normal text-muted">
-                {privacySummary}
-              </span>
+              {access.isPublic ? (
+                <GlobeIcon size={15} />
+              ) : isPrivateOnlyMe ? (
+                <LockIcon size={15} />
+              ) : (
+                <UsersIcon size={15} />
+              )}
+              <span>{`${memoryDetail.privacyButton} · ${privacySummary}`}</span>
             </Button>
           ) : null}
 
           {memory.viewer.canShare ? (
             <Button variant="secondary" size="sm" onClick={() => setDialog('share')}>
               <ShareIcon size={15} />
-              {memoryDetail.share}
+              <span>{memoryDetail.share}</span>
+              {access?.isPublic === true ? (
+                <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success">
+                  {memoryDetail.publicPill}
+                </span>
+              ) : null}
             </Button>
           ) : null}
 
@@ -279,22 +377,46 @@ export function MemoryDetailView({
 
             {featuredItem !== null ? (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <UnstyledButton
-                  aria-label={memoryDetail.openPhoto(1, totalMediaCount)}
-                  onClick={() => openLightbox(featuredItem.id)}
-                  className={`relative overflow-hidden rounded-2xl bg-canvas ${
+                <GalleryTileQuickActions
+                  item={featuredItem}
+                  reacting={mediaState.reactingIds.includes(featuredItem.id)}
+                  wrapperClassName={
+                    sideItems.length > 0 ? 'col-span-2 sm:row-span-2' : 'col-span-2 sm:col-span-4'
+                  }
+                  frameClassName={
                     sideItems.length > 0
-                      ? 'col-span-2 aspect-[4/3] sm:row-span-2 sm:aspect-auto sm:min-h-[280px]'
-                      : 'col-span-2 aspect-[16/10] sm:col-span-4'
-                  }`}
+                      ? 'aspect-[4/3] sm:h-full sm:min-h-[280px] sm:aspect-auto'
+                      : 'aspect-[16/10]'
+                  }
+                  onReact={(kind) => void handleTileReact(featuredItem.id, kind)}
+                  onOpenDesktopComments={() =>
+                    dispatchMedia({
+                      type: 'open_sheet',
+                      mediaId: featuredItem.id,
+                      mode: 'desktop',
+                    })
+                  }
+                  onOpenMobileSheet={() =>
+                    dispatchMedia({
+                      type: 'open_sheet',
+                      mediaId: featuredItem.id,
+                      mode: 'mobile',
+                    })
+                  }
                 >
-                  <MediaTileContent item={featuredItem} />
-                  {featuredItem.id === coverId ? (
-                    <span className="absolute top-2.5 left-2.5 rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-medium text-on-primary">
-                      {memoryDetail.coverBadge}
-                    </span>
-                  ) : null}
-                </UnstyledButton>
+                  <UnstyledButton
+                    aria-label={memoryDetail.openPhoto(1, totalMediaCount)}
+                    onClick={() => openLightbox(featuredItem.id)}
+                    className="relative block h-full w-full overflow-hidden rounded-2xl bg-canvas"
+                  >
+                    <MediaTileContent item={featuredItem} />
+                    {featuredItem.id === coverId ? (
+                      <span className="absolute top-2.5 left-2.5 rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-medium text-on-primary">
+                        {memoryDetail.coverBadge}
+                      </span>
+                    ) : null}
+                  </UnstyledButton>
+                </GalleryTileQuickActions>
 
                 {sideItems.map((item, index) => {
                   const isLastWithOverflow = index === sideItems.length - 1 && overflowCount > 0
@@ -302,7 +424,7 @@ export function MemoryDetailView({
                     <NextLink
                       key={item.id}
                       href={routes.memoryPhotos(memory.id)}
-                      className="relative aspect-square overflow-hidden rounded-2xl bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="relative aspect-square self-start overflow-hidden rounded-2xl bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <MediaTileContent item={item} />
                       <span className="absolute inset-0 flex items-center justify-center bg-ink/55 px-2 text-center text-base font-semibold text-on-primary">
@@ -310,14 +432,35 @@ export function MemoryDetailView({
                       </span>
                     </NextLink>
                   ) : (
-                    <UnstyledButton
+                    <GalleryTileQuickActions
                       key={item.id}
-                      aria-label={memoryDetail.openPhoto(index + 2, totalMediaCount)}
-                      onClick={() => openLightbox(item.id)}
-                      className="relative aspect-square overflow-hidden rounded-2xl bg-canvas"
+                      item={item}
+                      reacting={mediaState.reactingIds.includes(item.id)}
+                      frameClassName="aspect-square"
+                      onReact={(kind) => void handleTileReact(item.id, kind)}
+                      onOpenDesktopComments={() =>
+                        dispatchMedia({
+                          type: 'open_sheet',
+                          mediaId: item.id,
+                          mode: 'desktop',
+                        })
+                      }
+                      onOpenMobileSheet={() =>
+                        dispatchMedia({
+                          type: 'open_sheet',
+                          mediaId: item.id,
+                          mode: 'mobile',
+                        })
+                      }
                     >
-                      <MediaTileContent item={item} />
-                    </UnstyledButton>
+                      <UnstyledButton
+                        aria-label={memoryDetail.openPhoto(index + 2, totalMediaCount)}
+                        onClick={() => openLightbox(item.id)}
+                        className="relative block h-full w-full overflow-hidden rounded-2xl bg-canvas"
+                      >
+                        <MediaTileContent item={item} />
+                      </UnstyledButton>
+                    </GalleryTileQuickActions>
                   )
                 })}
               </div>
@@ -413,7 +556,7 @@ export function MemoryDetailView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setDialog('share')}
+                  onClick={() => setDialog('privacy')}
                   className="min-h-0 px-1 py-0.5 text-xs"
                 >
                   {memoryDetail.whoSeesManage}
@@ -538,20 +681,33 @@ export function MemoryDetailView({
         />
       ) : null}
 
-      {dialog === 'share' ? (
-        <ShareAccessModal
-          key={`share-memory-${memory.id}`}
+      {dialog === 'privacy' ? (
+        <MemoryPrivacyModal
+          key={`privacy-memory-${memory.id}`}
           open
-          resourceType="memory"
           memoryId={memory.id}
           folderId={memory.folder.id}
-          resourceTitle={memory.title}
+          memoryTitle={memory.title}
+          ownerName={memory.owner.displayName}
+          onClose={() => setDialog(null)}
+          onSaved={() => refresh()}
+        />
+      ) : null}
+
+      {dialog === 'share' ? (
+        <MemoryShareLinkModal
+          key={`share-memory-${memory.id}`}
+          open
+          memoryId={memory.id}
+          memoryTitle={memory.title}
           canShare={memory.viewer.canShare}
+          access={access}
           ownerName={memory.owner.displayName}
           memoryDateLabel={longDateLabel}
           memoryPlace={memory.place}
+          onOpenPrivacy={() => setDialog('privacy')}
+          onLinkChanged={refresh}
           onClose={() => setDialog(null)}
-          onSaved={refresh}
         />
       ) : null}
 
@@ -567,6 +723,17 @@ export function MemoryDetailView({
         onClose={() => setDialog(null)}
       />
 
+      <GalleryQuickCommentSheet
+        memoryId={memory.id}
+        item={activeSheetItem}
+        mode={mediaState.quickSheet?.mode ?? 'desktop'}
+        reacting={activeSheetItem !== null && mediaState.reactingIds.includes(activeSheetItem.id)}
+        onClose={() => dispatchMedia({ type: 'close_sheet' })}
+        onOpenLightbox={openLightbox}
+        onReact={(mediaId, kind) => void handleTileReact(mediaId, kind)}
+        onCommentAdded={(mediaId) => dispatchMedia({ type: 'comment_added', seedKey, mediaId })}
+      />
+
       <MediaLightbox
         items={orderedMedia}
         activeMediaId={initialPhotoId}
@@ -578,7 +745,10 @@ export function MemoryDetailView({
         onSelect={openLightbox}
         onClose={closeLightbox}
         onMutated={refresh}
-        onLikeChange={refresh}
+        onLikeChange={(mediaId, next) => {
+          dispatchMedia({ type: 'commit_react', seedKey, mediaId, like: next })
+          refresh()
+        }}
       />
     </div>
   )

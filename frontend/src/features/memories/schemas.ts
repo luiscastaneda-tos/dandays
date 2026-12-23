@@ -14,6 +14,22 @@ const ALL_EMOTION_SLUGS = EMOTION_FAMILIES.flatMap((family) =>
 
 const memoryEmotionsSchema = z.array(z.enum(ALL_EMOTION_SLUGS)).max(MEMORY_EMOTIONS_MAX_COUNT)
 
+const accessGrantInputSchema = z.union([
+  z.object({ personId: z.string().regex(UUID_PATTERN) }),
+  z.object({ tagId: z.string().regex(UUID_PATTERN) }),
+])
+
+const memoryViewModeSchema = z.enum(['only_me', 'inherit', 'contacts', 'selected'])
+const memoryUploadModeSchema = z.enum(['only_me', 'inherit', 'contacts', 'selected'])
+
+const memoryPrivacySchema = z.object({
+  viewMode: memoryViewModeSchema,
+  uploadMode: memoryUploadModeSchema,
+  viewGrants: z.array(accessGrantInputSchema).max(100),
+  uploadGrants: z.array(accessGrantInputSchema).max(100),
+  public: z.boolean(),
+})
+
 export const folderNameSchema = z
   .string()
   .trim()
@@ -47,6 +63,7 @@ export const createMemoryInputSchema = z.object({
     .transform((value) => (value === '' ? null : value)),
   emotions: memoryEmotionsSchema,
   mentionPersonIds: z.array(z.string().regex(UUID_PATTERN)),
+  privacy: memoryPrivacySchema.optional(),
 })
 
 export const updateMemoryInputSchema = z.object({

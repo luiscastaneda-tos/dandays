@@ -28,6 +28,7 @@ export const mediaLikeParamsSchema = z.object({
 
 export const listLikesQuerySchema = z.object({
   mediaId: z.uuid().optional(),
+  kind: reactionKindSchema.optional(),
   cursor: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(LIKES_MAX_LIMIT).default(LIKES_DEFAULT_LIMIT),
 })

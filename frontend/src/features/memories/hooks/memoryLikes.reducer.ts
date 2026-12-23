@@ -1,3 +1,4 @@
+import { applyOptimisticReactionCounts } from '@/features/memories/reactions'
 import type { LikePersonItem, ReactionCounts, ReactionKind } from '@/features/memories/types'
 
 export type MemoryLikesState = {
@@ -7,6 +8,7 @@ export type MemoryLikesState = {
   pickerOpen: boolean
   toggling: boolean
   modalOpen: boolean
+  activeKind: ReactionKind | null
   loadingList: boolean
   loadingMore: boolean
   people: LikePersonItem[]
@@ -31,25 +33,11 @@ export type MemoryLikesAction =
     }
   | { type: 'open_modal' }
   | { type: 'close_modal' }
+  | { type: 'select_tab'; kind: ReactionKind | null }
   | { type: 'list_success'; items: LikePersonItem[]; nextCursor: string | null }
   | { type: 'list_more_start' }
   | { type: 'list_more_success'; items: LikePersonItem[]; nextCursor: string | null }
   | { type: 'list_error' }
-
-function applyOptimisticCounts(
-  currentCounts: ReactionCounts,
-  prevReaction: ReactionKind | null,
-  nextReaction: ReactionKind | null,
-): ReactionCounts {
-  const next = { ...currentCounts }
-  if (prevReaction !== null) {
-    next[prevReaction] = Math.max(0, next[prevReaction] - 1)
-  }
-  if (nextReaction !== null) {
-    next[nextReaction] += 1
-  }
-  return next
-}
 
 export function memoryLikesReducer(
   state: MemoryLikesState,
@@ -71,7 +59,7 @@ export function memoryLikesReducer(
         ...state,
         myReaction: action.nextReaction,
         count: Math.max(0, state.count + delta),
-        reactionCounts: applyOptimisticCounts(
+        reactionCounts: applyOptimisticReactionCounts(
           state.reactionCounts,
           state.myReaction,
           action.nextReaction,
@@ -97,9 +85,27 @@ export function memoryLikesReducer(
         toggling: false,
       }
     case 'open_modal':
-      return { ...state, modalOpen: true, loadingList: true, pickerOpen: false }
+      return {
+        ...state,
+        modalOpen: true,
+        activeKind: null,
+        loadingList: true,
+        loadingMore: false,
+        people: [],
+        nextCursor: null,
+        pickerOpen: false,
+      }
     case 'close_modal':
       return { ...state, modalOpen: false }
+    case 'select_tab':
+      return {
+        ...state,
+        activeKind: action.kind,
+        loadingList: true,
+        loadingMore: false,
+        people: [],
+        nextCursor: null,
+      }
     case 'list_success':
       return {
         ...state,

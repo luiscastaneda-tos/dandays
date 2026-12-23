@@ -1,3 +1,5 @@
+import type { ReactionKindValue } from '../reactions/reaction-kinds'
+
 export type NotificationEvent =
   | {
       readonly type: 'invitation_received'
@@ -51,6 +53,7 @@ export type NotificationEvent =
       readonly actorUserId: string
       readonly memoryId: string
       readonly mediaId: string | null
+      readonly reactionKind?: ReactionKindValue
     }
   | {
       readonly type: 'family_invitation_received'
